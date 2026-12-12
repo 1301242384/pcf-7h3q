@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeCatch 抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.7
+// @version      2.0.8
 // @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光 / 物种的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -305,6 +305,15 @@
     return '打几场后给时间';
   }
 
+  function etaSec(o, start, gap) {
+    if (gap <= 0) return 0;
+    const v = wildSpeed(start);
+    if (v > 0) return gap / v;
+    const sec = avgSec(o);
+    if (sec > 0) return gap * sec;
+    return -1;
+  }
+
   function esc(s) {
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
@@ -456,7 +465,8 @@
       '<span class="lf-rv">' + (x.shiny ? '<span class="lf-shiny">★ 会闪</span>' : '<span class="lf-no">不闪</span>') + '</span></div>').join('');
     const pct = (w.rate * 100).toFixed(4) + '%';
     const gap = w.next != null ? w.next - w.start : 0;
-    const nextSp = (w.next != null && w.pool) ? pickSpecies(w.pool, F(seed, 'wildsp', w.next, 0)) : null;
+    const eta = w.next != null ? etaSec(o, w.start, gap) : -1;
+    const nextSp = (w.next != null && w.pool && eta >= 0 && eta <= 600) ? pickSpecies(w.pool, F(seed, 'wildsp', w.next, 0)) : null;
     const nextLine = w.next != null
       ? '下一只闪：第 ' + (w.next + 1) + ' 只' + (nextSp ? ' · ' + esc(nextSp) : '') + ' · 还差 ' + gap + ' 只 · ' + wildEta(o, w.start, gap)
       : '50,000 只内没有闪';
@@ -466,7 +476,6 @@
     return '<section class="lf-sec" data-sec="wild"><div class="lf-sh"><h3>野生遇敌</h3><span>' + REG[w.si.reg] + ' · 单只 ' + pct + '</span>' + CV + '</div>' +
       '<div class="lf-hint">' + pool + '（' + (w.si.full ? '地区图鉴已满 ×2' : '图鉴未满') + (w.si.berry ? ' · 星桃莓 ×2' : '') + '）</div>' +
       '<div class="lf-hint">' + esc(side) + '</div>' +
-      '<div class="lf-hint">物种按当前路线池的原始顺序推演，百分比是游戏显示的整数，落点贴边时可能偏一位；换路线就重新算。</div>' +
       '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + rows + '</div></section>';
   }
 
