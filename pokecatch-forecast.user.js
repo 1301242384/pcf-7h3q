@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PokeCatch 抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.6
-// @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光 / 物种的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
+// @version      2.0.7
+// @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光 / 物种的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -214,23 +214,31 @@
     const out = [];
     cells.forEach(c => {
       const g = c.closest('.zone-grid');
+      if (g && g.classList.contains('off')) return;
       const prev = g && g.previousElementSibling;
       if (prev && /zone-cond/.test(prev.className) && !prev.classList.contains('now')) return;
+      const id = c.dataset.id ? +c.dataset.id : 0;
+      if (!id) return;
       const pe = c.querySelector('.zone-pct');
-      const pct = parseInt(pe ? pe.textContent : '0', 10) || 0;
+      const txt = pe ? pe.textContent.replace(/\s+/g, '') : '';
+      const m = txt.match(/([\d.]+)%/);
+      let pct = 0;
+      if (m) pct = parseFloat(m[1]) || 0;
+      else if (/<1/.test(txt)) pct = 0.5;
+      else if (/★/.test(txt)) pct = 0.3;
       const title = (c.getAttribute('title') || '').split('·')[0].trim();
-      const nm = title || ('No.' + c.dataset.id);
-      if (pct > 0) out.push({ nm, pct });
+      const nm = title || ('No.' + id);
+      if (pct > 0) out.push({ id, nm, pct });
     });
-    out.sort((a, b) => b.pct - a.pct);
     return out.length ? out : null;
   }
 
   function pickSpecies(pool, roll) {
     if (!pool) return null;
     const total = pool.reduce((s, x) => s + x.pct, 0);
+    if (!(total > 0)) return null;
     let v = roll * total;
-    for (const x of pool) { v -= x.pct; if (v < 0) return x.nm; }
+    for (const x of pool) { v -= x.pct; if (v <= 0) return x.nm; }
     return pool[pool.length - 1].nm;
   }
 
@@ -441,14 +449,16 @@
 
   function sectionWild(seed, o) {
     const w = wildRows(seed, o, 5);
-    const pool = w.pool ? '当前路线池：' + w.pool.slice(0, 5).map(x => esc(x.nm) + ' ' + x.pct + '%').join('、') : '当前没打开路线，物种留给游戏现算';
+    const top = w.pool ? w.pool.slice().sort((a, b) => b.pct - a.pct).slice(0, 5) : null;
+    const pool = top ? '当前路线池：' + top.map(x => esc(x.nm) + ' ' + x.pct + '%').join('、') : '当前没打开路线，物种留给游戏现算';
     const rows = w.rows.map(x => '<div class="lf-row"><span class="lf-wn">第 ' + x.n + ' 只</span>' +
       '<div class="lf-rn"><b>' + (x.species ? esc(x.species) : '—') + '</b><small>' + (x.species ? '按路线池预演' : '物种待定') + '</small></div>' +
       '<span class="lf-rv">' + (x.shiny ? '<span class="lf-shiny">★ 会闪</span>' : '<span class="lf-no">不闪</span>') + '</span></div>').join('');
     const pct = (w.rate * 100).toFixed(4) + '%';
     const gap = w.next != null ? w.next - w.start : 0;
+    const nextSp = (w.next != null && w.pool) ? pickSpecies(w.pool, F(seed, 'wildsp', w.next, 0)) : null;
     const nextLine = w.next != null
-      ? '下一只闪：第 ' + (w.next + 1) + ' 只 · 还差 ' + gap + ' 只 · ' + wildEta(o, w.start, gap)
+      ? '下一只闪：第 ' + (w.next + 1) + ' 只' + (nextSp ? ' · ' + esc(nextSp) : '') + ' · 还差 ' + gap + ' 只 · ' + wildEta(o, w.start, gap)
       : '50,000 只内没有闪';
     const side = w.hasWild
       ? '野生计数 ' + w.start.toLocaleString() + ' · 总战斗 ' + w.total.toLocaleString() + (w.total > w.start ? '（道馆 / 训练家 / 团战 ' + (w.total - w.start).toLocaleString() + ' 场不算）' : '')
@@ -456,6 +466,7 @@
     return '<section class="lf-sec" data-sec="wild"><div class="lf-sh"><h3>野生遇敌</h3><span>' + REG[w.si.reg] + ' · 单只 ' + pct + '</span>' + CV + '</div>' +
       '<div class="lf-hint">' + pool + '（' + (w.si.full ? '地区图鉴已满 ×2' : '图鉴未满') + (w.si.berry ? ' · 星桃莓 ×2' : '') + '）</div>' +
       '<div class="lf-hint">' + esc(side) + '</div>' +
+      '<div class="lf-hint">物种按当前路线池的原始顺序推演，百分比是游戏显示的整数，落点贴边时可能偏一位；换路线就重新算。</div>' +
       '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + rows + '</div></section>';
   }
 
@@ -1079,7 +1090,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   }
 
   function markTrade() {
-    const cells = document.querySelectorAll("#pc-grid .pc-cell[data-uid], #team-slots .slot.filled[data-uid]");
+    const cells = document.querySelectorAll("#pc-grid .pc-cell[data-uid], #team-slots .slot.filled[data-uid], #pen-res .pen-res[data-uid], #pen-grid .pc-cell[data-uid]");
     if (!cells.length) return;
     const o = (cache && cache.o) || (readSave() || {}).o;
     if (!o) return;
