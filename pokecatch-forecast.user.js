@@ -1,0 +1,1628 @@
+// ==UserScript==
+// @name         PokeCatch 抽卡预测
+// @namespace    pcx.luck.forecast
+// @version      2.0.6
+// @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光 / 物种的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
+// @match        https://pokecatch-online.app/*
+// @match        https://*.pokecatch-online.app/*
+// @match        https://pokecatch-online.pages.dev/*
+// @match        https://*.pokecatch-online.pages.dev/*
+// @match        https://pokecatch-online.netlify.app/*
+// @match        https://*.pokecatch-online.netlify.app/*
+// @updateURL    https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/pokecatch-forecast.user.js
+// @downloadURL  https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/pokecatch-forecast.user.js
+// @run-at       document-idle
+// @noframes
+// @grant        none
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  const SAVE_KEY = 'gachamon-save-v1';
+  const GN = [24348, 41597, 15337, 49222];
+  const MEGA_GEM = 0.03, MEGA_SHINY = 0.1, MEGA_EVENT = 0.075, SHINY_FIRST = 0.1, SPOT_RATE = 0.01, SPOT_GAP = 15;
+  const SHINY_RATE = 1 / 2048;
+  const ART = 'https://pokecatch-online.app/assets/';
+
+  const REG = { kanto: '关都', johto: '城都', hoenn: '丰缘', sinnoh: '神奥', unova: '合众', kalos: '卡洛斯' };
+  const DEX_RANGE = { kanto: [1, 151], johto: [152, 251], hoenn: [252, 386], sinnoh: [387, 493], unova: [494, 649], kalos: [650, 721] };
+  const WEATHER = { rain: '雨', storm: '雷暴', blizzard: '暴风雪', gale: '大风', snow: '雪', sun: '晴', fog: '雾', night: '夜晚', day: '白天' };
+
+  const BOSSES = [
+    { key: 'slowbronite', mega: 70801, name: '呆壳兽石', mon: '呆壳兽', ch: '灵魂徽章', at: '12-13号道路', when: 'rain', nch: 4 },
+    { key: 'gyaradosite', mega: 71301, name: '暴鲤龙石', mon: '暴鲤龙', ch: '愤怒之湖', at: '愤怒之湖', when: 'storm', nch: 20 },
+    { key: 'absolite', mega: 73591, name: '阿勃梭鲁石', mon: '阿勃梭鲁', ch: '羽毛徽章', at: '120号道路', when: 'storm', nch: 38 },
+    { key: 'abomasite', mega: 74601, name: '暴雪王石', mon: '暴雪王', ch: '冰柱徽章', at: '216-217号道路', when: 'blizzard', nch: 56 },
+    { key: 'pidgeotite', mega: 70181, name: '大比鸟石', mon: '大比鸟', ch: '岩石徽章', at: '1-2号道路', when: 'gale', nch: 0 },
+    { key: 'manectite', mega: 73101, name: '雷电兽石', mon: '雷电兽', ch: '电力徽章', at: '110号道路', when: 'storm', nch: 34 },
+    { key: 'altarianite', mega: 73341, name: '七夕青鸟石', mon: '七夕青鸟', ch: '烟囱山', at: '114号道路', when: 'gale', nch: 36 },
+    { key: 'glalitite', mega: 73621, name: '冰鬼护石', mon: '冰鬼护', ch: '送神火山', at: '送神火山顶', when: 'snow', nch: 39 },
+    { key: 'sharpedonite', mega: 73191, name: '巨牙鲨石', mon: '巨牙鲨', ch: '心灵徽章', at: '124号道路', when: 'rain', nch: 40 },
+    { key: 'lucarionite', mega: 74481, name: '路卡利欧石', mon: '路卡利欧', ch: '植物徽章', at: '精通塔 · 可尔妮', when: '', nch: 91, guaranteed: true }
+  ];
+
+  const DROPS = [
+    { tag: 'venusaurite', gems: ['venusaurite'], name: '妙蛙花石', fam: '1-3', rate: 0.01, at: '常磐森林' },
+    { tag: 'charizardite', gems: ['charizardite-x', 'charizardite-y'], name: '喷火龙石 X/Y', fam: '4-6', rate: 0.01, at: '3号、9号道路', when: 'night' },
+    { tag: 'blastoisinite', gems: ['blastoisinite'], name: '水箭龟石', fam: '7-9', rate: 0.01, at: '1号道路、金黄桥', when: 'rain' },
+    { tag: 'beedrillite', gems: ['beedrillite'], name: '大针蜂石', fam: '13-15', rate: 0.01, at: '常磐森林', when: 'day' },
+    { tag: 'pinsirite', gems: ['pinsirite'], name: '凯罗斯石', fam: '127', rate: 0.03, at: '自然公园、狩猎区', when: 'day' },
+    { tag: 'scizorite', gems: ['scizorite'], name: '巨钳螳螂石', fam: '123、212', rate: 0.03, at: '自然公园', when: 'day' },
+    { tag: 'heracronite', gems: ['heracronite'], name: '赫拉克罗斯石', fam: '214', rate: 0.03, at: '33号、42号道路', when: 'day' },
+    { tag: 'houndoominite', gems: ['houndoominite'], name: '黑鲁加石', fam: '228-229', rate: 0.015, when: 'night' },
+    { tag: 'tyranitarite', gems: ['tyranitarite'], name: '班基拉斯石', fam: '246-248', rate: 0.03 },
+    { tag: 'sceptilite', gems: ['sceptilite'], name: '蜥蜴王石', fam: '252-254', rate: 0.01, at: '101号、119号道路' },
+    { tag: 'blazikenite', gems: ['blazikenite'], name: '火焰鸡石', fam: '255-257', rate: 0.01, at: '102-103号道路', when: 'night' },
+    { tag: 'swampertite', gems: ['swampertite'], name: '巨沼怪石', fam: '258-260', rate: 0.01, at: '104号道路', when: 'rain' },
+    { tag: 'mawilite', gems: ['mawilite'], name: '大嘴娃石', fam: '303', rate: 0.03 },
+    { tag: 'aggronite', gems: ['aggronite'], name: '波士可多拉石', fam: '304-306', rate: 0.01, at: '石之洞窟' },
+    { tag: 'lopunnite', gems: ['lopunnite'], name: '长耳兔石', fam: '427-428', rate: 0.01, at: '互动广场、花苑草原' }
+  ];
+
+  const SPOTS = [
+    { gem: 'gengarite', name: '耿鬼石', at: '宝可梦塔', team: '耿鬼' },
+    { gem: 'ampharosite', name: '电龙石', at: '浅葱灯塔', team: '电龙' },
+    { gem: 'medichamite', name: '恰雷姆石', at: '送神火山顶', when: 'fog', team: '恰雷姆' },
+    { gem: 'cameruptite', name: '喷火驼石', at: '112号道路', when: 'sun', team: '喷火驼' },
+    { gem: 'banettite', name: '诅咒娃娃石', at: '送神火山顶', when: 'night', team: '诅咒娃娃' },
+    { gem: 'galladite', name: '艾路雷朵石', at: '209号道路', team: '艾路雷朵 + 沙奈朵' }
+  ];
+
+  function uo(v) {
+    let ke = 1779033703 ^ ((GN[0] << 16) | GN[1]);
+    let je = 3144134277 ^ ((GN[2] << 16) | GN[3]);
+    for (let i = 0; i < v.length; i++) {
+      const c = v.charCodeAt(i);
+      ke = Math.imul(ke ^ c, 2654435761);
+      je = Math.imul(je ^ c, 1597334677);
+    }
+    ke = Math.imul(ke ^ (ke >>> 16), 2246822507) ^ Math.imul(je ^ (je >>> 13), 3266489909);
+    je = Math.imul(je ^ (je >>> 16), 2246822507) ^ Math.imul(ke ^ (ke >>> 13), 3266489909);
+    return (4294967296 * (2097151 & je) + (ke >>> 0)) / 9007199254740992;
+  }
+
+  function readSave() {
+    let raw = null, key = null;
+    try {
+      raw = localStorage.getItem(SAVE_KEY);
+      if (raw) key = SAVE_KEY;
+    } catch (e) {}
+    if (!raw) {
+      try {
+        const cand = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || /^(pcx|pokecatch[.-](perf|clock|tab|update|ban|lang|guide|save-|from)|pcxlf)/i.test(k)) continue;
+          if (!/save|gachamon|pokecatch/i.test(k)) continue;
+          const v = localStorage.getItem(k);
+          if (!v || v.length < 20) continue;
+          try { const o = JSON.parse(v); if (o && Array.isArray(o.mons)) cand.push([k, v]); } catch (e) {}
+        }
+        cand.sort((a, b) => b[1].length - a[1].length);
+        if (cand[0]) { key = cand[0][0]; raw = cand[0][1]; }
+      } catch (e) {}
+    }
+    if (!raw) return null;
+    let o = null;
+    try { o = JSON.parse(raw); } catch (e) {
+      try { o = JSON.parse(JSON.parse(raw)); } catch (e2) { return null; }
+    }
+    let data = o;
+    if (data && data.__type && data.data) data = data.data;
+    if (data && data.save) data = data.save;
+    if (!data || typeof data !== 'object' || !Array.isArray(data.mons)) return null;
+    const t = data.trainer || {};
+    const id = t.id != null ? t.id : t.tag;
+    if (t.since == null || id == null) return null;
+    return { o: data, key, seed: String(t.since) + ':' + String(id), id: String(id), since: +t.since };
+  }
+
+  function F(seed, label, n, salt) {
+    return uo(seed + '|' + label + '|' + n + '|' + (salt || 0));
+  }
+
+  function regionOf(ch) {
+    return ch <= 13 ? 'kanto' : ch <= 31 ? 'johto' : ch <= 48 ? 'hoenn' : ch <= 66 ? 'sinnoh' : ch <= 84 ? 'unova' : 'kalos';
+  }
+
+  function shinyInfo(o) {
+    const ch = (o.adv && Number.isFinite(o.adv.chapter)) ? o.adv.chapter : (Number.isFinite(o.adv && o.adv.unlocked) ? o.adv.unlocked : 0);
+    const reg = regionOf(Math.max(0, Math.min(97, ch)));
+    const [a, b] = DEX_RANGE[reg];
+    const dex = o.dex || {};
+    let have = 0;
+    for (let i = a; i <= b; i++) if (dex[i]) have++;
+    const full = have >= (b - a + 1);
+    const buffs = o.buffs || {};
+    const buff = buffs.shiny || Object.values(buffs).find(x => x && x.key === 'starf-berry') || null;
+    const until = buff ? Number(buff.until) : 0;
+    const linked = !(buff && buff.side === 'from' && o.link && o.link.side === 'to');
+    const berry = until > Date.now() && linked;
+    return { reg, mult: (full ? 2 : 1) * (berry ? 2 : 1), full, berry };
+  }
+
+  function box(o, shiny) {
+    const m = o.mega || {};
+    return (shiny ? m.s : m.g) || {};
+  }
+  function owned(o, key, shiny) {
+    const a = box(o, shiny)[key];
+    return Array.isArray(a) && ((+a[0] || 0) + (+a[1] || 0)) > 0;
+  }
+  function wins(o, key) {
+    return Math.max(0, Math.floor(+((o.mega || {}).r || {})[key] || 0));
+  }
+
+  function nextRaid(seed, boss, start, shiny) {
+    const rate = boss.guaranteed ? 1 : MEGA_GEM;
+    const cap = start + 30000;
+    for (let n = start; n < cap; n++) {
+      if (F(seed, 'mraid:' + boss.key, n, 1) >= rate) continue;
+      const bossShiny = F(seed, 'mraid:' + boss.key, n, 0) < MEGA_SHINY;
+      if (bossShiny === shiny) return n;
+    }
+    return null;
+  }
+
+  function dropAt(seed, o, e, n) {
+    const left = e.gems.filter(g => !(owned(o, g, false) && owned(o, g, true)));
+    if (!left.length) return { done: true };
+    if (F(seed, 'gem:' + e.tag, n, 0) >= e.rate) return null;
+    const idx = Math.min(left.length - 1, Math.floor(F(seed, 'gem:' + e.tag, n, 1) * left.length));
+    const gem = left[idx];
+    const hasN = owned(o, gem, false), hasS = owned(o, gem, true);
+    const shiny = hasN ? true : hasS ? false : F(seed, 'gem:' + e.tag, n, 2) < SHINY_FIRST;
+    return { gem, shiny };
+  }
+
+  function dropInfo(seed, o, e) {
+    const n0 = Math.max(0, Math.floor(+(((o.mega || {}).n || {})[e.tag]) || 0));
+    const left = e.gems.filter(g => !(owned(o, g, false) && owned(o, g, true)));
+    if (!left.length) return { n: n0, done: true };
+    for (let k = 0; k < 4000; k++) {
+      const hit = dropAt(seed, o, e, n0 + k);
+      if (hit) return { n: n0, k, gem: hit.gem, shiny: hit.shiny };
+    }
+    return { n: n0 };
+  }
+
+  function spotAt(seed, o, gem, n) {
+    if (F(seed, 'spot:' + gem, n, 0) >= SPOT_RATE) return null;
+    const hasN = owned(o, gem, false), hasS = owned(o, gem, true);
+    return { shiny: hasN ? true : hasS ? false : F(seed, 'spot:' + gem, n, 1) < SHINY_FIRST };
+  }
+
+  function spotInfo(seed, o, s) {
+    const m = o.mega || {};
+    const q = m.q || {}, qb = m.qb || {};
+    const n0 = Math.max(0, Math.floor(+q[s.gem] || 0));
+    const battles = Math.max(0, Math.floor(+((o.stats || {}).battles) || 0));
+    const last = Math.max(0, Math.floor(+qb[s.gem] || 0));
+    const wait = Math.max(0, last + SPOT_GAP - battles);
+    if (owned(o, s.gem, false) && owned(o, s.gem, true)) return { n: n0, done: true };
+    for (let k = 0; k < 3000; k++) {
+      const hit = spotAt(seed, o, s.gem, n0 + k);
+      if (hit) return { n: n0, k, wait, shiny: hit.shiny };
+    }
+    return { n: n0, wait };
+  }
+
+  function curPool() {
+    const cells = [...document.querySelectorAll('.zone-cell')];
+    if (!cells.length) return null;
+    const out = [];
+    cells.forEach(c => {
+      const g = c.closest('.zone-grid');
+      const prev = g && g.previousElementSibling;
+      if (prev && /zone-cond/.test(prev.className) && !prev.classList.contains('now')) return;
+      const pe = c.querySelector('.zone-pct');
+      const pct = parseInt(pe ? pe.textContent : '0', 10) || 0;
+      const title = (c.getAttribute('title') || '').split('·')[0].trim();
+      const nm = title || ('No.' + c.dataset.id);
+      if (pct > 0) out.push({ nm, pct });
+    });
+    out.sort((a, b) => b.pct - a.pct);
+    return out.length ? out : null;
+  }
+
+  function pickSpecies(pool, roll) {
+    if (!pool) return null;
+    const total = pool.reduce((s, x) => s + x.pct, 0);
+    let v = roll * total;
+    for (const x of pool) { v -= x.pct; if (v < 0) return x.nm; }
+    return pool[pool.length - 1].nm;
+  }
+
+  function wildRows(seed, o, n) {
+    const pool = curPool();
+    const si = shinyInfo(o);
+    const rows = [];
+    const rate = Math.min(1, SHINY_RATE * si.mult);
+    const st = o.stats || {};
+    const total = Math.max(0, Math.floor(+(st.battles || 0)));
+    const hasWild = Number.isFinite(+o.wildN) && +o.wildN >= 0;
+    const start = hasWild ? Math.floor(+o.wildN) : total;
+    let next = null;
+    for (let k = 0; k < 50000; k++) {
+      if (F(seed, 'wild', start + k, 0) < rate) { next = start + k; break; }
+    }
+    for (let i = 0; i < n; i++) {
+      const k = start + i;
+      rows.push({
+        n: k,
+        shiny: F(seed, 'wild', k, 0) < rate,
+        species: pickSpecies(pool, F(seed, 'wildsp', k, 0))
+      });
+    }
+    return { rows, pool, si, next, start, rate, hasWild, total };
+  }
+
+  let wildSamples = [];
+  function wildSpeed(start) {
+    const t = Date.now();
+    wildSamples.push([t, start]);
+    wildSamples = wildSamples.filter(x => t - x[0] <= 180000);
+    if (wildSamples.length < 2) return 0;
+    const a = wildSamples[0], b = wildSamples[wildSamples.length - 1];
+    const dt = (b[0] - a[0]) / 1000, dn = b[1] - a[1];
+    if (dt < 12 || dn < 1) return 0;
+    return dn / dt;
+  }
+
+  function avgSec(o) {
+    const st = o.stats || {};
+    const ms = (+st.playMs || 0) + (+st.awayMs || 0);
+    const b = +st.battles || 0;
+    if (ms < 120000 || b < 30) return 0;
+    const sec = ms / 1000 / b;
+    return sec >= 2 && sec <= 90 ? sec : 0;
+  }
+
+  function fmtDur(ms) {
+    if (!(ms > 0)) return '';
+    const m = Math.round(ms / 60000);
+    if (m < 1) return '不到 1 分钟';
+    if (m < 60) return '约 ' + m + ' 分钟';
+    const h = Math.floor(m / 60), r = m % 60;
+    return '约 ' + h + ' 小时' + (r ? ' ' + r + ' 分' : '');
+  }
+
+  function wildEta(o, start, gap) {
+    if (gap <= 0) return '就是这一只';
+    const v = wildSpeed(start);
+    if (v > 0) return fmtDur(gap / v * 1000) + '（按当前速度）';
+    const sec = avgSec(o);
+    if (sec > 0) return fmtDur(gap * sec * 1000) + '（按平均每场 ' + sec.toFixed(1) + ' 秒）';
+    return '打几场后给时间';
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  function stoneIcon(gem) {
+    return ART + 'items/' + gem + '.png';
+  }
+  function monIcon(mega) {
+    return ART + 'pokemon/' + mega + '.png';
+  }
+
+  function slotOf(ms) {
+    return Math.floor((ms || Date.now()) / 3600000);
+  }
+
+  function wr(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+    h ^= h >>> 16; h = Math.imul(h, 2246822507);
+    h ^= h >>> 13; h = Math.imul(h, 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+
+  function raidOpen(key, slot) {
+    let back = 0;
+    while (back < 16 && wr('mraid:' + key + '|' + (slot - back)) < MEGA_EVENT) back++;
+    return back % 2 === 1;
+  }
+
+  function openAt(slot, o) {
+    const unlocked = o && o.adv ? (o.adv.unlocked == null ? -1 : +o.adv.unlocked) : -1;
+    return BOSSES.filter(b => {
+      if (b.nch > unlocked) return false;
+      if (b.key === 'lucarionite' && owned(o, b.key, true)) return false;
+      return raidOpen(b.key, slot);
+    });
+  }
+
+  function hm(ms) {
+    const d = new Date(ms);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function windowLine(o) {
+    const slot = slotOf(Date.now());
+    const cur = openAt(slot, o);
+    const start = slot * 3600000, end = (slot + 1) * 3600000;
+    let head = cur.length
+      ? '<div class="lf-win"><b>本小时 ' + hm(start) + '–' + hm(end) + '</b>' + cur.map(b => esc(b.mon)).join('、') + '</div>'
+      : '<div class="lf-win off"><b>本小时 ' + hm(start) + '–' + hm(end) + '</b>没有 boss 开窗</div>';
+    let next = null;
+    for (let i = 1; i <= 24 && !next; i++) {
+      const list = openAt(slot + i, o);
+      if (list.length) next = { at: (slot + i) * 3600000, list };
+    }
+    if (next) {
+      head += '<div class="lf-win sub">下一次 ' + hm(next.at) + ' · ' + next.list.map(b => esc(b.mon)).join('、') + '</div>';
+    }
+    return head;
+  }
+
+  function bossRow(boss, seed, o, shiny) {
+    const w = wins(o, boss.key);
+    if (owned(o, boss.key, shiny)) {
+      return '<div class="lf-pity done"><em>' + (shiny ? '闪光' : '普通') + '</em><span class="lf-own">✓ 已获得<i>已胜 ' + w + ' 场</i></span></div>';
+    }
+    if (boss.guaranteed) {
+      if (!shiny) return '';
+      return '<div class="lf-pity now"><em>闪光</em><span>打赢下一场必得 · 已胜 <b>' + w + '</b></span></div>';
+    }
+    const hit = nextRaid(seed, boss, w, shiny);
+    if (hit == null) {
+      return '<div class="lf-pity"><em>' + (shiny ? '闪光' : '普通') + '</em><span class="lf-own wait">预测失败</span></div>';
+    }
+    const y = hit + 1, z = hit - w;
+    const cls = z === 0 ? ' now' : z <= 20 ? ' soon' : '';
+    return '<div class="lf-pity' + cls + '"><em>' + (shiny ? '闪光' : '普通') + '</em>' +
+      '<span>已胜 <b>' + w + '</b> · 第 <b>' + y + '</b> 胜 · 差 <b>' + z + '</b> 场</span></div>';
+  }
+
+  const CV = '<i class="lf-cv">▾</i>';
+
+  function sectionMega(seed, o) {
+    const cards = BOSSES.map(b => {
+      const canDo = !(owned(o, b.key, false) && owned(o, b.key, true));
+      const rateText = b.guaranteed ? '必掉' : '3%';
+      return '<div class="lf-boss' + (canDo ? '' : ' full') + '">' +
+        '<div class="lf-bh"><img class="lf-mon" src="' + monIcon(b.mega) + '" alt=""><div class="lf-bt"><b>' + esc(b.mon) + '</b>' +
+        '<small>' + esc(b.ch) + (b.at && b.at !== b.ch ? ' · ' + esc(b.at) : '') + (b.when ? ' · ' + WEATHER[b.when] : '') + '</small></div>' +
+        '<span class="lf-tag">' + rateText + '</span></div>' +
+        bossRow(b, seed, o, false) + bossRow(b, seed, o, true) + '</div>';
+    }).join('');
+    const normalList = BOSSES.filter(b => !b.guaranteed);
+    const normalDone = normalList.filter(b => owned(o, b.key, false)).length;
+    const shinyDone = BOSSES.filter(b => owned(o, b.key, true)).length;
+    return '<section class="lf-sec" data-sec="mega"><div class="lf-sh"><h3>超级团体战 · 石头</h3><span>普通 ' + normalDone + '/' + normalList.length + ' · 闪光 ' + shinyDone + '/10</span>' + CV + '</div>' +
+      '<div class="lf-hint">每次胜利按胜场计数掷点，普通石 3%，闪光石还要 boss 当次是闪光（10%）。路卡利欧是剧情石，赢一场直接给闪光。</div>' +
+      windowLine(o) +
+      '<div class="lf-grid">' + cards + '</div></section>';
+  }
+
+  function sectionDrops(seed, o) {
+    const rows = DROPS.map(e => {
+      const d = dropInfo(seed, o, e);
+      const left = e.gems.filter(g => !(owned(o, g, false) && owned(o, g, true)));
+      let right = d.done ? '<span class="lf-no">已集齐</span>' : '<span class="lf-no">4000 次内没出</span>';
+      if (!d.done && d.k != null) {
+        const nm = e.gems.length > 1 ? e.name.replace(/\s*X\/Y$/, '') + ' ' + d.gem.slice(-1).toUpperCase() : e.name;
+        right = '<span class="lf-gap">' + (d.k ? '还差 ' + d.k + ' 次' : '下一次') + '</span>' +
+          '<span class="lf-yes">掉 ' + esc(nm) + ' · ' + (d.shiny ? '闪光' : '普通') + '</span>';
+      }
+      return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(left[0] || e.gems[0]) + '" alt="">' +
+        '<div class="lf-rn"><b>' + esc(e.name) + '</b><small>' + (Math.round(e.rate * 1000) / 10) + '% · ' +
+        (e.when ? WEATHER[e.when] + ' · ' : '') + (e.at || '任意路线') + ' · 打到 ' + e.fam + ' 家族 · 计数 ' + d.n + '</small></div>' +
+        '<div class="lf-rv">' + right + '</div></div>';
+    }).join('');
+    return '<section class="lf-sec" data-sec="drops"><div class="lf-sh"><h3>野外 / 路线掉石</h3><span>' + DROPS.length + ' 种</span>' + CV + '</div>' +
+      '<div class="lf-hint">次数只在“遇到该家族”时推进；“还差 N 次”就是再遇 N 次该家族。</div><div class="lf-list">' + rows + '</div></section>';
+  }
+
+  function sectionSpots(seed, o) {
+    const rows = SPOTS.map(s => {
+      const d = spotInfo(seed, o, s);
+      let right = '<span class="lf-no">已集齐</span>';
+      if (!d.done) {
+        const gap = d.wait > 0 ? '先打 ' + d.wait + ' 场 · ' : '';
+        if (d.k != null) {
+          right = '<span class="lf-gap">' + gap + (d.k ? '还差 ' + d.k + ' 次' : '下一次') + '</span>' +
+            '<span class="lf-yes">掉 ' + esc(s.name) + ' · ' + (d.shiny ? '闪光' : '普通') + '</span>';
+        } else {
+          right = '<span class="lf-wait">' + (gap || '暂无') + '</span>';
+        }
+      }
+      return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
+        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + esc(s.at) + (s.when ? ' · ' + WEATHER[s.when] : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small></div>' +
+        '<div class="lf-rv">' + right + '</div></div>';
+    }).join('');
+    return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个</span>' + CV + '</div>' +
+      '<div class="lf-hint">点位掉石 1%，判定过一次后要间隔 15 场战斗才会再判。</div><div class="lf-list">' + rows + '</div></section>';
+  }
+
+  function sectionWild(seed, o) {
+    const w = wildRows(seed, o, 5);
+    const pool = w.pool ? '当前路线池：' + w.pool.slice(0, 5).map(x => esc(x.nm) + ' ' + x.pct + '%').join('、') : '当前没打开路线，物种留给游戏现算';
+    const rows = w.rows.map(x => '<div class="lf-row"><span class="lf-wn">第 ' + x.n + ' 只</span>' +
+      '<div class="lf-rn"><b>' + (x.species ? esc(x.species) : '—') + '</b><small>' + (x.species ? '按路线池预演' : '物种待定') + '</small></div>' +
+      '<span class="lf-rv">' + (x.shiny ? '<span class="lf-shiny">★ 会闪</span>' : '<span class="lf-no">不闪</span>') + '</span></div>').join('');
+    const pct = (w.rate * 100).toFixed(4) + '%';
+    const gap = w.next != null ? w.next - w.start : 0;
+    const nextLine = w.next != null
+      ? '下一只闪：第 ' + (w.next + 1) + ' 只 · 还差 ' + gap + ' 只 · ' + wildEta(o, w.start, gap)
+      : '50,000 只内没有闪';
+    const side = w.hasWild
+      ? '野生计数 ' + w.start.toLocaleString() + ' · 总战斗 ' + w.total.toLocaleString() + (w.total > w.start ? '（道馆 / 训练家 / 团战 ' + (w.total - w.start).toLocaleString() + ' 场不算）' : '')
+      : '存档还没有野生计数，游戏按总战斗 ' + w.total.toLocaleString() + ' 起算，含道馆 / 训练家';
+    return '<section class="lf-sec" data-sec="wild"><div class="lf-sh"><h3>野生遇敌</h3><span>' + REG[w.si.reg] + ' · 单只 ' + pct + '</span>' + CV + '</div>' +
+      '<div class="lf-hint">' + pool + '（' + (w.si.full ? '地区图鉴已满 ×2' : '图鉴未满') + (w.si.berry ? ' · 星桃莓 ×2' : '') + '）</div>' +
+      '<div class="lf-hint">' + esc(side) + '</div>' +
+      '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + rows + '</div></section>';
+  }
+
+  function foldGet() {
+    try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function foldSet(k, v) {
+    const o = foldGet();
+    o[k] = v;
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+
+  function applyFold() {
+    if (!panel) return;
+    const st = foldGet();
+    const list = panel.querySelectorAll('.lf-sec[data-sec]');
+    let anyOpen = false;
+    for (let i = 0; i < list.length; i++) {
+      const sec = list[i];
+      const closed = !!st[sec.dataset.sec];
+      if (sec.classList.contains('closed') !== closed) sec.classList.toggle('closed', closed);
+      if (!closed) anyOpen = true;
+    }
+    const fa = panel.querySelector('.lf-fa');
+    if (fa) {
+      const txt = anyOpen ? '全部收起' : '全部展开';
+      if (fa.textContent !== txt) fa.textContent = txt;
+    }
+  }
+
+  function render() {
+    const body = panel.querySelector('.lf-body');
+    const s = readSave();
+    if (!s) {
+      body.innerHTML = '<div class="lf-empty">没有在 localStorage 里找到存档。先进入游戏并保存一次，再关闭重开面板。</div>';
+      return;
+    }
+    body.innerHTML = sectionMega(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o);
+    applyFold();
+  }
+
+  const CSS = `
+  .lf-b{position:fixed;right:14px;bottom:96px;z-index:2147482000;border:0;border-radius:14px;padding:11px 16px;cursor:move;touch-action:none;
+    background:linear-gradient(160deg,#2a3350,#161c2e);color:#f3d27a;font:700 14.5px/1 system-ui,-apple-system,"PingFang SC",sans-serif;
+    box-shadow:0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(243,210,122,.28);letter-spacing:.5px}
+  .lf-b:active{filter:brightness(1.16)}
+  .lf-wrap{position:fixed;inset:0;z-index:2147482100;display:none;align-items:flex-end;justify-content:flex-end;
+    padding:14px;pointer-events:none;color:#e9eefb;font:400 14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
+  .lf-wrap.on{display:flex}
+  .lf-panel{pointer-events:auto;width:min(430px,100%);max-height:min(64vh,640px);display:flex;flex-direction:column;touch-action:none;
+    border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.1);
+    box-shadow:0 24px 64px rgba(0,0,0,.66);background:
+    radial-gradient(120% 60% at 50% 0%,#1a2440 0%,#0b1020 55%,#070b14 100%)}
+  .lf-top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px;cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
+  .lf-top h1{font-size:22px;margin:0;letter-spacing:1px;color:#f3d27a}
+  .lf-fa{margin-left:auto;padding:6px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.045);color:#a9b8d4;font:600 11.5px/1 system-ui,-apple-system,"PingFang SC",sans-serif;
+    letter-spacing:.3px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+  .lf-fa:active{background:rgba(255,255,255,.1);color:#e9eefb}
+  .lf-x{margin-left:8px;width:32px;height:32px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);
+    color:#c9d2e6;border-radius:50%;font-size:17px;line-height:1;touch-action:none}
+  .lf-body{flex:1;min-height:0;overflow:auto;padding:0 12px 16px;overscroll-behavior:contain;touch-action:pan-y}
+  .lf-body::-webkit-scrollbar{width:0}
+  .lf-sec{margin-top:14px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(12,18,34,.72);overflow:hidden}
+  .lf-sh{display:flex;align-items:baseline;gap:8px;padding:12px 14px 6px;cursor:pointer;-webkit-user-select:none;user-select:none}
+  .lf-sh:active{opacity:.72}
+  .lf-cv{flex:none;font-style:normal;font-size:9px;line-height:1;color:#8ea2c0;margin-left:2px;margin-top:1px;
+    transition:transform .16s ease}
+  .lf-sec.closed .lf-cv{transform:rotate(-90deg)}
+  .lf-sec.closed > *:not(.lf-sh){display:none!important}
+  .lf-sec.closed .lf-sh{padding:9px 14px}
+  .lf-sh h3{margin:0;font-size:14.5px;color:#f3d27a;letter-spacing:.6px}
+  .lf-sh span{margin-left:auto;font-size:11px;color:#8ea2c0}
+  .lf-hint{padding:0 14px 8px;font-size:11.5px;color:#7386a4;line-height:1.5}
+  .lf-win{margin:0 14px 8px;padding:6px 9px;border-radius:8px;font-size:12px;line-height:1.55;
+    background:rgba(116,224,163,.07);border:1px solid rgba(116,224,163,.2);color:#9ee8bf}
+  .lf-win b{font-weight:700;color:#74e0a3;margin-right:6px;font-variant-numeric:tabular-nums}
+  .lf-win.off{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.08);color:#8ea2c0}
+  .lf-win.off b{color:#a9b8d4}
+  .lf-win.sub{margin-top:-4px;background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.07);color:#8ea2c0}
+  .lf-win.sub b{display:none}
+  .lf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 10px 12px}
+  .lf-boss{min-width:0;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(255,255,255,.025);padding:8px 9px}
+  .lf-boss.full{opacity:.62}
+  .lf-bh{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+  .lf-mon{width:38px;height:32px;object-fit:contain;image-rendering:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+  .lf-bt{min-width:0;flex:1}
+  .lf-bt b{display:block;font-size:13.5px;color:#f2f5ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-bt small{display:block;font-size:10.5px;color:#7e91ae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-tag{font-size:10px;color:#f3d27a;border:1px solid rgba(243,210,122,.28);border-radius:5px;padding:1px 4px;background:rgba(243,210,122,.06)}
+  .lf-pity{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:5px;font-size:10.5px;color:#a9b8d4;padding:2px 0}
+  .lf-pity em{font-style:normal;font-size:9.5px;padding:2px 3px;border-radius:4px;text-align:center;background:rgba(255,255,255,.07);color:#8ea2c0}
+  .lf-pity:nth-child(3) em{color:#e8c15a;background:rgba(232,193,90,.1)}
+  .lf-pity span{white-space:normal;line-height:1.3;overflow:hidden}
+  .lf-pity b{color:#f2f5ff;font-variant-numeric:tabular-nums}
+  .lf-pity.now b:nth-child(3){color:#74e0a3}
+  .lf-pity.soon{color:#f0c96a}
+  .lf-pity .lf-own{color:#74e0a3;font-weight:700}
+  .lf-pity .lf-own i{font-style:normal;color:#667792;font-weight:400;font-size:10px;margin-left:2px}
+  
+  .lf-pity.done em{color:#74e0a3;background:rgba(116,224,163,.1)}
+  .lf-list{padding:0 6px 10px}
+  .lf-row{display:flex;align-items:center;gap:8px;padding:8px 8px;border-top:1px solid rgba(255,255,255,.05)}
+  .lf-row:first-child{border-top:0}
+  .lf-ic{width:24px;height:24px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+  .lf-rn{flex:1;min-width:0}
+  .lf-rn b{display:block;font-size:13px;color:#e9eefb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-rn small{display:block;font-size:10.5px;color:#7386a4;line-height:1.35;white-space:normal;overflow:visible;text-overflow:clip}
+  .lf-rv{flex:none;text-align:right;width:118px}
+  .lf-gap{display:block;color:#f0c96a;font-size:11.5px;font-variant-numeric:tabular-nums}
+  .lf-next{margin:0 14px 8px;padding:7px 9px;border-radius:8px;background:rgba(255,215,106,.07);border:1px solid rgba(255,215,106,.16);color:#ffd76a;font-size:12px}
+  .lf-yes{display:block;color:#74e0a3;font-weight:700;font-size:10.5px;white-space:nowrap}
+  .lf-no{color:#7e8ba3;font-size:12px}
+  .lf-wait{color:#f0c96a;font-size:11.5px}
+  .lf-wn{flex:none;width:66px;font-size:11.5px;color:#8ea2c0;font-variant-numeric:tabular-nums}
+  .lf-shiny{color:#ffd76a;font-weight:800;font-size:12.5px;text-shadow:0 0 10px rgba(255,215,106,.35)}
+  .lf-empty{padding:34px 20px;text-align:center;color:#8ea2c0;font-size:13px}
+  .lf-foot{padding:8px 14px 12px;font-size:10px;color:#667792;text-align:center}
+  @media (max-width:520px){.lf-grid{grid-template-columns:1fr}}
+  `;
+
+  const BUTTON = '抽卡预测';
+  const POS_KEY = 'pcxlf-pos-v1';
+  const FOLD_KEY = 'pcxlf-fold-v1';
+  let panel = null, btn = null;
+
+  function loadPos() {
+    try {
+      const o = JSON.parse(localStorage.getItem(POS_KEY) || '{}');
+      return o && typeof o === 'object' ? o : {};
+    } catch (e) { return {}; }
+  }
+
+  function savePos(k, v) {
+    try {
+      const o = loadPos();
+      o[k] = v;
+      localStorage.setItem(POS_KEY, JSON.stringify(o));
+    } catch (e) {}
+  }
+
+  function build() {
+    if (panel) return;
+    const st = document.createElement('style');
+    st.textContent = CSS;
+    document.head.appendChild(st);
+
+    const pos = loadPos();
+
+    btn = document.createElement('button');
+    btn.className = 'lf-b';
+    btn.textContent = BUTTON;
+    document.documentElement.appendChild(btn);
+
+    let btx = +pos.bx || 0, bty = +pos.by || 0, bdrag = null, bmoved = false;
+    const bplace = () => { btn.style.transform = 'translate(' + btx + 'px,' + bty + 'px)'; };
+    bplace();
+
+    btn.addEventListener('pointerdown', e => {
+      const r = btn.getBoundingClientRect();
+      bdrag = { x: e.clientX, y: e.clientY, tx: btx, ty: bty, ol: r.left - btx, ot: r.top - bty, w: r.width, h: r.height };
+      bmoved = false;
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    btn.addEventListener('pointermove', e => {
+      if (!bdrag) return;
+      const nx = bdrag.tx + e.clientX - bdrag.x, ny = bdrag.ty + e.clientY - bdrag.y;
+      if (Math.abs(nx - bdrag.tx) > 4 || Math.abs(ny - bdrag.ty) > 4) bmoved = true;
+      btx = Math.max(8 - bdrag.ol, Math.min(window.innerWidth - 8 - bdrag.w - bdrag.ol, nx));
+      bty = Math.max(8 - bdrag.ot, Math.min(window.innerHeight - 8 - bdrag.h - bdrag.ot, ny));
+      bplace();
+    });
+    btn.addEventListener('pointerup', () => {
+      if (bdrag) { savePos('bx', Math.round(btx)); savePos('by', Math.round(bty)); }
+      bdrag = null;
+    });
+    btn.addEventListener('pointercancel', () => { bdrag = null; });
+    btn.addEventListener('click', () => {
+      if (bmoved) { bmoved = false; return; }
+      panel.classList.add('on');
+      btn.style.display = 'none';
+      render();
+    });
+
+    panel = document.createElement('div');
+    panel.className = 'lf-wrap';
+    panel.innerHTML = '<div class="lf-panel"><div class="lf-top"><h1>抽卡预测</h1>' +
+      '<button class="lf-fa" type="button">全部收起</button><button class="lf-x" aria-label="关闭">×</button></div><div class="lf-body"></div>' +
+      '<div class="lf-foot">预测基于存档内的 trainer.since / trainer.id，换存档或改训练家字段会整体重排</div></div>';
+    document.documentElement.appendChild(panel);
+    panel.querySelector('.lf-x').onclick = () => { panel.classList.remove('on'); btn.style.display = ''; };
+
+    panel.querySelector('.lf-fa').onclick = () => {
+      const list = panel.querySelectorAll('.lf-sec[data-sec]');
+      let anyOpen = false;
+      for (let i = 0; i < list.length; i++) if (!list[i].classList.contains('closed')) anyOpen = true;
+      for (let i = 0; i < list.length; i++) {
+        list[i].classList.toggle('closed', anyOpen);
+        foldSet(list[i].dataset.sec, anyOpen);
+      }
+      applyFold();
+    };
+
+    panel.addEventListener('click', e => {
+      const sh = e.target.closest('.lf-sh');
+      if (!sh) return;
+      const sec = sh.closest('.lf-sec');
+      if (!sec || !sec.dataset.sec) return;
+      const close = !sec.classList.contains('closed');
+      sec.classList.toggle('closed', close);
+      foldSet(sec.dataset.sec, close);
+      applyFold();
+    });
+
+    const card = panel.firstChild;
+    let tx = +pos.px || 0, ty = +pos.py || 0, dg = null;
+    const place = () => { card.style.transform = 'translate(' + tx + 'px,' + ty + 'px)'; };
+    place();
+
+    card.addEventListener('pointerdown', e => {
+      if (e.target.closest('.lf-x') || e.target.closest('.lf-fa') || e.target.closest('.lf-body')) return;
+      const r = card.getBoundingClientRect();
+      dg = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, ol: r.left - tx, ot: r.top - ty, w: r.width, h: r.height };
+      try { card.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    card.addEventListener('pointermove', e => {
+      if (!dg) return;
+      const nx = dg.tx + e.clientX - dg.x, ny = dg.ty + e.clientY - dg.y;
+      tx = Math.max(8 - dg.ol, Math.min(window.innerWidth - 8 - dg.w - dg.ol, nx));
+      ty = Math.max(8 - dg.ot, Math.min(window.innerHeight - 8 - dg.h - dg.ot, ny));
+      place();
+    });
+    card.addEventListener('pointerup', () => {
+      if (dg) { savePos('px', Math.round(tx)); savePos('py', Math.round(ty)); }
+      dg = null;
+    });
+    card.addEventListener('pointercancel', () => { dg = null; });
+
+    setInterval(() => { if (panel.classList.contains('on')) render(); }, 1500);
+    window.addEventListener('resize', () => {
+      const r = card.getBoundingClientRect();
+      tx = Math.max(8 - (r.left - tx), Math.min(window.innerWidth - 8 - r.width - (r.left - tx), tx));
+      ty = Math.max(8 - (r.top - ty), Math.min(window.innerHeight - 8 - r.height - (r.top - ty), ty));
+      place();
+      if (panel.classList.contains('on')) render();
+    });
+    render();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
+
+  window.__pcxlf = { render, readSave, uo, F };
+})();
+
+(function () {
+  "use strict";
+
+  const SAVE_KEY = "gachamon-save-v1";
+  const GN = [24348, 41597, 15337, 49222];
+  const RATE = 1 / 2048;
+  const MULT_MODE = "pcx-shiny-mode";
+  const NEXT_KEY = "pcx-shiny-next";
+
+const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"13":[14],"14":[15],"16":[17],"17":[18],"19":[20],"21":[22],"23":[24],"25":[26],"27":[28],"29":[30],"30":[31],"32":[33],"33":[34],"35":[36],"37":[38],"39":[40],"41":[42],"42":[169],"43":[44],"44":[45,182],"46":[47],"48":[49],"50":[51],"52":[53],"54":[55],"56":[57],"58":[59],"60":[61],"61":[62,186],"63":[64],"64":[65],"66":[67],"67":[68],"69":[70],"70":[71],"72":[73],"74":[75],"75":[76],"77":[78],"79":[80,199],"81":[82],"82":[462],"84":[85],"86":[87],"88":[89],"90":[91],"92":[93],"93":[94],"95":[208],"96":[97],"98":[99],"100":[101],"102":[103],"104":[105],"108":[463],"109":[110],"111":[112],"112":[464],"113":[242],"114":[465],"116":[117],"117":[230],"118":[119],"120":[121],"123":[212],"125":[466],"126":[467],"129":[130],"133":[134,135,136,196,197,470,471],"137":[233],"138":[139],"140":[141],"147":[148],"148":[149],"152":[153],"153":[154],"155":[156],"156":[157],"158":[159],"159":[160],"161":[162],"163":[164],"165":[166],"167":[168],"170":[171],"172":[25],"173":[35],"174":[39],"175":[176],"176":[468],"177":[178],"179":[180],"180":[181],"183":[184],"187":[188],"188":[189],"190":[424],"191":[192],"193":[469],"194":[195],"198":[430],"200":[429],"204":[205],"207":[472],"209":[210],"215":[461],"216":[217],"218":[219],"220":[221],"221":[473],"223":[224],"228":[229],"231":[232],"236":[106,107,237],"238":[124],"239":[125],"240":[126],"246":[247],"247":[248],"252":[253],"253":[254],"255":[256],"256":[257],"258":[259],"259":[260],"261":[262],"263":[264],"265":[266,268],"266":[267],"268":[269],"270":[271],"271":[272],"273":[274],"274":[275],"276":[277],"278":[279],"280":[281],"281":[282,475],"283":[284],"285":[286],"287":[288],"288":[289],"290":[291,292],"293":[294],"294":[295],"296":[297],"298":[183],"299":[476],"300":[301],"304":[305],"305":[306],"307":[308],"309":[310],"315":[407],"316":[317],"318":[319],"320":[321],"322":[323],"325":[326],"328":[329],"329":[330],"331":[332],"333":[334],"339":[340],"341":[342],"343":[344],"345":[346],"347":[348],"349":[350],"353":[354],"355":[356],"356":[477],"360":[202],"361":[362,478],"363":[364],"364":[365],"366":[367,368],"371":[372],"372":[373],"374":[375],"375":[376],"387":[388],"388":[389],"390":[391],"391":[392],"393":[394],"394":[395],"396":[397],"397":[398],"399":[400],"401":[402],"403":[404],"404":[405],"406":[315],"408":[409],"410":[411],"412":[413,414],"415":[416],"418":[419],"420":[421],"422":[423],"425":[426],"427":[428],"431":[432],"433":[358],"434":[435],"436":[437],"438":[185],"439":[122],"440":[113],"443":[444],"444":[445],"446":[143],"447":[448],"449":[450],"451":[452],"453":[454],"456":[457],"458":[226],"459":[460],"495":[496],"496":[497],"498":[499],"499":[500],"501":[502],"502":[503],"504":[505],"506":[507],"507":[508],"509":[510],"511":[512],"513":[514],"515":[516],"517":[518],"519":[520],"520":[521],"522":[523],"524":[525],"525":[526],"527":[528],"529":[530],"532":[533],"533":[534],"535":[536],"536":[537],"540":[541],"541":[542],"543":[544],"544":[545],"546":[547],"548":[549],"551":[552],"552":[553],"554":[555],"557":[558],"559":[560],"562":[563],"564":[565],"566":[567],"568":[569],"570":[571],"572":[573],"574":[575],"575":[576],"577":[578],"578":[579],"580":[581],"582":[583],"583":[584],"585":[586],"588":[589],"590":[591],"592":[593],"595":[596],"597":[598],"599":[600],"600":[601],"602":[603],"603":[604],"605":[606],"607":[608],"608":[609],"610":[611],"611":[612],"613":[614],"616":[617],"619":[620],"622":[623],"624":[625],"627":[628],"629":[630],"633":[634],"634":[635],"636":[637]};
+  const PARENT={};
+  for(const k in EVO)for(const x of EVO[k])PARENT[x]=+k;
+  const FAMC={};
+  function famOf(id){id=+id;if(FAMC[id]!=null)return FAMC[id];let v=id,n=0;while(PARENT[v]!=null&&n++<20)v=PARENT[v];return FAMC[id]=v;}
+
+  const DEX_RANGE = { kanto: [1, 151], johto: [152, 251], hoenn: [252, 386], sinnoh: [387, 493], unova: [494, 649], kalos: [650, 721] };
+  const CH_REGION = (ch) => (ch <= 13 ? "kanto" : ch <= 31 ? "johto" : ch <= 48 ? "hoenn" : ch <= 66 ? "sinnoh" : ch <= 84 ? "unova" : "kalos");
+
+  function uo(v) {
+    let ke = 1779033703 ^ ((GN[0] << 16) | GN[1]);
+    let je = 3144134277 ^ ((GN[2] << 16) | GN[3]);
+    for (let i = 0; i < v.length; i++) {
+      const c = v.charCodeAt(i);
+      ke = Math.imul(ke ^ c, 2654435761);
+      je = Math.imul(je ^ c, 1597334677);
+    }
+    ke = Math.imul(ke ^ (ke >>> 16), 2246822507) ^ Math.imul(je ^ (je >>> 13), 3266489909);
+    je = Math.imul(je ^ (je >>> 16), 2246822507) ^ Math.imul(ke ^ (ke >>> 13), 3266489909);
+    return (4294967296 * (2097151 & je) + (ke >>> 0)) / 9007199254740992;
+  }
+  const roll = (seed, n) => uo(seed + "|wild|" + n + "|0");
+
+  let cache = { seed: "", w: -1, mult: 1, next: null, flashUntil: 0, flashIdx: null };
+  try { localStorage.removeItem(MULT_MODE); } catch (e) {}
+
+  let lastRaw = "";
+  let lastSave = null;
+  function readSave() {
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+    if (!raw) { lastRaw = ""; lastSave = null; return null; }
+    if (raw === lastRaw && lastSave) return lastSave;
+    let o = null;
+    try { o = JSON.parse(raw); } catch (e) { return null; }
+    if (!o || !o.trainer) return null;
+    const t = o.trainer;
+    const idv = t.id != null ? t.id : t.tag;
+    if (t.since == null || idv == null) return null;
+    let w = typeof o.wildN === "number" ? o.wildN : (o.stats && typeof o.stats.battles === "number" ? o.stats.battles : null);
+    if (w == null) return null;
+    const res = { o, seed: String(t.since) + ":" + String(idv), w: Math.max(0, Math.floor(w)) };
+    lastRaw = raw;
+    lastSave = res;
+    return res;
+  }
+
+  function autoMult(o) {
+    const ch = (o.adv && Number.isFinite(o.adv.chapter) ? o.adv.chapter : Number.isFinite(o.adv && o.adv.unlocked) ? o.adv.unlocked : 0);
+    const reg = CH_REGION(Math.max(0, Math.min(104, ch)));
+    const [a, b] = DEX_RANGE[reg];
+    const dex = o.dex || {};
+    let have = 0;
+    for (let i = a; i <= b; i++) if (dex[i]) have++;
+    const total = b - a + 1;
+    const full = have >= total;
+    const buffs = o.buffs || {};
+    const buff = buffs.shiny || Object.values(buffs).find((x) => x && x.key === "starf-berry") || null;
+    const until = buff ? Number(buff.until) : 0;
+    const linked = !(buff && buff.side === "from" && o.link && o.link.side === "to");
+    const berry = until > Date.now() && linked;
+    const left = berry ? Math.round((until - Date.now()) / 60000) : 0;
+    return { mult: (full ? 2 : 1) * (berry ? 2 : 1), reg, full, berry, left, have, total };
+  }
+
+  function scanNext(seed, w, mult) {
+    const t = Math.min(1, RATE * mult);
+    for (let n = w, i = 0; i < 200000; n++, i++) {
+      if (roll(seed, n) < t) return n;
+    }
+    return null;
+  }
+
+  function recompute() {
+    const s = readSave();
+    if (!s) { cache = { seed: "", w: -1, mult: 1, next: null, flashUntil: 0, flashIdx: null }; return false; }
+    const mi = autoMult(s.o);
+    if (s.seed !== cache.seed || s.w !== cache.w || mi.mult !== cache.mult) {
+      const prevNext = cache.next;
+      const next = scanNext(s.seed, s.w, mi.mult);
+      if (prevNext != null && s.w >= prevNext + 1) {
+        cache.flashUntil = Date.now() + 7000;
+        cache.flashIdx = prevNext;
+      }
+      cache = { seed: s.seed, w: s.w, mult: mi.mult, next, flashUntil: cache.flashUntil, flashIdx: cache.flashIdx, info: mi, o: s.o };
+      try { localStorage.setItem(NEXT_KEY, next == null ? "" : String(next)); } catch (e) {}
+    } else {
+      cache.info = mi;
+      cache.o = s.o;
+    }
+    return true;
+  }
+
+  const fmt = (n) => String(n);
+
+  function makeChip() {
+    const c = document.createElement("span");
+    c.className = "pcx-shiny";
+    c.style.cssText = [
+      "margin-left:8px", "font-weight:800", "font-variant-numeric:tabular-nums",
+      "color:#e8c15a", "cursor:default", "letter-spacing:.2px",
+      "text-shadow:0 1px 2px rgba(0,0,0,.6)", "white-space:nowrap"
+    ].join(";");
+    return c;
+  }
+
+  let chip = null;
+
+  function attach() {
+    const host = document.querySelector(".tl-rail") || document.querySelector(".tl-count");
+    if (!host) return false;
+    if (chip && chip.parentElement) return true;
+    const target = document.querySelector(".tl-count") || host;
+    if (!target) return false;
+    chip = makeChip();
+    target.parentElement.appendChild(chip);
+    return true;
+  }
+
+  const setTxt = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
+  const setAttr = (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
+  const setCol = (el, c) => { if (el.style.color !== c) el.style.color = c; };
+
+  function curPool() {
+    const cells = [...document.querySelectorAll(".zone-cell")];
+    if (!cells.length) return null;
+    const out = [];
+    cells.forEach((c) => {
+      const g = c.closest(".zone-grid");
+      const prev = g && g.previousElementSibling;
+      if (prev && /zone-cond/.test(prev.className) && !prev.classList.contains("now")) return;
+      const pe = c.querySelector(".zone-pct");
+      const pct = parseInt(pe ? pe.textContent : "0", 10) || 0;
+      const nm = ((c.getAttribute("title") || "").split("·")[0] || "").trim() || ("No." + c.dataset.id);
+      if (pct > 0) out.push({ nm, pct });
+    });
+    out.sort((a, b) => b.pct - a.pct);
+    return out.length ? out : null;
+  }
+
+  function poolLine(n) {
+    const p = curPool();
+    if (!p) return "";
+    const k = n || 3;
+    const top = p.slice(0, k).map((x) => x.nm + x.pct + "%").join("、");
+    return "\n出没 " + top + (p.length > k ? " 等" + p.length + "只" : "");
+  }
+
+  const isWild = (t) => t === "wild";
+
+  function injectStyle() {
+    if (document.getElementById("pcx-shiny-style")) return;
+    const st = document.createElement("style");
+    st.id = "pcx-shiny-style";
+    st.textContent = [
+      ".pcx-mark{position:relative;filter:drop-shadow(0 0 7px rgba(232,193,90,.95))}",
+      ".pcx-mark img{filter:brightness(1.35) saturate(1.15)}",
+      '.pcx-mark::after{content:"\\2726";position:absolute;top:-15px;left:50%;transform:translateX(-50%);',
+      "color:#e8c15a;font-size:12px;line-height:1;text-shadow:0 0 8px rgba(232,193,90,1);",
+      "opacity:1;pointer-events:none}",
+      ".pcx-tail{position:relative;filter:drop-shadow(0 0 6px rgba(90,170,232,.9))}",
+      '.pcx-tail::after{content:"\\00BB";position:absolute;top:-14px;left:50%;transform:translateX(-50%);',
+      "color:#5aaae8;font-size:12px;line-height:1;text-shadow:0 0 8px rgba(90,170,232,1);pointer-events:none}",
+      ".pcx-ph{position:relative;filter:drop-shadow(0 0 8px rgba(255,150,50,.95))}",
+      ".pcx-ph img{filter:brightness(1.3) saturate(1.35)}",
+      '.pcx-ph::after{content:"现象";position:absolute;top:-14px;left:50%;transform:translateX(-50%);',
+      "font:800 10px/1 system-ui,sans-serif;color:#ffb45a;letter-spacing:.5px;",
+      "text-shadow:0 1px 3px #000,0 0 6px rgba(255,150,50,.9);pointer-events:none;white-space:nowrap}",
+      ".pcx-sp{position:relative;filter:drop-shadow(0 0 8px rgba(110,200,255,.95))}",
+      ".pcx-sp img{filter:brightness(1.2) saturate(1.3)}",
+      '.pcx-sp::after{content:"相遇";position:absolute;top:-14px;left:50%;transform:translateX(-50%);',
+      "font:800 10px/1 system-ui,sans-serif;color:#7fd3ff;letter-spacing:.5px;",
+      "text-shadow:0 1px 3px #000,0 0 6px rgba(110,200,255,.9);pointer-events:none;white-space:nowrap}",
+      "#dex-regions .dex-cell.pcx-gap{background:rgba(122,190,255,.10)!important;",
+      "outline:1px solid rgba(150,214,255,.95);outline-offset:-1px;border-radius:8px}",
+      "#dex-regions .dex-cell.pcx-gap .nm{color:#bfe0ff}",
+      "#dex-regions .dex-cell.pcx-gap:hover{outline-color:rgba(170,220,255,.98);background:rgba(122,190,255,.16)!important}",
+      ".pc-cell.pcx-tcd-on{position:relative}",
+      ".pcx-tcd{position:absolute;top:2px;right:2px;z-index:6;padding:1px 4px;border-radius:5px;",
+      "background:rgba(8,12,20,.86);border:1px solid rgba(255,215,106,.42);color:#ffd76a;",
+      "font:600 10px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;",
+      "letter-spacing:.2px;pointer-events:none;white-space:nowrap;text-shadow:0 1px 2px #000}",
+      ".pcx-eggwin{position:fixed;z-index:2147483000;display:flex;flex-direction:column;background:rgba(16,20,30,.97);",
+      "border:1px solid #2f4160;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.6);overflow:hidden;",
+      "font:12px/1.5 system-ui,sans-serif;color:#c9d3e3;position:fixed}",
+      ".ew-head{display:flex;align-items:center;gap:6px;padding:6px 8px;background:linear-gradient(180deg,#1c2740,#151d2e);",
+      "border-bottom:1px solid #26344e;cursor:move;touch-action:none;user-select:none}",
+      ".ew-t{font-weight:700;color:#e6ecf6;letter-spacing:.3px}",
+      ".ew-n{font-weight:800;color:#ffcb05}",
+      ".ew-close{margin-left:auto;font-size:.9em;color:#8fa2c4;padding:2px 6px;border:1px solid #33456b;border-radius:5px;cursor:pointer}",
+      ".ew-close:hover{color:#fff;border-color:#5a7bb0}",
+      ".ew-body{flex:1;overflow:auto;padding:6px 8px}",".pcx-eggwin{scrollbar-width:thin;scrollbar-color:rgba(110,135,180,.45) transparent}",
+      ".pcx-eggwin ::-webkit-scrollbar{width:8px;height:8px}",
+      ".pcx-eggwin ::-webkit-scrollbar-track{background:transparent}",
+      ".pcx-eggwin ::-webkit-scrollbar-thumb{background:rgba(110,135,180,.38);border-radius:4px}",
+      ".pcx-eggwin ::-webkit-scrollbar-thumb:hover{background:rgba(130,160,205,.58)}",
+      ".pcx-eggwin ::-webkit-scrollbar-corner{background:transparent}",
+      ".ew-empty{color:#6f7d96;padding:10px 2px;line-height:1.6}",
+      ".ew-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:baseline;column-gap:6px;row-gap:1px;padding:6px 9px;margin-bottom:5px;border-radius:6px;background:rgba(24,33,49,.78);border-left:2px solid #4f9bd0}",
+      ".ew-no{font-size:10.5px;color:#5f7391;font-variant-numeric:tabular-nums}",
+      ".ew-tgt{font-size:13.5px;font-weight:800;color:#dce9f8;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".ew-lv{font-size:11px;font-weight:700;color:#d9b95f;text-align:right}",
+      ".ew-sp{display:block}",
+      ".ew-src{font-size:11.5px;color:#96a8c2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".ew-idx{font-size:10.5px;color:#61748f;text-align:right;white-space:nowrap}",
+      ".ew-sh{color:#ffd76a;font-size:.85em;margin-left:2px}",
+      ".ew-gap-hint{display:flex;justify-content:space-between;gap:8px;color:#6f819b;font-size:11.5px;line-height:1.5;padding:0 1px 6px}",
+      ".ew-gap-hint b{color:#9ddcff;font-weight:800}",
+      ".ew-sec{margin-top:8px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.16)}",
+      ".ew-sec-t{font-weight:700;color:#9fb4d0;font-size:.95em;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px}",
+      ".ew-sp{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;padding:3px 5px;margin-bottom:2px;",
+      "border-radius:5px;font:600 1em/1.55 system-ui,sans-serif}",
+      ".ew-sp-name{color:#dfe7f5;flex:0 1 auto;max-width:70%;white-space:normal;overflow-wrap:anywhere}",
+      ".ew-sp-cond{color:#8496b0;font-size:.86em;flex:1 1 100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4}",
+      ".ew-sp-n{font-weight:800;color:#8fe3a3;flex:0 0 auto;margin-left:auto}",
+      ".ew-sp.pcx-sp-warn{background:rgba(80,12,12,.55);border-left:3px solid #ff4040}",
+      ".ew-sp.pcx-sp-none{opacity:.6}",
+      ".ew-sec-t{flex-wrap:wrap}",
+      ".ew-q{flex:1 1 90px;min-width:64px;box-sizing:border-box;padding:2px 6px;border-radius:5px;",
+      "border:1px solid #33456b;background:rgba(12,18,30,.9);color:#dbe4f3;font:600 .9em/1.4 system-ui,sans-serif;outline:none}",
+      ".ew-q::placeholder{color:#6f7d96;font-weight:500}",
+      ".ew-q:focus{border-color:#5a7bb0;box-shadow:0 0 0 1px rgba(90,123,176,.5)}",
+      ".ew-filter{display:inline-flex;align-items:center;gap:3px;font-weight:600;font-size:.85em;color:#93a6c4;cursor:pointer}",
+      ".ew-filter input{accent-color:#5a7bb0;width:1em;height:1em;margin:0;cursor:pointer}",
+      ".ew-sp.pcx-sp-warn .ew-sp-name{color:#ffd0d0}",
+      ".ew-sp.pcx-sp-warn .ew-sp-n{color:#ff6060}",
+      ".ew-sp-tip{color:#ff8a8a;font-size:.9em;font-weight:800;flex:0 0 auto}",
+      ".ew-sp-tag{font-size:.86em}",
+      ".ew-warn-n{font-weight:800;color:#ff5252}",
+      ".pcx-eggwin{font-size:13px}",
+      ".ew-sp-tag{flex:0 0 auto;font-weight:700;color:#8b9cb5;letter-spacing:.2px}",
+      ".ew-grip{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;",
+      "background:linear-gradient(135deg,transparent 46%,#5a7bb0 46%,#5a7bb0 54%,transparent 54%);touch-action:none}",
+      ".pcx-ew-open{position:fixed;right:14px;bottom:152px;z-index:2147482000;width:40px;height:40px;border-radius:50%;",
+      "display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;",
+      "background:rgba(22,30,46,.92);border:1px solid #3a4e72;box-shadow:0 4px 12px rgba(0,0,0,.5);",
+      "touch-action:none;user-select:none}",
+
+    ].join("");
+    document.head.appendChild(st);
+  }
+
+  function nodeMeta() {
+    const tl = document.getElementById("timeline");
+    if (!tl) return null;
+    const types = (tl.dataset.key || "").split("||")[1];
+    if (!types) return null;
+    const list = types.split(",");
+    const doms = [...tl.querySelectorAll(".tl-node")];
+    const cur = doms.findIndex((d) => d.classList.contains("current"));
+    let start = 0;
+    if (cur >= 0) start = doms[cur].classList.contains("done") ? cur + 1 : cur;
+    let wild = 0;
+    for (let i = start; i < list.length; i++) if (isWild(list[i])) wild++;
+    return { tl, list, doms, cur, start, wild };
+  }
+
+  function clearMark() {
+    document.querySelectorAll(".pcx-mark,.pcx-tail").forEach((e) => {
+      e.classList.remove("pcx-mark");
+      e.classList.remove("pcx-tail");
+    });
+  }
+
+  function markNode(need) {
+    const m = nodeMeta();
+    if (!m) { clearMark(); return; }
+    injectStyle();
+    let cnt = 0, target = -1, last = -1;
+    for (let i = m.start; i < m.list.length; i++) {
+      if (!isWild(m.list[i])) continue;
+      cnt++; last = i;
+      if (cnt === need) target = i;
+    }
+    const want = target >= 0 ? m.doms[target] : (last >= 0 ? m.doms[last] : null);
+    const cls = target >= 0 ? "pcx-mark" : "pcx-tail";
+    document.querySelectorAll(".pcx-mark,.pcx-tail").forEach((e) => {
+      if (e === want) return;
+      e.classList.remove("pcx-mark");
+      e.classList.remove("pcx-tail");
+    });
+    if (!want) return;
+    if (!want.classList.contains(cls)) want.classList.add(cls);
+    const other = cls === "pcx-mark" ? "pcx-tail" : "pcx-mark";
+    if (want.classList.contains(other)) want.classList.remove(other);
+  }
+
+  function paint() {
+    if (!chip || !chip.isConnected) return;
+    if (cache.w < 0 || cache.next == null) {
+      setTxt(chip, "· 闪 —");
+      setCol(chip, "#8d95a8");
+      setAttr(chip, "title", "读不到存档或算不出");
+      return;
+    }
+    const need = cache.next - cache.w + 1;
+    if (Date.now() < cache.flashUntil) {
+      setTxt(chip, "· 出闪！");
+      setCol(chip, "#4ade80");
+      setAttr(chip, "title", "刚开出第 " + fmt(cache.flashIdx + 1) + " 场");
+      return;
+    }
+    if (need === 1) {
+      setTxt(chip, "· ★ 这只必闪");
+      setCol(chip, "#4ade80");
+      setAttr(chip, "title", "★ 下一只必闪"
+        + "\n" + poolLine(99));
+      markNode(1);
+      return;
+    }
+    setTxt(chip, "· 闪 " + fmt(need));
+    const mi = cache.info || { mult: cache.mult };
+    let line1 = "还差 " + fmt(need) + " 场";
+    let line2 = "×" + mi.mult;
+    if (!mi.full) line2 += " 图鉴 " + mi.have + "/" + mi.total;
+    line2 += mi.berry ? " 果 " + (mi.left >= 60 ? Math.floor(mi.left / 60) + " 小时" : mi.left + " 分") : " 果 无";
+    const m = nodeMeta();
+    if (m && m.wild > 0) {
+      if (need <= m.wild) line2 += " ｜ 这遍第 " + need + " 只";
+      else line2 += " ｜ 这遍不够（差 " + (need - m.wild) + " 只）";
+    }
+    setCol(chip, "#e8c15a");
+    let ttl = line1;
+    if (need <= 100) {
+      ttl += "\n" + line2 + poolLine(need <= 50 ? 99 : 3);
+    }
+    setAttr(chip, "title", ttl);
+    markNode(need);
+  }
+
+  function markDexGap() {
+    const root = document.getElementById("dex-regions");
+    if (!root || !root.offsetWidth) return;
+    const o = (cache && cache.o) || (readSave() || {}).o;
+    if (!o) return;
+    const dex = o.dex || {};
+    document.querySelectorAll("#dex-regions .dex-cell").forEach((c) => {
+      const t = c.textContent || "";
+      const m = t.match(/No\.?\s*(\d{1,4})/i) || t.match(/(\d{1,4})/);
+      const id = m ? +m[1] : 0;
+      if (!id) return;
+      const e = dex[id];
+      const gap = !e || !(e.caught > 0);
+      if (c.classList.contains("pcx-gap") !== gap) c.classList.toggle("pcx-gap", gap);
+    });
+  }
+
+  const TRADE_MS = 864e5;
+
+  function fmtCd(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    if (h > 0) return h + "h" + (m ? m + "m" : "");
+    if (m > 0) return m + "m";
+    return s + "s";
+  }
+
+  function markTrade() {
+    const cells = document.querySelectorAll("#pc-grid .pc-cell[data-uid], #team-slots .slot.filled[data-uid]");
+    if (!cells.length) return;
+    const o = (cache && cache.o) || (readSave() || {}).o;
+    if (!o) return;
+    const now = Date.now();
+    const cd = new Map();
+    const mons = o.mons || [];
+    for (let i = 0; i < mons.length; i++) {
+      const m = mons[i];
+      if (!m || !m.uid || !m.shiny) continue;
+      const t = (+m.caughtAt || 0) + TRADE_MS;
+      if (t > now) cd.set(String(m.uid), t);
+    }
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      const until = cd.get(c.dataset.uid);
+      let tag = c.querySelector(".pcx-tcd");
+      if (!until) {
+        if (tag) tag.remove();
+        if (c.classList.contains("pcx-tcd-on")) c.classList.remove("pcx-tcd-on");
+        continue;
+      }
+      if (!tag) {
+        tag = document.createElement("span");
+        tag.className = "pcx-tcd";
+        c.appendChild(tag);
+        c.classList.add("pcx-tcd-on");
+      }
+      const txt = "⏳ " + fmtCd(until - Date.now());
+      if (tag.textContent !== txt) tag.textContent = txt;
+      const tip = "交易冷却至 " + new Date(until).toLocaleString("zh-CN", { hour12: false });
+      if (tag.title !== tip) tag.title = tip;
+    }
+  }
+
+  function tick() {
+    markMap();
+    markDexGap();
+    markTrade();
+    eggWinTick();
+    if (!recompute()) { chip = null; return; }
+    if (!attach()) return;
+    paint();
+  }
+
+
+  const SP_KW = /特别的相遇|Rencontre spéciale/;
+
+  function markMap() {
+    injectStyle();
+    const m = nodeMeta();
+    if (!m) return;
+    m.doms.forEach((n, i) => {
+      if (m.start != null && i < m.start) {
+        n.classList.remove("pcx-ph", "pcx-sp", "pcx-lg");
+        return;
+      }
+      if (n.querySelector("img.tl-phenom")) n.classList.add("pcx-ph");
+      else if (SP_KW.test(n.getAttribute("title") || "")) n.classList.add("pcx-sp");
+      else n.classList.remove("pcx-ph", "pcx-sp", "pcx-lg");
+    });
+  }
+
+  const MON_NAMES = "妙蛙种子,妙蛙草,妙蛙花,小火龙,火恐龙,喷火龙,杰尼龟,卡咪龟,水箭龟,绿毛虫,铁甲蛹,巴大蝶,独角虫,铁壳蛹,大针蜂,波波,比比鸟,大比鸟,小拉达,拉达,烈雀,大嘴雀,阿柏蛇,阿柏怪,皮卡丘,雷丘,穿山鼠,穿山王,尼多兰,尼多娜,尼多后,尼多朗,尼多力诺,尼多王,皮皮,皮可西,六尾,九尾,胖丁,胖可丁,超音蝠,大嘴蝠,走路草,臭臭花,霸王花,派拉斯,派拉斯特,毛球,摩鲁蛾,地鼠,三地鼠,喵喵,猫老大,可达鸭,哥达鸭,猴怪,火暴猴,卡蒂狗,风速狗,蚊香蝌蚪,蚊香君,蚊香泳士,凯西,勇基拉,胡地,腕力,豪力,怪力,喇叭芽,口呆花,大食花,玛瑙水母,毒刺水母,小拳石,隆隆石,隆隆岩,小火马,烈焰马,呆呆兽,呆壳兽,小磁怪,三合一磁怪,大葱鸭,嘟嘟,嘟嘟利,小海狮,白海狮,臭泥,臭臭泥,大舌贝,刺甲贝,鬼斯,鬼斯通,耿鬼,大岩蛇,催眠貘,引梦貘人,大钳蟹,巨钳蟹,霹雳电球,顽皮雷弹,蛋蛋,椰蛋树,卡拉卡拉,嘎啦嘎啦,飞腿郎,快拳郎,大舌头,瓦斯弹,双弹瓦斯,独角犀牛,钻角犀兽,吉利蛋,蔓藤怪,袋兽,墨海马,海刺龙,角金鱼,金鱼王,海星星,宝石海星,魔墙人偶,飞天螳螂,迷唇姐,电击兽,鸭嘴火兽,凯罗斯,肯泰罗,鲤鱼王,暴鲤龙,拉普拉斯,百变怪,伊布,水伊布,雷伊布,火伊布,多边兽,菊石兽,多刺菊石兽,化石盔,镰刀盔,化石翼龙,卡比兽,急冻鸟,闪电鸟,火焰鸟,迷你龙,哈克龙,快龙,超梦,梦幻,菊草叶,月桂叶,大竺葵,火球鼠,火岩鼠,火暴兽,小锯鳄,蓝鳄,大力鳄,尾立,大尾立,咕咕,猫头夜鹰,芭瓢虫,安瓢虫,圆丝蛛,阿利多斯,叉字蝠,灯笼鱼,电灯怪,皮丘,皮宝宝,宝宝丁,波克比,波克基古,天然雀,天然鸟,咩利羊,茸茸羊,电龙,美丽花,玛力露,玛力露丽,树才怪,蚊香蛙皇,毽子草,毽子花,毽子棉,长尾怪手,向日种子,向日花怪,蜻蜻蜓,乌波,沼王,太阳伊布,月亮伊布,黑暗鸦,呆呆王,梦妖,未知图腾,果然翁,麒麟奇,榛果球,佛烈托斯,土龙弟弟,天蝎,大钢蛇,布鲁,布鲁皇,千针鱼,巨钳螳螂,壶壶,赫拉克罗斯,狃拉,熊宝宝,圈圈熊,熔岩虫,熔岩蜗牛,小山猪,长毛猪,太阳珊瑚,铁炮鱼,章鱼桶,信使鸟,巨翅飞鱼,盔甲鸟,戴鲁比,黑鲁加,刺龙王,小小象,顿甲,多边兽２型,惊角鹿,图图犬,无畏小子,战舞郎,迷唇娃,电击怪,鸭嘴宝宝,大奶罐,幸福蛋,雷公,炎帝,水君,幼基拉斯,沙基拉斯,班基拉斯,洛奇亚,凤王,时拉比,木守宫,森林蜥蜴,蜥蜴王,火稚鸡,力壮鸡,火焰鸡,水跃鱼,沼跃鱼,巨沼怪,土狼犬,大狼犬,蛇纹熊,直冲熊,刺尾虫,甲壳茧,狩猎凤蝶,盾甲茧,毒粉蛾,莲叶童子,莲帽小童,乐天河童,橡实果,长鼻叶,狡猾天狗,傲骨燕,大王燕,长翅鸥,大嘴鸥,拉鲁拉丝,奇鲁莉安,沙奈朵,溜溜糖球,雨翅蛾,蘑蘑菇,斗笠菇,懒人獭,过动猿,请假王,土居忍士,铁面忍者,脱壳忍者,咕妞妞,吼爆弹,爆音怪,幕下力士,铁掌力士,露力丽,朝北鼻,向尾喵,优雅猫,勾魂眼,大嘴娃,可可多拉,可多拉,波士可多拉,玛沙那,恰雷姆,落雷兽,雷电兽,正电拍拍,負电拍拍,电萤虫,甜甜萤,毒蔷薇,溶食兽,吞食兽,利牙鱼,巨牙鲨,吼吼鲸,吼鲸王,呆火驼,喷火驼,煤炭龟,跳跳猪,噗噗猪,晃晃斑,大颚蚁,超音波幼虫,沙漠蜻蜓,刺球仙人掌,梦歌仙人掌,青绵鸟,七夕青鸟,猫鼬斩,饭匙蛇,月石,太阳岩,泥泥鳅,鲶鱼王,龙虾小兵,铁螯龙虾,天秤偶,念力土偶,触手百合,摇篮百合,太古羽虫,太古盔甲,丑丑鱼,美纳斯,飘浮泡泡,变隐龙,怨影娃娃,诅咒娃娃,夜巡灵,彷徨夜灵,热带龙,风铃铃,阿勃梭鲁,小果然,雪童子,冰鬼护,海豹球,海魔狮,帝牙海狮,珍珠贝,猎斑鱼,樱花鱼,古空棘鱼,爱心鱼,宝贝龙,甲壳龙,暴飞龙,铁哑铃,金属怪,巨金怪,雷吉洛克,雷吉艾斯,雷吉斯奇鲁,拉帝亚斯,拉帝欧斯,盖欧卡,固拉多,烈空坐,基拉祈,代欧奇希斯,草苗龟,树林龟,土台龟,小火焰猴,猛火猴,烈焰猴,波加曼,波皇子,帝王拿波,姆克儿,姆克鸟,姆克鹰,大牙狸,大尾狸,圆法师,音箱蟀,小猫怪,勒克猫,伦琴猫,含羞苞,罗丝雷朵,头盖龙,战槌龙,盾甲龙,护城龙,结草儿,结草贵妇,绅士蛾,三蜜蜂,蜂女王,帕奇利兹,泳圈鼬,浮潜鼬,樱花宝,樱花儿,无壳海兔,海兔兽,双尾怪手,飘飘球,随风球,卷卷耳,长耳兔,梦妖魔,乌鸦头头,魅力喵,东施喵,铃铛响,臭鼬噗,坦克臭鼬,铜镜怪,青铜钟,盆才怪,魔尼尼,小福蛋,聒噪鸟,花岩怪,圆陆鲨,尖牙陆鲨,烈咬陆鲨,小卡比兽,利欧路,路卡利欧,沙河马,河马兽,钳尾蝎,龙王蝎,不良蛙,毒骷蛙,尖牙笼,荧光鱼,霓虹鱼,小球飞鱼,雪笠怪,暴雪王,玛狃拉,自爆磁怪,大舌舔,超甲狂犀,巨蔓藤,电击魔兽,鸭嘴炎兽,波克基斯,远古巨蜓,叶伊布,冰伊布,天蝎王,象牙猪,多边兽乙型,艾路雷朵,大朝北鼻,黑夜魔灵,雪妖女,洛托姆,由克希,艾姆利多,亚克诺姆,帝牙卢卡,帕路奇亚,席多蓝恩,雷吉奇卡斯,骑拉帝纳,克雷色利亚,霏欧纳,玛纳霏,达克莱伊,谢米,阿尔宙斯,比克提尼,藤藤蛇,青藤蛇,君主蛇,暖暖猪,炒炒猪,炎武王,水水獭,双刃丸,大剑鬼,探探鼠,步哨鼠,小约克,哈约克,长毛狗,扒手猫,酷豹,花椰猴,花椰猿,爆香猴,爆香猿,冷水猴,冷水猿,食梦梦,梦梦蚀,豆豆鸽,咕咕鸽,高傲雉鸡,斑斑马,雷电斑马,石丸子,地幔岩,庞岩怪,滚滚蝙蝠,心蝙蝠,螺钉地鼠,龙头地鼠,差不多娃娃,搬运小匠,铁骨土人,修建老匠,圆蝌蚪,蓝蟾蜍,蟾蜍王,投摔鬼,打击鬼,虫宝包,宝包茧,保姆虫,百足蜈蚣,车轮球,蜈蚣王,木棉球,风妖精,百合根娃娃,裙儿小姐,野蛮鲈鱼,黑眼鳄,混混鳄,流氓鳄,火红不倒翁,达摩狒狒,沙铃仙人掌,石居蟹,岩殿居蟹,滑滑小子,头巾混混,象征鸟,哭哭面具,迭失棺,原盖海龟,肋骨海龟,始祖小鸟,始祖大鸟,破破袋,灰尘山,索罗亚,索罗亚克,泡沫栗鼠,奇诺栗鼠,哥德宝宝,哥德小童,哥德小姐,单卵细胞球,双卵细胞球,人造细胞卵,鸭宝宝,舞天鹅,迷你冰,多多冰,双倍多多冰,四季鹿,萌芽鹿,电飞鼠,盖盖虫,骑士蜗牛,哎呀球菇,败露球菇,轻飘飘,胖嘟嘟,保姆曼波,电电虫,电蜘蛛,种子铁球,坚果哑铃,齿轮儿,齿轮组,齿轮怪,麻麻小鱼,麻麻鳗,麻麻鳗鱼王,小灰怪,大宇怪,烛光灵,灯火幽灵,水晶灯火灵,牙牙,斧牙龙,双斧战龙,喷嚏熊,冻原熊,几何雪花,小嘴蜗,敏捷虫,泥巴鱼,功夫鼬,师父鼬,赤面龙,泥偶小人,泥偶巨人,驹刀小兵,劈斩司令,爆炸头水牛,毛头小鹰,勇士雄鹰,秃鹰丫头,秃鹰娜,熔蚁兽,铁蚁,单首龙,双首暴龙,三首恶龙,燃烧虫,火神蛾,勾帕路翁,代拉基翁,毕力吉翁,龙卷云,雷电云,莱希拉姆,捷克罗姆,土地云,酋雷姆,凯路迪欧,美洛耶塔,盖诺赛克特".split(",");
+  const LEGEND_B = [144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,638,639,640,641,642,643,644,645,646,647,648,649];
+  const NO_EGG_B = [137, 442, 479, 47901, 47902, 47903, 47904, 47905, 556];
+  const LAYS_B = { 490: 489, 489: 489 };
+  const EGGWIN_KEY = "pcx.eggwin";
+
+  const FORM_N = {
+    47901: "洛托姆(加热)", 47902: "洛托姆(洗衣机)", 47903: "洛托姆(冰霜)",
+    47904: "洛托姆(风扇)", 47905: "洛托姆(割草)",
+    41201: "结草儿(沙土)", 41202: "结草儿(垃圾)",
+    41301: "结草贵妇(沙土)", 41302: "结草贵妇(垃圾)",
+    42201: "无壳海兔(东海)", 42301: "海兔兽(东海)",
+    35101: "飘浮泡泡(晴)", 35102: "飘浮泡泡(雨)", 35103: "飘浮泡泡(雪)",
+    58501: "四季鹿(春)", 58502: "四季鹿(夏)", 58503: "四季鹿(秋)", 58504: "四季鹿(冬)",
+    58601: "萌芽鹿(春)", 58602: "萌芽鹿(夏)", 58603: "萌芽鹿(秋)", 58604: "萌芽鹿(冬)"
+  };
+
+  const mname = (id) => MON_NAMES[+id - 1] || ("#" + id);
+  const nm = (id) => FORM_N[id] || mname(id);
+  const mpad = (id) => String(id).padStart(3, "0");
+
+  let eggWin = null, eggBtn = null, ewOpen = false, ewSig = "";
+
+  const QUEST_B = [442, 479, 47901, 47902, 47903, 47904, 47905, 636, 637, 610, 611, 612];
+  const uniqueB = [90025];
+
+  function tradeOk(id) {
+    if (QUEST_B.indexOf(id) >= 0 || uniqueB.indexOf(id) >= 0) return false;
+    return LEGEND_B.indexOf(famOf(id)) < 0;
+  }
+
+  function eggOk(id) {
+    const base = famOf(id);
+    if (id === 132) return false;
+    if (NO_EGG_B.indexOf(base) >= 0) return false;
+    if (LEGEND_B.indexOf(base) >= 0) return false;
+    if (LAYS_B[id] != null || LAYS_B[base] != null) return true;
+    return uniqueB.indexOf(base) < 0;
+  }
+
+  const SPECIAL = [
+    { id: 104, c: "幽灵塔 · 富士老人赠（仅一次）" },
+    { id: 143, c: "12 号路 · 挡路（仅一次）" },
+    { id: 185, c: "36 号路 · 假树（仅一次）" },
+    { id: 130, c: "愤怒湖 · 红色 · 暴风雨（仅一次）" },
+    { id: 101, c: "火箭队基地（仅一次）" },
+    { id: 610, c: "10 颗断牙 · 巢穴（仅一次）" },
+    { id: 442, c: "夜晚 · 108 魂（仅一次）" },
+    { id: 479, c: "夜晚 · 旧城堡电视" },
+    { id: 47905, n: "洛托姆·割草", c: "白天 · 观赏花园 25%" },
+    { id: 47902, n: "洛托姆·洗衣机", c: "雨 · 213 号路 25%" },
+    { id: 47904, n: "洛托姆·风扇", c: "雷雨 · 风车群 25%" },
+    { id: 47901, n: "洛托姆·加热", c: "晴/火山灰 · 227 号路 25%" },
+    { id: 47903, n: "洛托姆·冰霜", c: "暴风雪 · 夜晚 · 217 号路 25%" },
+    { id: 585, ids: [58501, 58502, 58503, 58504], c: "季节限定 · 合众 春夏秋冬各一形态" },
+    { id: 586, ids: [58601, 58602, 58603, 58604], c: "季节限定 · 四季鹿相应形态进化" },
+    { id: 636, c: "任务 · 沙漠日光下的蛋线索" },
+    { id: 637, c: "任务 · 由燃烧虫进化" },
+    { id: 1, c: "野外 0.5%" },
+    { id: 4, c: "野外 0.5%" },
+    { id: 6, c: "野外 0.5%" },
+    { id: 7, c: "野外 0.5%；1 号路 雨天 5%" },
+    { id: 9, c: "野外 0.5%" },
+    { id: 152, c: "野外 0.5%" },
+    { id: 154, c: "野外 0.5%" },
+    { id: 155, c: "野外 0.5%" },
+    { id: 157, c: "野外 0.5%" },
+    { id: 158, c: "野外 0.5%" },
+    { id: 160, c: "野外 0.5%" },
+    { id: 349, c: "每日定点 · 119/120/118/117/114 号水路与天冠山 1%" },
+    { id: 412, ids: [412, 41201, 41202], c: "结草儿 · 三斗篷（草木/沙土/垃圾）；蜜树定点" },
+    { id: 413, ids: [413, 41301, 41302], c: "结草贵妇 · 三斗篷" },
+    { id: 414, c: "绅士蛾 · 结草儿雄性进化" },
+    { id: 422, ids: [422, 42201], c: "无壳海兔 · 西海/东海" },
+    { id: 423, ids: [423, 42301], c: "海兔兽 · 西海/东海" },
+    { id: 351, ids: [351, 35101, 35102, 35103], n: "飘浮泡泡", c: "天气形态 · 晴/雨/雪" },
+    { id: 165, c: "草原 · 清晨 6%" },
+    { id: 187, c: "草原 · 清晨 6%" },
+    { id: 128, c: "草原 · 白天 3%" },
+    { id: 203, c: "草原 · 白天 5%" },
+    { id: 163, c: "草原 · 夜晚 7%" },
+    { id: 43, c: "草原 · 夜晚 6%" },
+    { id: 228, c: "草原 · 夜晚 5%" },
+    { id: 10, c: "森林 · 清晨 6%" },
+    { id: 13, c: "森林 · 清晨 6%" },
+    { id: 191, c: "森林 · 清晨 5%" },
+    { id: 123, c: "森林 · 白天 3%" },
+    { id: 127, c: "森林 · 白天 3%" },
+    { id: 92, c: "森林 · 夜晚 8%" },
+    { id: 167, c: "森林 · 夜晚 6%" },
+    { id: 164, c: "森林 · 夜晚 4%" },
+    { id: 198, c: "森林/城镇 · 夜晚 3–5%" },
+    { id: 52, c: "城镇 · 夜晚 6%" },
+    { id: 200, c: "城镇/山地 · 夜晚 3%" },
+    { id: 170, c: "湖泊/港口/沙滩 · 夜晚 5–6%" },
+    { id: 211, c: "湖泊/港口 · 夜晚 5%" },
+    { id: 90, c: "沙滩 · 白天 6%" },
+    { id: 120, c: "沙滩 · 夜晚 6%" },
+    { id: 74, c: "山地 · 白天 6%" },
+    { id: 35, c: "山地 · 夜晚 5%" },
+    { id: 229, c: "山地 · 夜晚 3%" },
+    { id: 133, c: "玉虹市 · 白天 0.5%" },
+    { id: 415, c: "蜜树定点 · 每日 15% 分摊" },
+    { id: 420, c: "蜜树定点 · 每日 15% 分摊" },
+    { id: 265, c: "蜜树定点 · 每日 15% 分摊" },
+    { id: 190, c: "蜜树定点 · 每日 15% 分摊（偏稀有）" },
+    { id: 214, c: "蜜树定点 · 每日 15% 分摊（偏稀有）" },
+    { id: 446, c: "蜜树定点 · 每日 15% 分摊（极稀有）" },
+    { id: 25, c: "奖杯花园 · 轮转（约 1%）" },
+    { id: 35, c: "奖杯花园 · 轮转（约 1%）" },
+    { id: 39, c: "奖杯花园 · 轮转（约 1%）" },
+    { id: 52, c: "奖杯花园 · 轮转（约 1%）" },
+    { id: 77, c: "奖杯花园 · 轮转（约 1%）" },
+    { id: 183, c: "奖杯花园 · 轮转（约 1%）" },
+    { id: 113, c: "奖杯花园 · 轮转（约 0.5%）" },
+    { id: 352, c: "奖杯花园 · 轮转（约 1%）" },
+    { id: 311, c: "奖杯花园 · 轮转（约 1%）" },
+    { id: 312, c: "奖杯花园 · 轮转（约 1%）" },
+    { id: 531, c: "合众现象 · 草丛（稀有）" },
+    { id: 587, c: "合众现象 · 草丛（稀有）" },
+    { id: 529, c: "合众现象 · 沙尘（稀有）" },
+    { id: 530, c: "合众现象 · 沙尘（极稀有）" },
+    { id: 580, c: "合众现象 · 水面倒影（稀有）" },
+    { id: 581, c: "合众现象 · 水面倒影（极稀有）" },
+    { id: 594, c: "合众现象 · 涟漪（稀有）" }
+  ].concat([187, 191, 270, 285, 315, 43, 427, 114, 39, 183, 300, 333]
+    .map(id => ({ id: id, c: "白天限定 · 白森林" })));
+
+  const spName = (e) => e.n || mname(e.id);
+
+  function tradeWhy(id) {
+    if (QUEST_B.indexOf(id) >= 0) return "任务宠，不能交换";
+    if (LEGEND_B.indexOf(famOf(id)) >= 0) return "传说/幻兽，不能交换";
+    if (uniqueB.indexOf(famOf(id)) >= 0) return "唯一活动宠，不能交换";
+    return "可交换：稀有度要相同，异色换异色";
+  }
+
+  function eggWhy(id) {
+    if (id === 132) return "百变怪自己不下蛋";
+    if (NO_EGG_B.indexOf(famOf(id)) >= 0) return "这一类不会下蛋（无蛋种）";
+    if (LEGEND_B.indexOf(famOf(id)) >= 0) return "传说/幻兽不能孵";
+    return "可孵：蛋出最初形态，斗篷/海域形态不一定保留";
+  }
+
+  function eggGap() {
+    const s = readSave();
+    if (!s) return null;
+    const o = s.o || {};
+    const dex = o.dex || {};
+    const mons = (o.mons || []).filter(Boolean);
+    const map = {};
+    mons.forEach((m, i) => {
+      const e = Array.isArray(m) ? { id: m[1], level: m[2], shiny: !!(m[7] && m[7].shiny) } : m;
+      const id = +e.id;
+      if (!id || id === 132 || e.noEgg) return;
+      const base = famOf(id);
+      if (NO_EGG_B.indexOf(id) >= 0 || NO_EGG_B.indexOf(base) >= 0) return;
+      const tgt = LAYS_B[id] != null ? LAYS_B[id] : base;
+      if (LAYS_B[id] == null && LEGEND_B.indexOf(base) >= 0) return;
+      if (dex[tgt]) return;
+      const lv = e.level != null ? +e.level : (e.lv != null ? +e.lv : null);
+      (map[tgt] = map[tgt] || []).push({ i: i + 1, id, lv: lv, shiny: !!e.shiny });
+    });
+    return Object.keys(map).map(k => {
+      const pool = map[k];
+      const sh = pool.filter(x => x.shiny);
+      const cand = sh.length ? sh : pool;
+      const minLv = Math.min.apply(null, cand.map(x => (x.lv == null ? 999 : x.lv)));
+      const tied = cand.filter(x => (x.lv == null ? 999 : x.lv) === minLv);
+      const pick = tied[Math.floor(uo(s.seed + "|eggparent|" + k + "|" + tied.length) * tied.length)] || tied[0];
+      return { tgt: +k, one: pick };
+    }).sort((a, b) => a.tgt - b.tgt);
+  }
+
+  function specialRows() {
+    const s = readSave();
+    if (!s) return null;
+    const o = s.o || {};
+    const cnt = {};
+    const bump = (m) => {
+      if (!m) return;
+      const id = +((Array.isArray(m) ? m[1] : m.id) || 0);
+      if (id) cnt[id] = (cnt[id] || 0) + 1;
+    };
+    (o.mons || []).forEach(bump);
+    (((o.pension || {}).mons) || []).forEach(x => x && bump(x.mon));
+
+    const seen = {};
+    const fam = {};
+    SPECIAL.forEach(e => {
+      const id = e.id;
+      const fk = id <= 649 ? "f" + famOf(id) : "i" + id;
+      const ids = e.ids || [id];
+      const g = fam[fk] || (fam[fk] = {
+        key: fk, root: id <= 649 ? famOf(id) : id, ids: [], cs: [], cnt: 0, n: ""
+      });
+      ids.forEach(x => {
+        if (g.ids.indexOf(x) < 0) g.ids.push(x);
+        if (!seen[x]) { seen[x] = 1; g.cnt += cnt[x] || 0; }
+      });
+      if (!g.eids) g.eids = [];
+      if (g.eids.indexOf(e.id) < 0) g.eids.push(e.id);
+      if (e.n && !g.n) g.n = e.n;
+      if (e.c && g.cs.indexOf(e.c) < 0) g.cs.push(e.c);
+    });
+
+    const rows = Object.keys(fam).map(k => {
+      const g = fam[k];
+      const line = g.eids.length > 1;
+      const label = g.n || (line ? mname(g.root) + " 系" : nm(g.eids[0]));
+      return {
+        key: g.key, id: g.root, n: label, c: g.cs.join("；"), cnt: g.cnt,
+        egg: eggOk(g.root), trade: tradeOk(g.root),
+        ewhy: eggWhy(g.root), twhy: tradeWhy(g.root),
+        names: g.ids.map(x => nm(x)).join(" ")
+      };
+    });
+    const rank = r => (r.cnt === 1 ? 0 : r.cnt > 0 ? 1 : 2);
+    return rows.sort((a, b) => (rank(a) - rank(b)) || (a.cnt - b.cnt) || (a.id - b.id));
+  }
+
+  function ewState() {
+    try { return JSON.parse(localStorage.getItem(EGGWIN_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function ewSave(o) {
+    const st = ewState();
+    Object.keys(o).forEach(k => { st[k] = o[k]; });
+    try { localStorage.setItem(EGGWIN_KEY, JSON.stringify(st)); } catch (e) {}
+  }
+  function ewClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function ewFit() {
+    if (!eggWin) return;
+    const w = eggWin.clientWidth || 306;
+    const f = Math.max(12, Math.min(17, Math.round(w / 22)));
+    if (eggWin.style.fontSize !== f + "px") eggWin.style.fontSize = f + "px";
+  }
+
+  function buildEggWin() {
+    if (eggWin) return;
+    const st = ewState();
+    const w = st.w || 306, h = st.h || 236;
+    eggWin = document.createElement("div");
+    eggWin.className = "pcx-eggwin";
+    eggWin.style.width = w + "px";
+    eggWin.style.height = h + "px";
+    eggWin.style.left = (st.x != null ? st.x : ewClamp(innerWidth - w - 12, 8, innerWidth - w - 8)) + "px";
+    eggWin.style.top = (st.y != null ? st.y : 96) + "px";
+    if (st.open === false) eggWin.style.display = "none";
+    eggWin.innerHTML =
+      '<div class="ew-head"><span class="ew-t">孵蛋补图鉴</span><span class="ew-n"></span><span class="ew-warn-n"></span>' +
+      '<span class="ew-close">收起</span></div>' +
+      '<div class="ew-body"></div><div class="ew-grip"></div>';
+    document.body.appendChild(eggWin);
+    ewFit();
+
+    eggWin.addEventListener("input", ev => {
+      const inp = ev.target && ev.target.closest && ev.target.closest(".ew-q");
+      if (!inp) return;
+      ewSave({ q: inp.value });
+      ewFilter();
+    });
+
+    eggWin.addEventListener("change", ev => {
+      const cb = ev.target && ev.target.closest && ev.target.closest(".ew-own");
+      if (!cb) return;
+      ewSave({ onlyOwn: cb.checked });
+      ewSig = "";
+      renderEggWin();
+    });
+
+    const head = eggWin.querySelector(".ew-head");
+    const grip = eggWin.querySelector(".ew-grip");
+    eggWin.querySelector(".ew-close").addEventListener("pointerdown", ev => {
+      ev.preventDefault(); ev.stopPropagation(); toggleEggWin(false);
+    });
+
+    head.addEventListener("pointerdown", ev => {
+      if (ev.target.closest(".ew-close")) return;
+      ev.preventDefault();
+      head.setPointerCapture(ev.pointerId);
+      const sx = ev.clientX, sy = ev.clientY;
+      const x0 = eggWin.offsetLeft, y0 = eggWin.offsetTop;
+      const mv = e => {
+        eggWin.style.left = ewClamp(x0 + e.clientX - sx, 4, innerWidth - eggWin.offsetWidth - 4) + "px";
+        eggWin.style.top = ewClamp(y0 + e.clientY - sy, 4, innerHeight - 40) + "px";
+      };
+      const up = () => {
+        head.removeEventListener("pointermove", mv);
+        head.removeEventListener("pointerup", up);
+        head.removeEventListener("pointercancel", up);
+        ewSave({ x: eggWin.offsetLeft, y: eggWin.offsetTop });
+      };
+      head.addEventListener("pointermove", mv);
+      head.addEventListener("pointerup", up);
+      head.addEventListener("pointercancel", up);
+    });
+
+    grip.addEventListener("pointerdown", ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      grip.setPointerCapture(ev.pointerId);
+      const sx = ev.clientX, sy = ev.clientY;
+      const w0 = eggWin.offsetWidth, h0 = eggWin.offsetHeight;
+      const mv = e => {
+        eggWin.style.width = Math.max(200, w0 + e.clientX - sx) + "px";
+        eggWin.style.height = Math.max(140, h0 + e.clientY - sy) + "px";
+        ewFit();
+      };
+      const up = () => {
+        grip.removeEventListener("pointermove", mv);
+        grip.removeEventListener("pointerup", up);
+        grip.removeEventListener("pointercancel", up);
+        ewSave({ w: eggWin.offsetWidth, h: eggWin.offsetHeight });
+      };
+      grip.addEventListener("pointermove", mv);
+      grip.addEventListener("pointerup", up);
+      grip.addEventListener("pointercancel", up);
+    });
+  }
+
+  function buildEggBtn() {
+    if (eggBtn) return;
+    const st = ewState();
+    eggBtn = document.createElement("div");
+    eggBtn.className = "pcx-ew-open";
+    eggBtn.textContent = "🥚";
+    eggBtn.title = "孵蛋补图鉴（拖动可挪位置，点一下打开）";
+    if (st.bx != null && st.by != null) {
+      eggBtn.style.left = st.bx + "px";
+      eggBtn.style.top = st.by + "px";
+      eggBtn.style.right = "auto";
+      eggBtn.style.bottom = "auto";
+    }
+    let moved = false, sx = 0, sy = 0, x0 = 0, y0 = 0;
+    eggBtn.addEventListener("pointerdown", ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      moved = false;
+      sx = ev.clientX; sy = ev.clientY;
+      const r = eggBtn.getBoundingClientRect();
+      x0 = r.left; y0 = r.top;
+      eggBtn.style.left = x0 + "px";
+      eggBtn.style.top = y0 + "px";
+      eggBtn.style.right = "auto";
+      eggBtn.style.bottom = "auto";
+      try { eggBtn.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+    eggBtn.addEventListener("pointermove", ev => {
+      if (!eggBtn.hasPointerCapture || !eggBtn.hasPointerCapture(ev.pointerId)) return;
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+      if (!moved) return;
+      eggBtn.style.left = ewClamp(x0 + dx, 2, innerWidth - eggBtn.offsetWidth - 2) + "px";
+      eggBtn.style.top = ewClamp(y0 + dy, 2, innerHeight - eggBtn.offsetHeight - 2) + "px";
+    });
+    const done = () => {
+      if (moved) ewSave({ bx: eggBtn.offsetLeft, by: eggBtn.offsetTop });
+      else toggleEggWin(true);
+    };
+    eggBtn.addEventListener("pointerup", done);
+    eggBtn.addEventListener("pointercancel", done);
+    document.body.appendChild(eggBtn);
+  }
+
+  function toggleEggWin(on) {
+    ewOpen = on;
+    buildEggWin();
+    eggWin.style.display = on ? "" : "none";
+    if (eggBtn) eggBtn.style.display = on ? "none" : "";
+    ewSave({ open: on });
+  }
+
+  function eggPageOn() {
+    const els = ["#pen-eggs", ".pen-scene", "#pen-tag"];
+    for (const sel of els) {
+      const el = document.querySelector(sel);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return true;
+      }
+    }
+    return false;
+  }
+
+  function renderEggWin() {
+    if (!eggWin) return;
+    ewFit();
+    const rows = eggGap();
+    const sps = specialRows();
+    const body = eggWin.querySelector(".ew-body");
+    const num = eggWin.querySelector(".ew-n");
+    const wnum = eggWin.querySelector(".ew-warn-n");
+    if (!rows) { setTxt(body, "读不到存档"); if (num) setTxt(num, ""); if (wnum) setTxt(wnum, ""); return; }
+    const onlyOwn = !!ewState().onlyOwn;
+    const showRows = onlyOwn ? (sps || []).filter(r => r.cnt > 0) : (sps || []);
+    const sig = rows.map(r => r.tgt + ":" + r.one.i + "/" + r.one.lv + "/" + (r.one.shiny ? 1 : 0)).join("|")
+      + "#" + showRows.map(r => r.id + ":" + r.cnt).join(",") + "|" + (onlyOwn ? 1 : 0);
+    if (num) setTxt(num, rows.length ? String(rows.length) : "");
+    const lows = (sps || []).filter(r => r.cnt === 1);
+    if (wnum) setTxt(wnum, lows.length ? "⚠" + lows.length : "");
+    if (sig === ewSig) return;
+    ewSig = sig;
+
+    let html = "";
+    if (!rows.length) {
+      html += '<div class="ew-empty">图鉴里能靠孵蛋补的缺口都补完了，或者背包里没有能下这种蛋的</div>';
+    } else {
+      html += '<div class="ew-gap-hint"><span>还差 <b>' + rows.length + '</b> 个缺口</span><span>放对亲代就能孵</span></div>';
+      html += rows.map(r => {
+        const f = r.one;
+        return '<div class="ew-row">' +
+          '<span class="ew-no">#' + mpad(r.tgt) + '</span>' +
+          '<span class="ew-tgt">' + nm(r.tgt) + '</span>' +
+          '<span class="ew-lv">' + (f.lv == null ? "Lv.?" : "Lv." + f.lv) + '</span>' +
+          '<span class="ew-sp"></span>' +
+          '<span class="ew-src">' + nm(f.id) + (f.shiny ? '<span class="ew-sh">★</span>' : '') + '</span>' +
+          '<span class="ew-idx">第 ' + f.i + ' 只</span></div>';
+      }).join("");
+    }
+
+    if (sps && sps.length) {
+      const qv = String(ewState().q || "").replace(/"/g, "&quot;");
+      html += '<div class="ew-sec"><div class="ew-sec-t"><span>特殊获取 · 留底提醒</span>' +
+        '<input class="ew-q" type="search" placeholder="搜索 名字 / 编号 / 出处" value="' + qv + '">' +
+        '<label class="ew-filter"><input type="checkbox" class="ew-own"' +
+        (onlyOwn ? " checked" : "") + ">只看已有</label></div>" +
+        (showRows.length ? showRows : [{ id: 0, n: "（没有符合条件的）", c: "", cnt: 0, egg: true, trade: true, ph: true }]).map(r => {
+          if (r.ph) return '<div class="ew-sp pcx-sp-none"><span class="ew-sp-name">（没有符合条件的特殊精灵）</span></div>';
+          const warn = r.cnt === 1;
+          const tag = (r.egg ? "孵✓" : "孵✗") + " " + (r.trade ? "换✓" : "换✗");
+          const tip = r.egg ? "该孵蛋留底" : "孵不了·别再放走";
+          const none = r.cnt === 0;
+          const k = (r.n + " " + r.names + " #" + mpad(r.id) + " " + r.c).toLowerCase();
+          return '<div class="ew-sp' + (warn ? " pcx-sp-warn" : none ? " pcx-sp-none" : "") + '" data-k="' +
+            k.replace(/"/g, "") + '">' +
+            '<span class="ew-sp-name">' + r.n + "</span>" +
+            '<span class="ew-sp-n">' + (warn ? "只剩 1 只" : none ? "未持有" : "持有 " + r.cnt) + "</span>" +
+            '<span class="ew-sp-cond">' + r.c + "</span>" +
+            '<span class="ew-sp-tag" title="孵：' + r.ewhy + "\n换：" + r.twhy + '">' + tag + "</span>" +
+            (warn ? '<span class="ew-sp-tip">' + tip + "</span>" : "") +
+            "</div>";
+        }).join("") + "</div>";
+    }
+    body.innerHTML = html;
+    ewFilter();
+  }
+
+  function ewFilter() {
+    if (!eggWin) return;
+    const q = String(ewState().q || "").trim().toLowerCase();
+    const list = eggWin.querySelectorAll(".ew-sp");
+    for (let i = 0; i < list.length; i++) {
+      const k = list[i].getAttribute("data-k") || "";
+      list[i].style.display = (!q || k.indexOf(q) >= 0) ? "" : "none";
+    }
+  }
+
+  function eggWinTick() {
+    buildEggBtn();
+    const on = eggPageOn();
+    if (eggBtn) eggBtn.style.display = (on && !ewOpen) ? "" : "none";
+    if (eggWin && !on && ewOpen) eggWin.style.display = "none";
+    if (eggWin && on && ewOpen && eggWin.style.display === "none") eggWin.style.display = "";
+    if (on && ewOpen && eggWin) renderEggWin();
+  }
+
+  window.addEventListener("resize", () => { if (ewOpen) renderEggWin(); });
+
+  tick();
+  setInterval(tick, 700);
+
+  let moTimer = null;
+  const mo = new MutationObserver(() => {
+    if (moTimer) return;
+    moTimer = setTimeout(() => {
+      moTimer = null;
+      if (!document.querySelector(".pcx-shiny")) chip = null;
+      attach();
+      paint();
+      markMap();
+      markTrade();
+    }, 200);
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+})();
