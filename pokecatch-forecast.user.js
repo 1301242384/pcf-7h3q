@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PokeCatch 抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.8
-// @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光 / 物种的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
+// @version      2.0.9
+// @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -233,15 +233,6 @@
     return out.length ? out : null;
   }
 
-  function pickSpecies(pool, roll) {
-    if (!pool) return null;
-    const total = pool.reduce((s, x) => s + x.pct, 0);
-    if (!(total > 0)) return null;
-    let v = roll * total;
-    for (const x of pool) { v -= x.pct; if (v <= 0) return x.nm; }
-    return pool[pool.length - 1].nm;
-  }
-
   function wildRows(seed, o, n) {
     const pool = curPool();
     const si = shinyInfo(o);
@@ -257,11 +248,7 @@
     }
     for (let i = 0; i < n; i++) {
       const k = start + i;
-      rows.push({
-        n: k,
-        shiny: F(seed, 'wild', k, 0) < rate,
-        species: pickSpecies(pool, F(seed, 'wildsp', k, 0))
-      });
+      rows.push({ n: k, shiny: F(seed, 'wild', k, 0) < rate });
     }
     return { rows, pool, si, next, start, rate, hasWild, total };
   }
@@ -303,15 +290,6 @@
     const sec = avgSec(o);
     if (sec > 0) return fmtDur(gap * sec * 1000) + '（按平均每场 ' + sec.toFixed(1) + ' 秒）';
     return '打几场后给时间';
-  }
-
-  function etaSec(o, start, gap) {
-    if (gap <= 0) return 0;
-    const v = wildSpeed(start);
-    if (v > 0) return gap / v;
-    const sec = avgSec(o);
-    if (sec > 0) return gap * sec;
-    return -1;
   }
 
   function esc(s) {
@@ -460,15 +438,12 @@
     const w = wildRows(seed, o, 5);
     const top = w.pool ? w.pool.slice().sort((a, b) => b.pct - a.pct).slice(0, 5) : null;
     const pool = top ? '当前路线池：' + top.map(x => esc(x.nm) + ' ' + x.pct + '%').join('、') : '当前没打开路线，物种留给游戏现算';
-    const rows = w.rows.map(x => '<div class="lf-row"><span class="lf-wn">第 ' + x.n + ' 只</span>' +
-      '<div class="lf-rn"><b>' + (x.species ? esc(x.species) : '—') + '</b><small>' + (x.species ? '按路线池预演' : '物种待定') + '</small></div>' +
+    const rows = w.rows.map(x => '<div class="lf-row lf-row-t"><span class="lf-wn">第 ' + x.n + ' 只</span>' +
       '<span class="lf-rv">' + (x.shiny ? '<span class="lf-shiny">★ 会闪</span>' : '<span class="lf-no">不闪</span>') + '</span></div>').join('');
     const pct = (w.rate * 100).toFixed(4) + '%';
     const gap = w.next != null ? w.next - w.start : 0;
-    const eta = w.next != null ? etaSec(o, w.start, gap) : -1;
-    const nextSp = (w.next != null && w.pool && eta >= 0 && eta <= 600) ? pickSpecies(w.pool, F(seed, 'wildsp', w.next, 0)) : null;
     const nextLine = w.next != null
-      ? '下一只闪：第 ' + (w.next + 1) + ' 只' + (nextSp ? ' · ' + esc(nextSp) : '') + ' · 还差 ' + gap + ' 只 · ' + wildEta(o, w.start, gap)
+      ? '下一只闪：第 ' + (w.next + 1) + ' 只 · 还差 ' + gap + ' 只 · ' + wildEta(o, w.start, gap)
       : '50,000 只内没有闪';
     const side = w.hasWild
       ? '野生计数 ' + w.start.toLocaleString() + ' · 总战斗 ' + w.total.toLocaleString() + (w.total > w.start ? '（道馆 / 训练家 / 团战 ' + (w.total - w.start).toLocaleString() + ' 场不算）' : '')
@@ -592,6 +567,7 @@
   .lf-no{color:#7e8ba3;font-size:12px}
   .lf-wait{color:#f0c96a;font-size:11.5px}
   .lf-wn{flex:none;width:66px;font-size:11.5px;color:#8ea2c0;font-variant-numeric:tabular-nums}
+  .lf-row-t .lf-rv{margin-left:auto}
   .lf-shiny{color:#ffd76a;font-weight:800;font-size:12.5px;text-shadow:0 0 10px rgba(255,215,106,.35)}
   .lf-empty{padding:34px 20px;text-align:center;color:#8ea2c0;font-size:13px}
   .lf-foot{padding:8px 14px 12px;font-size:10px;color:#667792;text-align:center}
