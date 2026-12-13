@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeCatch 抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.12
+// @version      2.0.13
 // @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -57,21 +57,21 @@
   ];
 
   const DROPS = [
-    { tag: 'venusaurite', gems: ['venusaurite'], name: '妙蛙花石', fam: '1-3', rate: 0.01, at: '常磐森林' },
-    { tag: 'charizardite', gems: ['charizardite-x', 'charizardite-y'], name: '喷火龙石 X/Y', fam: '4-6', rate: 0.01, at: '3号、9号道路', when: 'night' },
-    { tag: 'blastoisinite', gems: ['blastoisinite'], name: '水箭龟石', fam: '7-9', rate: 0.01, at: '1号道路、金黄桥', when: 'rain' },
-    { tag: 'beedrillite', gems: ['beedrillite'], name: '大针蜂石', fam: '13-15', rate: 0.01, at: '常磐森林', when: 'day' },
-    { tag: 'pinsirite', gems: ['pinsirite'], name: '凯罗斯石', fam: '127', rate: 0.03, at: '自然公园、狩猎区', when: 'day' },
-    { tag: 'scizorite', gems: ['scizorite'], name: '巨钳螳螂石', fam: '123、212', rate: 0.03, at: '自然公园', when: 'day' },
-    { tag: 'heracronite', gems: ['heracronite'], name: '赫拉克罗斯石', fam: '214', rate: 0.03, at: '33号、42号道路', when: 'day' },
+    { tag: 'venusaurite', gems: ['venusaurite'], name: '妙蛙花石', fam: '1-3', rate: 0.01, at: '常磐森林', ch: 0 },
+    { tag: 'charizardite', gems: ['charizardite-x', 'charizardite-y'], name: '喷火龙石 X/Y', fam: '4-6', rate: 0.01, at: '3号、9号道路', when: 'night', ch: 1 },
+    { tag: 'blastoisinite', gems: ['blastoisinite'], name: '水箭龟石', fam: '7-9', rate: 0.01, at: '1号道路、金黄桥', when: 'rain', ch: 0 },
+    { tag: 'beedrillite', gems: ['beedrillite'], name: '大针蜂石', fam: '13-15', rate: 0.01, at: '常磐森林', when: 'day', ch: 0 },
+    { tag: 'pinsirite', gems: ['pinsirite'], name: '凯罗斯石', fam: '127', rate: 0.03, at: '自然公园、狩猎区', when: 'day', ch: 17 },
+    { tag: 'scizorite', gems: ['scizorite'], name: '巨钳螳螂石', fam: '123、212', rate: 0.03, at: '自然公园', when: 'day', ch: 17 },
+    { tag: 'heracronite', gems: ['heracronite'], name: '赫拉克罗斯石', fam: '214', rate: 0.03, at: '33号、42号道路', when: 'day', ch: 15 },
     { tag: 'houndoominite', gems: ['houndoominite'], name: '黑鲁加石', fam: '228-229', rate: 0.015, when: 'night' },
     { tag: 'tyranitarite', gems: ['tyranitarite'], name: '班基拉斯石', fam: '246-248', rate: 0.03 },
-    { tag: 'sceptilite', gems: ['sceptilite'], name: '蜥蜴王石', fam: '252-254', rate: 0.01, at: '101号、119号道路' },
-    { tag: 'blazikenite', gems: ['blazikenite'], name: '火焰鸡石', fam: '255-257', rate: 0.01, at: '102-103号道路', when: 'night' },
-    { tag: 'swampertite', gems: ['swampertite'], name: '巨沼怪石', fam: '258-260', rate: 0.01, at: '104号道路', when: 'rain' },
+    { tag: 'sceptilite', gems: ['sceptilite'], name: '蜥蜴王石', fam: '252-254', rate: 0.01, at: '101号、119号道路', ch: 31 },
+    { tag: 'blazikenite', gems: ['blazikenite'], name: '火焰鸡石', fam: '255-257', rate: 0.01, at: '102-103号道路', when: 'night', ch: 31 },
+    { tag: 'swampertite', gems: ['swampertite'], name: '巨沼怪石', fam: '258-260', rate: 0.01, at: '104号道路', when: 'rain', ch: 31 },
     { tag: 'mawilite', gems: ['mawilite'], name: '大嘴娃石', fam: '303', rate: 0.03 },
-    { tag: 'aggronite', gems: ['aggronite'], name: '波士可多拉石', fam: '304-306', rate: 0.01, at: '石之洞窟' },
-    { tag: 'lopunnite', gems: ['lopunnite'], name: '长耳兔石', fam: '427-428', rate: 0.01, at: '互动广场、花苑草原' }
+    { tag: 'aggronite', gems: ['aggronite'], name: '波士可多拉石', fam: '304-306', rate: 0.01, at: '石之洞窟', ch: 32 },
+    { tag: 'lopunnite', gems: ['lopunnite'], name: '长耳兔石', fam: '427-428', rate: 0.01, at: '互动广场、花苑草原', ch: 49 }
   ];
 
   const SPOTS = [
@@ -137,7 +137,14 @@
   }
 
   function regionOf(ch) {
-    return ch <= 13 ? 'kanto' : ch <= 31 ? 'johto' : ch <= 48 ? 'hoenn' : ch <= 66 ? 'sinnoh' : ch <= 84 ? 'unova' : 'kalos';
+    return ch <= 13 ? 'kanto' : ch <= 30 ? 'johto' : ch <= 47 ? 'hoenn' : ch <= 65 ? 'sinnoh' : ch <= 83 ? 'unova' : 'kalos';
+  }
+
+  const CH_REG = [[0, '关都'], [14, '城都'], [31, '丰缘'], [48, '神奥'], [66, '合众'], [84, '卡洛斯']];
+  function chLabel(i) {
+    let r = CH_REG[0];
+    for (let k = 0; k < CH_REG.length; k++) if (i >= CH_REG[k][0]) r = CH_REG[k];
+    return r[1] + '第' + (i - r[0] + 1) + '章';
   }
 
   function shinyInfo(o) {
@@ -420,7 +427,7 @@
       }
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(left[0] || e.gems[0]) + '" alt="">' +
         '<div class="lf-rn"><b>' + esc(e.name) + '</b><small>' + (Math.round(e.rate * 1000) / 10) + '% · ' +
-        (e.when ? WEATHER[e.when] + ' · ' : '') + (e.at || '任意路线') + ' · 打到 ' + e.fam + ' 家族 · 计数 ' + d.n + wxTag(e) + '</small></div>' +
+        (e.when ? WEATHER[e.when] + ' · ' : '') + (e.at || '任意路线') + (e.ch != null ? '-' + chLabel(e.ch) : '') + ' · 打到 ' + e.fam + ' 家族 · 计数 ' + d.n + wxTag(e) + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="drops"><div class="lf-sh"><h3>野外 / 路线掉石</h3><span>' + DROPS.length + ' 种</span>' + CV + '</div>' +
