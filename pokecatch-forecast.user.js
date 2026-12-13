@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.33
+// @version      2.0.34
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -34,6 +34,38 @@
     return (h >= 20 || h < 8) ? 'night' : (h >= 10 ? 'day' : 'morning');
   }
 
+  function wxHash(str) {
+    let N = 2166136261;
+    for (let i = 0; i < str.length; i++) N = Math.imul(N ^ str.charCodeAt(i), 16777619);
+    N ^= N >>> 16; N = Math.imul(N, 2246822507);
+    N ^= N >>> 13; N = Math.imul(N, 3266489909);
+    N ^= N >>> 16;
+    return (N >>> 0) / 4294967296;
+  }
+
+  const WX_TRANS = { rain: ['snow'], storm: ['rain', 'snow'], snow: ['rain', 'blizzard'], blizzard: ['snow', 'rain'] };
+
+  function curWx(ch) {
+    const W = CH_WXW[ch];
+    if (!W) return null;
+    const N = Math.floor(Date.now() / 3600000);
+    const j = 'ch' + ch;
+    let k = 0;
+    while (k < 64 && wxHash(j + '|' + (N - k)) < 0.54) k++;
+    if (k % 2 === 0) return null;
+    const night = nowPhase() === 'night';
+    const ne = Object.keys(W).filter(d => !(night && d === 'sun')).map(d => [d, W[d]]);
+    if (!ne.length) return null;
+    const total = ne.reduce((a, e) => a + e[1], 0);
+    let O = wxHash(N + '|' + j) * total;
+    let he = ne[0][0];
+    for (const e of ne) { O -= e[1]; if (O <= 0) { he = e[0]; break; } }
+    const ok = d => W[d] && !(night && d === 'sun');
+    if (ok(he)) return he;
+    for (const alt of (WX_TRANS[he] || [])) if (ok(alt)) return alt;
+    return null;
+  }
+
   function wxTag(e) {
     if (!e.when) return '';
     if (e.when !== 'day' && e.when !== 'night') return ' · <span class="lf-wxoff">需' + WEATHER[e.when] + '</span>';
@@ -58,9 +90,7 @@
 
   const CH_DROP={0:{'水箭龟石':['rain'],'大针蜂石':['base'],'妙蛙花石':['base']},1:{'喷火龙石':['night'],'大针蜂石':['base'],'水箭龟石':['rain']},4:{'巨钳螳螂石':['base','night'],'凯罗斯石':['base','night']},6:{'水箭龟石':['rain'],'喷火龙石':['base']},7:{'水箭龟石':['rain'],'妙蛙花石':['base'],'大针蜂石':['base']},17:{'大针蜂石':['base'],'巨钳螳螂石':['base'],'凯罗斯石':['base']},31:{'蜥蜴王石':['base'],'火焰鸡石':['night'],'巨沼怪石':['rain','storm']},38:{'凯罗斯石':['base'],'赫拉克罗斯石':['base','sun']},41:{'大嘴娃石':['base'],'巨沼怪石':['rain']},42:{'火焰鸡石':['base'],'大嘴娃石':['base']},83:{'大针蜂石':['base'],'凯罗斯石':['base'],'赫拉克罗斯石':['base'],'班基拉斯石':['base']}};
 
-  const CH_BG={"0":["prairie","forest"],"1":["mountain","cave","prairie","lake"],"2":["prairie","pier","cave"],"3":["mountain","cave","prairie"],"4":["cave","lake","prairie","forest"],"5":["pier","cave","prairie","town"],"6":["pier","cave"],"7":["pier","prairie","forest"],"8":["mountain","cave"],"9":["gym-water"],"10":["gym-rock"],"11":["gym-poison"],"12":["gym-psychic"],"13":["gym-psychic"],"14":["prairie","cave"],"15":["prairie","cave"],"16":["forest","prairie"],"17":["forest","prairie","cave"],"18":["prairie","pier"],"19":["cave","prairie","town"],"20":["mountain","cave","prairie","lake"],"21":["prairie","cave"],"22":["town","cave"],"23":["mountain","cave","lake"],"24":["mountain","cave"],"25":["gym-psychic"],"26":["gym-poison"],"27":["gym-rock"],"28":["gym-ghost"],"29":["gym-psychic"],"30":["prairie","mountain","cave"],"31":["prairie","beach","forest"],"32":["prairie","cave","pier"],"33":["pier","cave","beach","prairie"],"34":["prairie","mountain","cave"],"35":["mountain","cave"],"36":["mountain","cave","beach"],"37":["lake","prairie","forest","town"],"38":["prairie","pier","cave","mountain"],"39":["pier","beach","cave","town"],"40":["cave","pier"],"41":["pier","cave"],"42":["beach","cave"],"43":["gym-psychic"],"44":["gym-ghost"],"45":["gym-ice"],"46":["gym-dragon"],"47":["gym-steel"],"48":["prairie","lake","cave"],"49":["prairie","forest","cave","lake","town"],"50":["mountain","cave","prairie","town"],"51":["prairie","cave"],"52":["town","prairie","cave","lake","beach"],"53":["mountain","cave","pier"],"54":["beach","cave","lake"],"55":["cave","mountain"],"56":["town"],"57":["cave","mountain","lake"],"58":["beach","pier"],"59":["pier","cave"],"60":["gym-bug"],"61":["gym-ground"],"62":["gym-fire"],"63":["gym-psychic"],"64":["gym-dragon"],"65":["mountain","pier","cave"],"66":["prairie","town","forest"],"67":["prairie","cave","town"],"68":["forest","pier","town"],"69":["prairie","cave"],"70":["prairie","town"],"71":["pier","town","cave"],"72":["prairie","cave"],"73":["mountain","cave","town"],"74":["lake","mountain"],"75":["prairie","town"],"76":["prairie","cave"],"77":["gym-ghost"],"78":["gym-dark"],"79":["gym-psychic"],"80":["gym-fighting"],"81":["cave"],"82":["cave"],"83":["prairie","pier","beach","forest","town","cave"],"84":["prairie","forest"],"85":["prairie","town"],"86":["prairie","town","lake","cave"],"87":["beach","pier","prairie","cave"],"88":["prairie","cave","pier"],"89":["beach","town"],"90":["prairie","town"],"91":["lake","pier","town"],"92":["forest","prairie","town","cave","mountain"],"93":["town","cave"],"94":["mountain","pier","lake","town"],"95":["forest","prairie","cave"],"96":["gym-fire"],"97":["gym-water"],"98":["gym-steel"],"99":["gym-dragon"],"100":["gym-fairy"],"101":["town","prairie","cave"]};
-
-  const WX_CLIM = { prairie: { rain: 2, sun: 2, storm: .5 }, town: { rain: 2, sun: 1 }, forest: { rain: 3, sun: 1, storm: .5 }, lake: { rain: 3, sun: 1, storm: 1 }, pier: { rain: 3, sun: 1, storm: 1 }, beach: { sun: 3, rain: 1, storm: .5 }, mountain: { rain: 2, sun: 1, snow: 1, storm: .5 } };
+  const CH_WXW={"0":{"rain":7,"storm":1.5},"1":{"rain":7,"snow":1,"storm":2.0},"2":{"rain":9,"storm":2.5},"3":{"rain":8,"snow":2,"storm":2.0},"4":{"rain":8,"storm":2.0},"5":{"rain":7,"storm":1.5},"6":{"rain":3,"storm":1},"7":{"rain":10,"storm":2.5},"8":{"rain":2,"snow":1,"storm":0.5},"14":{"rain":4,"storm":1.0},"15":{"rain":6,"storm":1.5},"16":{"rain":7,"storm":1.5},"17":{"rain":7,"storm":1.5},"18":{"rain":7,"storm":2.0},"19":{"rain":2,"storm":0.5},"20":{"rain":7,"snow":1,"storm":2.0},"21":{"rain":2,"storm":0.5},"22":{"rain":2},"23":{"rain":7,"snow":2,"storm":2.0},"24":{"rain":4,"snow":2,"storm":1.0},"30":{"rain":6,"storm":1.5,"snow":2},"31":{"rain":8,"sun":8,"storm":2.0},"32":{"rain":5,"sun":3,"storm":1.5},"33":{"rain":6,"sun":6,"storm":2.0},"34":{"rain":8,"sun":5,"storm":2.0,"snow":3},"35":{"rain":4,"sun":2,"snow":2,"storm":1.0},"36":{"rain":5,"sun":5,"snow":2,"storm":1.5},"37":{"rain":13,"sun":6,"storm":2.5},"38":{"rain":9,"sun":6,"storm":2.5,"snow":1},"39":{"rain":6,"sun":5,"storm":1.5},"40":{"rain":3,"sun":1,"storm":1},"41":{"rain":12,"sun":4,"storm":4},"42":{"sun":3,"rain":1,"storm":0.5},"48":{"rain":9,"sun":3.5,"storm":2.5},"49":{"rain":16,"sun":5.5,"storm":3.5},"50":{"rain":8,"sun":2.5,"snow":4,"storm":1.5},"51":{"rain":8,"sun":4.0,"storm":2.0},"52":{"rain":18,"sun":6.5,"storm":5.0},"53":{"rain":7,"sun":1.5,"snow":4,"storm":2.0},"54":{"sun":2.5,"rain":7,"storm":2.5},"55":{"rain":8,"sun":2.0,"snow":8,"storm":2.0},"56":{"rain":2,"sun":0.5},"57":{"rain":5,"sun":1.0,"snow":2,"storm":1.5},"58":{"sun":5.0,"rain":6,"storm":2.5},"59":{"rain":3,"sun":0.5,"storm":1},"65":{"rain":9,"sun":2.0,"snow":6,"storm":2.5},"66":{"rain":9,"sun":6,"storm":1.5},"67":{"rain":6,"sun":5,"storm":1.0},"68":{"rain":11,"sun":4,"storm":2.0},"69":{"rain":4,"sun":4,"storm":1.0},"70":{"rain":8,"sun":7,"storm":1.5},"71":{"rain":5,"sun":2,"storm":1},"72":{"rain":4,"sun":4,"storm":1.0},"73":{"rain":6,"sun":3,"snow":2,"storm":1.0},"74":{"rain":10,"sun":4,"storm":3.0,"snow":2},"75":{"rain":6,"sun":5,"storm":1.0},"76":{"rain":2,"sun":2,"storm":0.5},"83":{"rain":22,"sun":21,"storm":5.5},"84":{"rain":9,"sun":7,"storm":2.0},"85":{"rain":8,"sun":5,"storm":0.5},"86":{"rain":11,"sun":8,"storm":2.5},"87":{"sun":7,"rain":9,"storm":3.0},"88":{"rain":7,"sun":5,"storm":2.0},"89":{"sun":7,"rain":4,"storm":1.0},"90":{"rain":8,"sun":6,"storm":1.0},"91":{"rain":6,"sun":2,"storm":2},"92":{"rain":11,"sun":6,"storm":1.5,"snow":1},"93":{"rain":4,"sun":2},"94":{"rain":13,"sun":5,"snow":1,"storm":3.5},"95":{"rain":8,"sun":4,"storm":1.5},"101":{"rain":4,"sun":3,"storm":0.5}};
 
   const WX2 = { rain: '雨天', storm: '暴雨', night: '夜晚', snow: '下雪', sun: '晴天', fog: '雾', day: '白天', blizzard: '暴雪', sand: '沙暴', gale: '大风', ash: '火山灰' };
 
@@ -462,14 +492,12 @@
         const ph = m[n].filter(p => p !== 'base');
         if (!ph.length) return;
         const txt = n.replace('石', '') + ph.map(p => WX2[p] || (WEATHER[p] || p)).join('/');
-        let st = null;
-        if (ph.indexOf('night') >= 0) st = nowPhase() === 'night';
-        else if (ph.indexOf('day') >= 0) st = nowPhase() !== 'night';
-        else {
-          const bgs = CH_BG[c] || [];
-          let poss = false;
-          for (const b of bgs) { const cl = WX_CLIM[b]; if (cl && ph.some(x => cl[x])) poss = true; }
-          st = poss ? null : false;
+        const nowW = curWx(+c);
+        let st = false;
+        for (const p of ph) {
+          if (p === 'night') { if (nowPhase() === 'night') st = true; }
+          else if (p === 'day') { if (nowPhase() !== 'night') st = true; }
+          else if (p === nowW) st = true;
         }
         conds.push({ txt: txt, s: st });
       });
@@ -484,7 +512,7 @@
     const recs = recList(seed, o);
     if (!recs.length) return '';
     const cards = recs.map(r =>
-      '<div class="lf-recc"><div class="lf-rch"><b>' + chLabel(r.ch) + '</b><i>' + r.names.length + ' 种</i>' + r.conds.map(c => '<em class="' + (c.s === true ? 'ok' : c.s === false ? 'no' : 'unk') + '">' + c.txt + '</em>').join('') + '</div>' +
+      '<div class="lf-recc"><div class="lf-rch"><b>' + chLabel(r.ch) + '</b><i>' + r.names.length + ' 种</i>' + r.conds.map(c => '<em class="' + (c.s ? 'ok' : 'no') + '">' + c.txt + '</em>').join('') + '</div>' +
       '<div class="lf-rcl">' + r.names.join(' · ') + '</div></div>').join('');
     return '<section class="lf-sec lf-sec-rec" data-sec="rec"><div class="lf-sh"><h3>推荐刷取 · 一次刷多种</h3><span>' + recs.length + ' 处</span>' + CV + '</div>' +
       '<div class="lf-recs">' + cards + '</div></section>';
@@ -621,9 +649,8 @@
   .lf-recc .lf-rch{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:#e6f2ea}
   .lf-recc .lf-rch b{font-weight:700}
   .lf-recc .lf-rch i{font-style:normal;font-size:11px;font-weight:700;color:#6fe0a6;background:rgba(96,214,155,.14);border-radius:5px;padding:0 5px;line-height:16px}
-  .lf-recc .lf-rch em{font-style:normal;font-size:10.5px;color:#f0c36a;background:rgba(240,195,106,.1);border:1px solid rgba(240,195,106,.28);border-radius:5px;padding:0 5px;line-height:16px}
+  .lf-recc .lf-rch em{font-style:normal;font-size:10.5px;color:#78849a;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:5px;padding:0 5px;line-height:16px}
   .lf-recc .lf-rch em.ok{color:#74e0a3;background:rgba(116,224,163,.12);border-color:rgba(116,224,163,.42)}
-  .lf-recc .lf-rch em.no{color:#78849a;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
   .lf-recc .lf-rcl{margin-top:3px;font-size:11px;color:#8ea3b8;line-height:1.5}
   .lf-win{margin:0 14px 8px;padding:6px 9px;border-radius:8px;font-size:12px;line-height:1.55;
     background:rgba(116,224,163,.07);border:1px solid rgba(116,224,163,.2);color:#9ee8bf}
