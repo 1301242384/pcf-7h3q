@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.36
+// @version      2.0.37
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -782,7 +782,7 @@
     panel.className = 'lf-wrap';
     panel.innerHTML = '<div class="lf-panel"><div class="lf-top"><h1>抽卡预测</h1>' +
       '<button class="lf-fa" type="button">全部收起</button><button class="lf-x" aria-label="关闭">×</button></div><div class="lf-body"></div>' +
-      '<div class="lf-foot">预测基于存档内的 trainer.since / trainer.id，换存档或改训练家字段会整体重排</div></div>';
+      '<div class="lf-foot">预测基于本地存档</div></div>';
     document.documentElement.appendChild(panel);
     panel.querySelector('.lf-x').onclick = () => { panel.classList.remove('on'); btn.style.display = ''; };
 
