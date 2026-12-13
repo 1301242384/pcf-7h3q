@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.34
+// @version      2.0.36
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -88,7 +88,14 @@
     { key: 'lucarionite', mega: 74481, name: '路卡利欧石', mon: '路卡利欧', ch: '植物徽章', at: '精通塔 · 可尔妮', when: '', nch: 91, guaranteed: true }
   ];
 
-  const CH_DROP={0:{'水箭龟石':['rain'],'大针蜂石':['base'],'妙蛙花石':['base']},1:{'喷火龙石':['night'],'大针蜂石':['base'],'水箭龟石':['rain']},4:{'巨钳螳螂石':['base','night'],'凯罗斯石':['base','night']},6:{'水箭龟石':['rain'],'喷火龙石':['base']},7:{'水箭龟石':['rain'],'妙蛙花石':['base'],'大针蜂石':['base']},17:{'大针蜂石':['base'],'巨钳螳螂石':['base'],'凯罗斯石':['base']},31:{'蜥蜴王石':['base'],'火焰鸡石':['night'],'巨沼怪石':['rain','storm']},38:{'凯罗斯石':['base'],'赫拉克罗斯石':['base','sun']},41:{'大嘴娃石':['base'],'巨沼怪石':['rain']},42:{'火焰鸡石':['base'],'大嘴娃石':['base']},83:{'大针蜂石':['base'],'凯罗斯石':['base'],'赫拉克罗斯石':['base'],'班基拉斯石':['base']},32:{'波士可多拉石':['base'],'大嘴娃石':['base']},52:{'长耳兔石':['base'],'黑鲁加石':['base']},94:{'波士可多拉石':['base'],'班基拉斯石':['night']},101:{'妙蛙花石':['rain'],'喷火龙石':['base'],'水箭龟石':['base'],'大针蜂石':['night'],'凯罗斯石':['base'],'赫拉克罗斯石':['night'],'波士可多拉石':['base'],'黑鲁加石':['base'],'班基拉斯石':['night'],'大嘴娃石':['night']}};
+  const CH_DROP={0:{'水箭龟石':['rain'],'大针蜂石':['base'],'妙蛙花石':['base']},1:{'喷火龙石':['night'],'大针蜂石':['base'],'水箭龟石':['rain']},4:{'巨钳螳螂石':['base','night'],'凯罗斯石':['base','night']},6:{'水箭龟石':['rain'],'喷火龙石':['base']},7:{'水箭龟石':['rain'],'妙蛙花石':['base'],'大针蜂石':['base']},17:{'大针蜂石':['base'],'巨钳螳螂石':['base'],'凯罗斯石':['base']},31:{'蜥蜴王石':['base'],'火焰鸡石':['night'],'巨沼怪石':['rain','storm']},38:{'凯罗斯石':['base'],'赫拉克罗斯石':['base','sun']},41:{'大嘴娃石':['base'],'巨沼怪石':['rain']},42:{'火焰鸡石':['base'],'大嘴娃石':['base']},83:{'大针蜂石':['base'],'凯罗斯石':['base'],'赫拉克罗斯石':['base'],'班基拉斯石':['base']},32:{'波士可多拉石':['base'],'大嘴娃石':['base']},52:{'长耳兔石':['base'],'黑鲁加石':['base']},94:{'波士可多拉石':['base'],'班基拉斯石':['night']}};
+
+  const SAFARI_AREA={'grass':[2,43,114,191,511,541,548,556,586,651,673],'fire':[5,38,58,77,126,218,513,636,654,662,668],'water':[8,61,98,130,184,195,224,400,419,515,657],'bug':[12,46,49,127,165,214,267,284,313,314,415,666],'electric':[25,101,125,310,404,417,523,587,596,618,694,702],'rock':[95,112,213,219,222,247,299,525,557,689],'fairy':[35,39,175,209,281,303,670,682,684,702],'ground':[27,51,105,194,231,290,323,328,423,536,660],'ghost':[353,356,426,442,608,623,708,710],'flying':[16,21,83,84,163,357,520,527,581,627,662,701],'ice':[87,91,131,215,221,225,361,363,459,614,712],'fighting':[56,67,236,286,297,307,447,538,539,619,674],'psychic':[63,96,178,202,203,326,517,561,575,578,677],'poison':[14,44,49,89,168,268,317,336,452,454,544,569],'dragon':[148,372,444,611,621,705,714],'normal':[113,132,133,190,206,216,235,294,352,506,531,572],'steel':[82,205,227,303,375,437,530,597,600,707],'dark':[215,262,274,302,332,342,359,510,551,624,629,686]};
+  const SAFARI_TYPES=['grass','fire','water','bug','electric','rock','fairy','ground','ghost','flying','ice','fighting','psychic','poison','dragon','normal','steel','dark'];
+  const SAFARI_ZH={grass:'草',fire:'火',water:'水',bug:'虫',electric:'电',rock:'岩',fairy:'妖精',ground:'地面',ghost:'幽灵',flying:'飞行',ice:'冰',fighting:'格斗',psychic:'超能',poison:'毒',dragon:'龙',normal:'一般',steel:'钢',dark:'恶'};
+  const CODA_POOL=[28,74,75,168,213,246,247,304,305,632,714,718];
+  const GEM_FAM={'妙蛙花石':[1,2,3],'喷火龙石':[4,5,6],'水箭龟石':[7,8,9],'大针蜂石':[13,14,15],'凯罗斯石':[127],'巨钳螳螂石':[123,212],'赫拉克罗斯石':[214],'蜥蜴王石':[252,253,254],'火焰鸡石':[255,256,257],'巨沼怪石':[258,259,260],'波士可多拉石':[304,305,306],'长耳兔石':[427,428],'黑鲁加石':[228,229],'班基拉斯石':[246,247,248],'大嘴娃石':[303]};
+
 
   const CH_WXW={"0":{"rain":7,"storm":1.5},"1":{"rain":7,"snow":1,"storm":2.0},"2":{"rain":9,"storm":2.5},"3":{"rain":8,"snow":2,"storm":2.0},"4":{"rain":8,"storm":2.0},"5":{"rain":7,"storm":1.5},"6":{"rain":3,"storm":1},"7":{"rain":10,"storm":2.5},"8":{"rain":2,"snow":1,"storm":0.5},"14":{"rain":4,"storm":1.0},"15":{"rain":6,"storm":1.5},"16":{"rain":7,"storm":1.5},"17":{"rain":7,"storm":1.5},"18":{"rain":7,"storm":2.0},"19":{"rain":2,"storm":0.5},"20":{"rain":7,"snow":1,"storm":2.0},"21":{"rain":2,"storm":0.5},"22":{"rain":2},"23":{"rain":7,"snow":2,"storm":2.0},"24":{"rain":4,"snow":2,"storm":1.0},"30":{"rain":6,"storm":1.5,"snow":2},"31":{"rain":8,"sun":8,"storm":2.0},"32":{"rain":5,"sun":3,"storm":1.5},"33":{"rain":6,"sun":6,"storm":2.0},"34":{"rain":8,"sun":5,"storm":2.0,"snow":3},"35":{"rain":4,"sun":2,"snow":2,"storm":1.0},"36":{"rain":5,"sun":5,"snow":2,"storm":1.5},"37":{"rain":13,"sun":6,"storm":2.5},"38":{"rain":9,"sun":6,"storm":2.5,"snow":1},"39":{"rain":6,"sun":5,"storm":1.5},"40":{"rain":3,"sun":1,"storm":1},"41":{"rain":12,"sun":4,"storm":4},"42":{"sun":3,"rain":1,"storm":0.5},"48":{"rain":9,"sun":3.5,"storm":2.5},"49":{"rain":16,"sun":5.5,"storm":3.5},"50":{"rain":8,"sun":2.5,"snow":4,"storm":1.5},"51":{"rain":8,"sun":4.0,"storm":2.0},"52":{"rain":18,"sun":6.5,"storm":5.0},"53":{"rain":7,"sun":1.5,"snow":4,"storm":2.0},"54":{"sun":2.5,"rain":7,"storm":2.5},"55":{"rain":8,"sun":2.0,"snow":8,"storm":2.0},"56":{"rain":2,"sun":0.5},"57":{"rain":5,"sun":1.0,"snow":2,"storm":1.5},"58":{"sun":5.0,"rain":6,"storm":2.5},"59":{"rain":3,"sun":0.5,"storm":1},"65":{"rain":9,"sun":2.0,"snow":6,"storm":2.5},"66":{"rain":9,"sun":6,"storm":1.5},"67":{"rain":6,"sun":5,"storm":1.0},"68":{"rain":11,"sun":4,"storm":2.0},"69":{"rain":4,"sun":4,"storm":1.0},"70":{"rain":8,"sun":7,"storm":1.5},"71":{"rain":5,"sun":2,"storm":1},"72":{"rain":4,"sun":4,"storm":1.0},"73":{"rain":6,"sun":3,"snow":2,"storm":1.0},"74":{"rain":10,"sun":4,"storm":3.0,"snow":2},"75":{"rain":6,"sun":5,"storm":1.0},"76":{"rain":2,"sun":2,"storm":0.5},"83":{"rain":22,"sun":21,"storm":5.5},"84":{"rain":9,"sun":7,"storm":2.0},"85":{"rain":8,"sun":5,"storm":0.5},"86":{"rain":11,"sun":8,"storm":2.5},"87":{"sun":7,"rain":9,"storm":3.0},"88":{"rain":7,"sun":5,"storm":2.0},"89":{"sun":7,"rain":4,"storm":1.0},"90":{"rain":8,"sun":6,"storm":1.0},"91":{"rain":6,"sun":2,"storm":2},"92":{"rain":11,"sun":6,"storm":1.5,"snow":1},"93":{"rain":4,"sun":2},"94":{"rain":13,"sun":5,"snow":1,"storm":3.5},"95":{"rain":8,"sun":4,"storm":1.5},"101":{"rain":4,"sun":3,"storm":0.5}};
 
@@ -504,6 +511,11 @@
       if (!conds.length) conds.push({ txt: '全天', s: true });
       recs.push({ ch: +c, names: names, conds: conds });
     }
+    const stype = SAFARI_TYPES[Math.floor(Date.now() / 86400000) % 18];
+    const pool = (SAFARI_AREA[stype] || []).concat(CODA_POOL);
+    const snames = Object.keys(GEM_FAM).filter(st => GEM_FAM[st].some(id => pool.indexOf(id) >= 0))
+      .filter(st => { const e = DROPS.find(x => x.name === st || x.name.indexOf(st + ' ') === 0); return e && !dropInfo(seed, o, e).done; });
+    if (snames.length >= 2) recs.push({ ch: 101, names: snames, conds: [{ txt: '今日' + (SAFARI_ZH[stype] || stype), s: true }] });
     recs.sort((a, b) => b.names.length - a.names.length || a.ch - b.ch);
     return recs;
   }
