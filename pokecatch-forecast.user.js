@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeCatch 抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.9
+// @version      2.0.11
 // @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
