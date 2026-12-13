@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         PokeCatch 抽卡预测
+// @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.13
-// @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
+// @version      2.0.33
+// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -56,31 +56,39 @@
     { key: 'lucarionite', mega: 74481, name: '路卡利欧石', mon: '路卡利欧', ch: '植物徽章', at: '精通塔 · 可尔妮', when: '', nch: 91, guaranteed: true }
   ];
 
+  const CH_DROP={0:{'水箭龟石':['rain'],'大针蜂石':['base'],'妙蛙花石':['base']},1:{'喷火龙石':['night'],'大针蜂石':['base'],'水箭龟石':['rain']},4:{'巨钳螳螂石':['base','night'],'凯罗斯石':['base','night']},6:{'水箭龟石':['rain'],'喷火龙石':['base']},7:{'水箭龟石':['rain'],'妙蛙花石':['base'],'大针蜂石':['base']},17:{'大针蜂石':['base'],'巨钳螳螂石':['base'],'凯罗斯石':['base']},31:{'蜥蜴王石':['base'],'火焰鸡石':['night'],'巨沼怪石':['rain','storm']},38:{'凯罗斯石':['base'],'赫拉克罗斯石':['base','sun']},41:{'大嘴娃石':['base'],'巨沼怪石':['rain']},42:{'火焰鸡石':['base'],'大嘴娃石':['base']},83:{'大针蜂石':['base'],'凯罗斯石':['base'],'赫拉克罗斯石':['base'],'班基拉斯石':['base']}};
+
+  const CH_BG={"0":["prairie","forest"],"1":["mountain","cave","prairie","lake"],"2":["prairie","pier","cave"],"3":["mountain","cave","prairie"],"4":["cave","lake","prairie","forest"],"5":["pier","cave","prairie","town"],"6":["pier","cave"],"7":["pier","prairie","forest"],"8":["mountain","cave"],"9":["gym-water"],"10":["gym-rock"],"11":["gym-poison"],"12":["gym-psychic"],"13":["gym-psychic"],"14":["prairie","cave"],"15":["prairie","cave"],"16":["forest","prairie"],"17":["forest","prairie","cave"],"18":["prairie","pier"],"19":["cave","prairie","town"],"20":["mountain","cave","prairie","lake"],"21":["prairie","cave"],"22":["town","cave"],"23":["mountain","cave","lake"],"24":["mountain","cave"],"25":["gym-psychic"],"26":["gym-poison"],"27":["gym-rock"],"28":["gym-ghost"],"29":["gym-psychic"],"30":["prairie","mountain","cave"],"31":["prairie","beach","forest"],"32":["prairie","cave","pier"],"33":["pier","cave","beach","prairie"],"34":["prairie","mountain","cave"],"35":["mountain","cave"],"36":["mountain","cave","beach"],"37":["lake","prairie","forest","town"],"38":["prairie","pier","cave","mountain"],"39":["pier","beach","cave","town"],"40":["cave","pier"],"41":["pier","cave"],"42":["beach","cave"],"43":["gym-psychic"],"44":["gym-ghost"],"45":["gym-ice"],"46":["gym-dragon"],"47":["gym-steel"],"48":["prairie","lake","cave"],"49":["prairie","forest","cave","lake","town"],"50":["mountain","cave","prairie","town"],"51":["prairie","cave"],"52":["town","prairie","cave","lake","beach"],"53":["mountain","cave","pier"],"54":["beach","cave","lake"],"55":["cave","mountain"],"56":["town"],"57":["cave","mountain","lake"],"58":["beach","pier"],"59":["pier","cave"],"60":["gym-bug"],"61":["gym-ground"],"62":["gym-fire"],"63":["gym-psychic"],"64":["gym-dragon"],"65":["mountain","pier","cave"],"66":["prairie","town","forest"],"67":["prairie","cave","town"],"68":["forest","pier","town"],"69":["prairie","cave"],"70":["prairie","town"],"71":["pier","town","cave"],"72":["prairie","cave"],"73":["mountain","cave","town"],"74":["lake","mountain"],"75":["prairie","town"],"76":["prairie","cave"],"77":["gym-ghost"],"78":["gym-dark"],"79":["gym-psychic"],"80":["gym-fighting"],"81":["cave"],"82":["cave"],"83":["prairie","pier","beach","forest","town","cave"],"84":["prairie","forest"],"85":["prairie","town"],"86":["prairie","town","lake","cave"],"87":["beach","pier","prairie","cave"],"88":["prairie","cave","pier"],"89":["beach","town"],"90":["prairie","town"],"91":["lake","pier","town"],"92":["forest","prairie","town","cave","mountain"],"93":["town","cave"],"94":["mountain","pier","lake","town"],"95":["forest","prairie","cave"],"96":["gym-fire"],"97":["gym-water"],"98":["gym-steel"],"99":["gym-dragon"],"100":["gym-fairy"],"101":["town","prairie","cave"]};
+
+  const WX_CLIM = { prairie: { rain: 2, sun: 2, storm: .5 }, town: { rain: 2, sun: 1 }, forest: { rain: 3, sun: 1, storm: .5 }, lake: { rain: 3, sun: 1, storm: 1 }, pier: { rain: 3, sun: 1, storm: 1 }, beach: { sun: 3, rain: 1, storm: .5 }, mountain: { rain: 2, sun: 1, snow: 1, storm: .5 } };
+
+  const WX2 = { rain: '雨天', storm: '暴雨', night: '夜晚', snow: '下雪', sun: '晴天', fog: '雾', day: '白天', blizzard: '暴雪', sand: '沙暴', gale: '大风', ash: '火山灰' };
+
   const DROPS = [
-    { tag: 'venusaurite', gems: ['venusaurite'], name: '妙蛙花石', fam: '1-3', rate: 0.01, at: '常磐森林', ch: 0 },
+    { tag: 'venusaurite', gems: ['venusaurite'], name: '妙蛙花石', fam: '1-3', rate: 0.01, at: '常青森林', ch: 0 },
     { tag: 'charizardite', gems: ['charizardite-x', 'charizardite-y'], name: '喷火龙石 X/Y', fam: '4-6', rate: 0.01, at: '3号、9号道路', when: 'night', ch: 1 },
     { tag: 'blastoisinite', gems: ['blastoisinite'], name: '水箭龟石', fam: '7-9', rate: 0.01, at: '1号道路、金黄桥', when: 'rain', ch: 0 },
-    { tag: 'beedrillite', gems: ['beedrillite'], name: '大针蜂石', fam: '13-15', rate: 0.01, at: '常磐森林', when: 'day', ch: 0 },
+    { tag: 'beedrillite', gems: ['beedrillite'], name: '大针蜂石', fam: '13-15', rate: 0.01, at: '常青森林', when: 'day', ch: 0 },
     { tag: 'pinsirite', gems: ['pinsirite'], name: '凯罗斯石', fam: '127', rate: 0.03, at: '自然公园、狩猎区', when: 'day', ch: 17 },
     { tag: 'scizorite', gems: ['scizorite'], name: '巨钳螳螂石', fam: '123、212', rate: 0.03, at: '自然公园', when: 'day', ch: 17 },
-    { tag: 'heracronite', gems: ['heracronite'], name: '赫拉克罗斯石', fam: '214', rate: 0.03, at: '33号、42号道路', when: 'day', ch: 15 },
-    { tag: 'houndoominite', gems: ['houndoominite'], name: '黑鲁加石', fam: '228-229', rate: 0.015, when: 'night' },
-    { tag: 'tyranitarite', gems: ['tyranitarite'], name: '班基拉斯石', fam: '246-248', rate: 0.03 },
+    { tag: 'heracronite', gems: ['heracronite'], name: '赫拉克罗斯石', fam: '214', rate: 0.03, at: '33号、42号道路', when: 'day', ch: 38 },
+    { tag: 'houndoominite', gems: ['houndoominite'], name: '黑鲁加石', fam: '228-229', rate: 0.015, ch: 52, when: 'night' },
+    { tag: 'tyranitarite', gems: ['tyranitarite'], name: '班基拉斯石', fam: '246-248', rate: 0.03, ch: 83 },
     { tag: 'sceptilite', gems: ['sceptilite'], name: '蜥蜴王石', fam: '252-254', rate: 0.01, at: '101号、119号道路', ch: 31 },
     { tag: 'blazikenite', gems: ['blazikenite'], name: '火焰鸡石', fam: '255-257', rate: 0.01, at: '102-103号道路', when: 'night', ch: 31 },
     { tag: 'swampertite', gems: ['swampertite'], name: '巨沼怪石', fam: '258-260', rate: 0.01, at: '104号道路', when: 'rain', ch: 31 },
-    { tag: 'mawilite', gems: ['mawilite'], name: '大嘴娃石', fam: '303', rate: 0.03 },
+    { tag: 'mawilite', gems: ['mawilite'], name: '大嘴娃石', fam: '303', rate: 0.03, ch: 41 },
     { tag: 'aggronite', gems: ['aggronite'], name: '波士可多拉石', fam: '304-306', rate: 0.01, at: '石之洞窟', ch: 32 },
     { tag: 'lopunnite', gems: ['lopunnite'], name: '长耳兔石', fam: '427-428', rate: 0.01, at: '互动广场、花苑草原', ch: 49 }
   ];
 
   const SPOTS = [
-    { gem: 'gengarite', name: '耿鬼石', at: '宝可梦塔', team: '耿鬼' },
-    { gem: 'ampharosite', name: '电龙石', at: '浅葱灯塔', team: '电龙' },
-    { gem: 'medichamite', name: '恰雷姆石', at: '送神火山顶', when: 'fog', team: '恰雷姆' },
-    { gem: 'cameruptite', name: '喷火驼石', at: '112号道路', when: 'sun', team: '喷火驼' },
-    { gem: 'banettite', name: '诅咒娃娃石', at: '送神火山顶', when: 'night', team: '诅咒娃娃' },
-    { gem: 'galladite', name: '艾路雷朵石', at: '209号道路', team: '艾路雷朵 + 沙奈朵' }
+    { gem: 'gengarite', name: '耿鬼石', at: '宝可梦塔', ch: 4, team: '耿鬼' },
+    { gem: 'ampharosite', name: '电龙石', at: '浅葱灯塔', ch: 19, team: '电龙' },
+    { gem: 'medichamite', name: '恰雷姆石', at: '送神火山顶', ch: 38, when: 'fog', team: '恰雷姆' },
+    { gem: 'cameruptite', name: '喷火驼石', at: '112号道路', ch: 34, when: 'sun', team: '喷火驼' },
+    { gem: 'banettite', name: '诅咒娃娃石', at: '送神火山顶', ch: 38, when: 'night', team: '诅咒娃娃' },
+    { gem: 'galladite', name: '艾路雷朵石', at: '209号道路', ch: 51, team: '艾路雷朵 + 沙奈朵' }
   ];
 
   function uo(v) {
@@ -141,10 +149,18 @@
   }
 
   const CH_REG = [[0, '关都'], [14, '城都'], [31, '丰缘'], [48, '神奥'], [66, '合众'], [84, '卡洛斯']];
+  const CH_NAME = ["灰色徽章","蓝色徽章","橙色徽章","彩虹徽章","粉红徽章","金色徽章","深红徽章","绿色徽章","冠军之路","四天王：科拿","四天王：希巴","四天王：菊子","四天王：阿渡","联盟冠军","飞翼徽章","昆虫徽章","平原徽章","雾徽章","冲击徽章","钢铁徽章","愤怒之湖","冰河徽章","广播塔","升龙徽章","冠军之路","四天王：一树","四天王：阿桔","四天王：希巴","四天王：梨花","联盟冠军","白银山","原石徽章","拳头徽章","发电徽章","热量徽章","烟囱山","平衡徽章","羽毛徽章","送神山","心灵徽章","危机","雨滴徽章","冠军之路","四天王：花月","四天王：芙蓉","四天王：波妮","四天王：源治","联盟冠军","煤炭徽章","森林徽章","遗迹徽章","铺石徽章","湿地徽章","矿山徽章","三座湖","冰河徽章","银河队基地","毁坏的世界","灯塔徽章","冠军之路","四天王：阿柳","四天王：菊野","四天王：大叶","四天王：悟松","联盟冠军","严酷山","三元徽章","基础徽章","甲虫徽章","古代城","伏特徽章","震动徽章","喷射徽章","冰柱徽章","龙螺旋之塔","传说徽章","冠军之路","四天王：婉龙","四天王：越橘","四天王：嘉德丽雅","四天王：连武","N的城堡","盖奇斯","巨人洞窟","虫虫徽章","密阿雷市","巴尔法姆香殿","岩壁徽章","战斗徽章","植物徽章","电压徽章","妖精徽章","超能徽章","闪焰队","冰山徽章","冠军之路","四天王：帕琦拉","四天王：志米","四天王：雁铠","四天王：朵拉塞娜","联盟冠军","打败联盟后"];
+
+  function placeTxt(at) {
+    if (!at) return '';
+    const parts = at.split('、').filter(function (x) { return !/^\d+(\s*-\s*\d+)?号(道路)?$/.test(x.trim()); });
+    return parts.length ? parts.join('、') : '';
+  }
+
   function chLabel(i) {
     let r = CH_REG[0];
     for (let k = 0; k < CH_REG.length; k++) if (i >= CH_REG[k][0]) r = CH_REG[k];
-    return r[1] + '第' + (i - r[0] + 1) + '章';
+    return r[1] + '-' + (CH_NAME[i] || ('第' + (i + 1) + '章'));
   }
 
   function shinyInfo(o) {
@@ -416,22 +432,62 @@
   }
 
   function sectionDrops(seed, o) {
-    const rows = DROPS.map(e => {
+    const alive = DROPS.filter(e => !dropInfo(seed, o, e).done);
+    const rows = alive.map(e => {
       const d = dropInfo(seed, o, e);
       const left = e.gems.filter(g => !(owned(o, g, false) && owned(o, g, true)));
-      let right = d.done ? '<span class="lf-no">已集齐</span>' : '<span class="lf-no">4000 次内没出</span>';
-      if (!d.done && d.k != null) {
+      let right = '<span class="lf-no">4000 次内没出</span>';
+      if (d.k != null) {
         const nm = e.gems.length > 1 ? e.name.replace(/\s*X\/Y$/, '') + ' ' + d.gem.slice(-1).toUpperCase() : e.name;
         right = '<span class="lf-gap">' + (d.k ? '还差 ' + d.k + ' 次' : '下一次') + '</span>' +
           '<span class="lf-yes">掉 ' + esc(nm) + ' · ' + (d.shiny ? '闪光' : '普通') + '</span>';
       }
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(left[0] || e.gems[0]) + '" alt="">' +
         '<div class="lf-rn"><b>' + esc(e.name) + '</b><small>' + (Math.round(e.rate * 1000) / 10) + '% · ' +
-        (e.when ? WEATHER[e.when] + ' · ' : '') + (e.at || '任意路线') + (e.ch != null ? '-' + chLabel(e.ch) : '') + ' · 打到 ' + e.fam + ' 家族 · 计数 ' + d.n + wxTag(e) + '</small></div>' +
+        (e.ch != null ? chLabel(e.ch) : '') + ' · 计数 ' + d.n + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
-    return '<section class="lf-sec" data-sec="drops"><div class="lf-sh"><h3>野外 / 路线掉石</h3><span>' + DROPS.length + ' 种</span>' + CV + '</div>' +
-      '<div class="lf-hint">次数只在“遇到该家族”时推进；“还差 N 次”就是再遇 N 次该家族。</div><div class="lf-list">' + rows + '</div></section>';
+    return '<section class="lf-sec" data-sec="drops"><div class="lf-sh"><h3>野外 / 路线掉石</h3><span>' + alive.length + ' 种</span>' + CV + '</div>' +
+      '<div class="lf-hint">次数只在“遇到该家族”时推进；“还差 N 次”就是再遇 N 次该家族。</div><div class="lf-list">' + (rows || '<div class="lf-none">全部集齐</div>') + '</div></section>';
+  }
+
+  function recList(seed, o) {
+    const recs = [];
+    for (const c in CH_DROP) {
+      const m = CH_DROP[c];
+      const names = Object.keys(m).filter(n => { const e = DROPS.find(x => x.name === n || x.name.indexOf(n + ' ') === 0); return e && !dropInfo(seed, o, e).done; });
+      if (names.length < 2) continue;
+      const conds = [];
+      names.forEach(n => {
+        const ph = m[n].filter(p => p !== 'base');
+        if (!ph.length) return;
+        const txt = n.replace('石', '') + ph.map(p => WX2[p] || (WEATHER[p] || p)).join('/');
+        let st = null;
+        if (ph.indexOf('night') >= 0) st = nowPhase() === 'night';
+        else if (ph.indexOf('day') >= 0) st = nowPhase() !== 'night';
+        else {
+          const bgs = CH_BG[c] || [];
+          let poss = false;
+          for (const b of bgs) { const cl = WX_CLIM[b]; if (cl && ph.some(x => cl[x])) poss = true; }
+          st = poss ? null : false;
+        }
+        conds.push({ txt: txt, s: st });
+      });
+      if (!conds.length) conds.push({ txt: '全天', s: true });
+      recs.push({ ch: +c, names: names, conds: conds });
+    }
+    recs.sort((a, b) => b.names.length - a.names.length || a.ch - b.ch);
+    return recs;
+  }
+
+  function sectionRec(seed, o) {
+    const recs = recList(seed, o);
+    if (!recs.length) return '';
+    const cards = recs.map(r =>
+      '<div class="lf-recc"><div class="lf-rch"><b>' + chLabel(r.ch) + '</b><i>' + r.names.length + ' 种</i>' + r.conds.map(c => '<em class="' + (c.s === true ? 'ok' : c.s === false ? 'no' : 'unk') + '">' + c.txt + '</em>').join('') + '</div>' +
+      '<div class="lf-rcl">' + r.names.join(' · ') + '</div></div>').join('');
+    return '<section class="lf-sec lf-sec-rec" data-sec="rec"><div class="lf-sh"><h3>推荐刷取 · 一次刷多种</h3><span>' + recs.length + ' 处</span>' + CV + '</div>' +
+      '<div class="lf-recs">' + cards + '</div></section>';
   }
 
   function sectionSpots(seed, o) {
@@ -448,7 +504,7 @@
         }
       }
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
-        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + esc(s.at) + (s.when ? ' · ' + WEATHER[s.when] : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + wxTag(s) + '</small></div>' +
+        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个</span>' + CV + '</div>' +
@@ -510,7 +566,7 @@
       body.innerHTML = '<div class="lf-empty">没有在 localStorage 里找到存档。先进入游戏并保存一次，再关闭重开面板。</div>';
       return;
     }
-    body.innerHTML = sectionMega(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o);
+    body.innerHTML = sectionMega(s.seed, s.o) + sectionRec(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o);
     applyFold();
   }
 
@@ -547,6 +603,28 @@
   .lf-sh h3{margin:0;font-size:14.5px;color:#f3d27a;letter-spacing:.6px}
   .lf-sh span{margin-left:auto;font-size:11px;color:#8ea2c0}
   .lf-hint{padding:0 14px 8px;font-size:11.5px;color:#7386a4;line-height:1.5}
+  .lf-rec{margin:6px 14px 8px;padding:9px 11px;border-radius:9px;background:linear-gradient(90deg,rgba(96,214,155,.16),rgba(96,214,155,.04));border:1px solid rgba(96,214,155,.38);line-height:1.55}
+  .lf-rec .lf-rt{color:#6fe0a6;font-weight:700;font-size:11.5px;letter-spacing:.5px;display:flex;justify-content:space-between;align-items:center}
+  .lf-rec .lf-rt span{color:#7d8ba0;font-weight:400;letter-spacing:0}
+  .lf-rec .lf-rb{display:none}
+  .lf-rec .lf-ri{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin-top:5px;padding-top:5px;border-top:1px solid rgba(96,214,155,.14);font-size:12.5px;color:#e6f2ea}
+  .lf-rec .lf-ri:first-of-type{margin-top:2px;padding-top:0;border-top:0}
+  .lf-rec .lf-ri b{font-weight:700}
+  .lf-rec .lf-ri i{color:#6fe0a6;font-style:normal;font-weight:700}
+  .lf-rec .lf-ri span{display:block;width:100%;font-size:11px;color:#8ea3b8;margin-top:1px}
+  .lf-rec em{font-style:normal;font-size:11px;color:#f0c36a;background:rgba(240,195,106,.12);border:1px solid rgba(240,195,106,.3);border-radius:5px;padding:0 5px;line-height:17px}
+  .lf-none{padding:14px;text-align:center;font-size:12px;color:#6c7a8f}
+  .lf-sec-rec{border:1px solid rgba(96,214,155,.32);box-shadow:0 0 0 1px rgba(96,214,155,.08) inset}
+  .lf-sec-rec .lf-sh h3{color:#8ff0bc}
+  .lf-recs{display:flex;flex-direction:column;gap:6px;padding:2px 12px 12px}
+  .lf-recc{padding:8px 10px;border-radius:9px;background:rgba(96,214,155,.06);border:1px solid rgba(96,214,155,.2)}
+  .lf-recc .lf-rch{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:#e6f2ea}
+  .lf-recc .lf-rch b{font-weight:700}
+  .lf-recc .lf-rch i{font-style:normal;font-size:11px;font-weight:700;color:#6fe0a6;background:rgba(96,214,155,.14);border-radius:5px;padding:0 5px;line-height:16px}
+  .lf-recc .lf-rch em{font-style:normal;font-size:10.5px;color:#f0c36a;background:rgba(240,195,106,.1);border:1px solid rgba(240,195,106,.28);border-radius:5px;padding:0 5px;line-height:16px}
+  .lf-recc .lf-rch em.ok{color:#74e0a3;background:rgba(116,224,163,.12);border-color:rgba(116,224,163,.42)}
+  .lf-recc .lf-rch em.no{color:#78849a;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+  .lf-recc .lf-rcl{margin-top:3px;font-size:11px;color:#8ea3b8;line-height:1.5}
   .lf-win{margin:0 14px 8px;padding:6px 9px;border-radius:8px;font-size:12px;line-height:1.55;
     background:rgba(116,224,163,.07);border:1px solid rgba(116,224,163,.2);color:#9ee8bf}
   .lf-win b{font-weight:700;color:#74e0a3;margin-right:6px;font-variant-numeric:tabular-nums}
