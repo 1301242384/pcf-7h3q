@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeCatch 抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.11
+// @version      2.0.12
 // @description  只读面板：Mega 团战石、野外掉石、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -28,6 +28,20 @@
   const REG = { kanto: '关都', johto: '城都', hoenn: '丰缘', sinnoh: '神奥', unova: '合众', kalos: '卡洛斯' };
   const DEX_RANGE = { kanto: [1, 151], johto: [152, 251], hoenn: [252, 386], sinnoh: [387, 493], unova: [494, 649], kalos: [650, 721] };
   const WEATHER = { rain: '雨', storm: '雷暴', blizzard: '暴风雪', gale: '大风', snow: '雪', sun: '晴', fog: '雾', night: '夜晚', day: '白天' };
+
+  function nowPhase() {
+    const h = new Date().getHours();
+    return (h >= 20 || h < 8) ? 'night' : (h >= 10 ? 'day' : 'morning');
+  }
+
+  function wxTag(e) {
+    if (!e.when) return '';
+    if (e.when !== 'day' && e.when !== 'night') return ' · <span class="lf-wxoff">需' + WEATHER[e.when] + '</span>';
+    const ph = nowPhase();
+    return ph === e.when
+      ? ' · <span class="lf-wxok">' + WEATHER[e.when] + ' ✓</span>'
+      : ' · <span class="lf-wxno">现在' + WEATHER[ph] + '</span>';
+  }
 
   const BOSSES = [
     { key: 'slowbronite', mega: 70801, name: '呆壳兽石', mon: '呆壳兽', ch: '灵魂徽章', at: '12-13号道路', when: 'rain', nch: 4 },
@@ -406,7 +420,7 @@
       }
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(left[0] || e.gems[0]) + '" alt="">' +
         '<div class="lf-rn"><b>' + esc(e.name) + '</b><small>' + (Math.round(e.rate * 1000) / 10) + '% · ' +
-        (e.when ? WEATHER[e.when] + ' · ' : '') + (e.at || '任意路线') + ' · 打到 ' + e.fam + ' 家族 · 计数 ' + d.n + '</small></div>' +
+        (e.when ? WEATHER[e.when] + ' · ' : '') + (e.at || '任意路线') + ' · 打到 ' + e.fam + ' 家族 · 计数 ' + d.n + wxTag(e) + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="drops"><div class="lf-sh"><h3>野外 / 路线掉石</h3><span>' + DROPS.length + ' 种</span>' + CV + '</div>' +
@@ -427,7 +441,7 @@
         }
       }
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
-        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + esc(s.at) + (s.when ? ' · ' + WEATHER[s.when] : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small></div>' +
+        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + esc(s.at) + (s.when ? ' · ' + WEATHER[s.when] : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + wxTag(s) + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个</span>' + CV + '</div>' +
@@ -565,6 +579,9 @@
   .lf-next{margin:0 14px 8px;padding:7px 9px;border-radius:8px;background:rgba(255,215,106,.07);border:1px solid rgba(255,215,106,.16);color:#ffd76a;font-size:12px}
   .lf-yes{display:block;color:#74e0a3;font-weight:700;font-size:10.5px;white-space:nowrap}
   .lf-no{color:#7e8ba3;font-size:12px}
+  .lf-wxok{color:#74e0a3;font-size:12px}
+  .lf-wxno{color:#e8b64a;font-size:12px}
+  .lf-wxoff{color:#7d8ba3;font-size:12px}
   .lf-wait{color:#f0c96a;font-size:11.5px}
   .lf-wn{flex:none;width:66px;font-size:11.5px;color:#8ea2c0;font-variant-numeric:tabular-nums}
   .lf-row-t .lf-rv{margin-left:auto}
