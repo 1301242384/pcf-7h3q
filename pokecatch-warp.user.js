@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         PokeCatch 点位换图
+// @name         点位换图
 // @namespace    pcx.auto.map
-// @version      1.1.20
+// @version      1.1.21
 // @description  只做两件事：特殊 Mega 石点位、换图。点位冷却好了自动跳过去，天气不对不跳，拿完就停
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -169,6 +169,12 @@
     for (let i = 1; i <= 168; i++) if (wxStep(sp.ch, sp.step, cur + i) === sp.when) { n = i; break; }
     WX_NC[key] = n;
     return n;
+  }
+
+  function wxBad(sp) {
+    if (!sp || !sp.when) return null;
+    const w = wxNow(sp);
+    return w.ok ? null : w;
   }
 
   function wxNow(sp) {
@@ -639,7 +645,7 @@
     return false;
   }
 
-  const AUTO = { phase: 'idle', gem: null, baseN: 0, expect: false, expectShiny: false, t0: 0, skip: {}, fails: 0 };
+  const AUTO = { phase: 'idle', gem: null, baseN: 0, expect: false, expectShiny: false, decided: false, t0: 0, skip: {}, fails: 0 };
 
   const HITN = {};
 
@@ -701,6 +707,8 @@
       const sp = spotOf(AUTO.gem);
       if (!sp) { autoDone(''); return; }
       if (owned(o, AUTO.gem, false) && owned(o, AUTO.gem, true)) { autoDone(sp.name + ' 普通和闪光都齐了，换下一个'); return; }
+      const badNow = wxBad(sp);
+      if (badNow && AUTO.phase === 'arrived' && !AUTO.decided) { autoDone(sp.name + ' 天气不对（现在' + (badNow.txt || '') + '），先不判定'); return; }
       if (AUTO.phase === 'waitDrop' && owned(o, AUTO.gem, !!AUTO.expectShiny)) {
         autoDone('拿到 ' + sp.name + (AUTO.expectShiny ? ' 闪光' : '') + '，换下一个');
         return;
@@ -708,6 +716,8 @@
 
       if (AUTO.phase === 'arrived' && adv.ch !== sp.ch) {
         if (now - AUTO.t0 > 6000) {
+          const badGo = wxBad(sp);
+          if (badGo) { AUTO.phase = 'idle'; AUTO.gem = null; mapMsg(sp.name + ' 天气不对（现在' + (badGo.txt || '') + '），先不跳'); return; }
           AUTO.phase = 'travel';
           AUTO.t0 = now;
           goMap(sp.ch).then(ok => {
@@ -721,6 +731,7 @@
 
       const q = Math.floor(+((((o.mega || {}).q) || {})[AUTO.gem]) || 0);
       if (AUTO.phase === 'arrived' && q > AUTO.baseN) {
+        AUTO.decided = true;
         if (AUTO.expect) {
           AUTO.phase = 'waitDrop';
           AUTO.t0 = now;
@@ -748,7 +759,7 @@
       if (ownGemDone(o, sp.gem)) { autoSet(keys[i], false); continue; }
       if (sp.ch > adv.un) continue;
       const w = wxNow(sp);
-      if (!w.ok) { wxWait.push(sp.name + ' 等' + WEATHER[sp.when]); continue; }
+      if (!w.ok) { wxWait.push(sp.name + ' 等' + WEATHER[sp.when] + (w.next ? '（约' + w.next + 'h后）' : '')); continue; }
       const d = spotInfo(s.seed, o, sp);
       if (d.done || d.wait > 0) continue;
       if (!best || (d.k === 0 && best.d.k !== 0)) best = { sp: sp, d: d };
@@ -782,8 +793,11 @@
     AUTO.baseN = best.d.n;
     AUTO.expect = best.d.k === 0;
     AUTO.expectShiny = !!best.d.shiny;
+    AUTO.decided = false;
     AUTO.t0 = now;
 
+    const badBest = wxBad(best.sp);
+    if (badBest) { AUTO.phase = 'idle'; AUTO.gem = null; mapMsg(best.sp.name + ' 天气不对（现在' + (badBest.txt || '') + '），先不跳'); return; }
     if (best.sp.ch === adv.ch) {
       AUTO.phase = 'arrived';
       AUTO.t0 = now;
@@ -992,6 +1006,7 @@
   @media (max-width:520px){.lf-grid{grid-template-columns:1fr}}
   `;
 
+  const VER = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '';
   const BUTTON = '点位换图';
   const POS_KEY = 'pcxlf-pos-v1';
   const FOLD_KEY = 'pcxlf-fold-v1';
@@ -1057,7 +1072,7 @@
 
     panel = document.createElement('div');
     panel.className = 'lf-wrap';
-    panel.innerHTML = '<div class="lf-panel"><div class="lf-top"><h1>特殊点位 · 换图<i class="lf-ver">v1.1.18</i></h1>' +
+    panel.innerHTML = '<div class="lf-panel"><div class="lf-top"><h1>点位换图<i class="lf-ver">' + (VER ? 'v' + VER : '') + '</i></h1>' +
       '<button class="lf-fa" type="button">全部收起</button><button class="lf-x" aria-label="关闭">×</button></div><div class="lf-body"></div>' +
       '<div class="lf-foot">预测基于存档内的 trainer.since / trainer.id，换存档或改训练家字段会整体重排</div></div>';
     document.documentElement.appendChild(panel);
