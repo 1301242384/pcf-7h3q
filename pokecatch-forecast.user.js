@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.40
+// @version      2.0.41
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -89,7 +89,9 @@
     for (let h = 1; h <= 168; h++) {
       if (wxAt(ch, N0 + h, V) === when) { hit = h; break; }
     }
-    return { txt: nowTxt + ' · 等' + WEATHER[when] + (hit ? ' · 约' + hit + 'h后' : ' · 近期没有'), k: 'no' };
+    if (!hit) return { txt: nowTxt + ' · 等' + WEATHER[when] + ' · 近期没有', k: 'no' };
+    const left = Math.round(((N0 + hit) * 3600000 - Date.now()) / 60000);
+    return { txt: nowTxt + ' · 等' + WEATHER[when] + ' · ' + (left < 60 ? '还有' + Math.min(59, Math.max(1, left)) + '分钟' : '约' + hit + 'h后'), k: 'no' };
   }
 
   const SPOT_V={gengarite:null,ampharosite:null,medichamite:{fog:3,rain:1,snow:1},cameruptite:{sun:2,rain:1,storm:.5},banettite:{fog:3,rain:1,snow:1},galladite:{rain:2,sun:1,storm:.5}};
