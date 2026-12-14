@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         点位换图
 // @namespace    pcx.auto.map
-// @version      1.1.21
+// @version      1.1.22
 // @description  只做两件事：特殊 Mega 石点位、换图。点位冷却好了自动跳过去，天气不对不跳，拿完就停
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -24,7 +24,7 @@
   const ART = 'https://pokecatch-online.app/assets/';
 
   const DEX_RANGE = { kanto: [1, 151], johto: [152, 251], hoenn: [252, 386], sinnoh: [387, 493], unova: [494, 649], kalos: [650, 721] };
-  const WEATHER = { rain: '雨', storm: '雷暴', blizzard: '暴风雪', gale: '大风', snow: '雪', sun: '烈日', fog: '雾', night: '夜晚', day: '白天' };
+  const WEATHER = { rain: '雨', storm: '雷暴', blizzard: '暴风雪', gale: '狂风', snow: '下雪', sun: '大晴天', fog: '起雾', night: '夜晚', day: '白天', morning: '早晨', ash: '火山灰', sand: '沙暴' };
 
   const BOSSES = [
     { key: 'slowbronite', mega: 70801, name: '呆壳兽石', mon: '呆壳兽', ch: '灵魂徽章', at: '12-13号道路', when: 'rain', nch: 4 },
@@ -89,8 +89,8 @@
     ]
   };
   const WX_NAME = {
-    rain: '雨', storm: '雷暴', sun: '烈日', snow: '雪', ash: '灰烬', fog: '雾',
-    blizzard: '暴雪', sand: '沙暴', breeze: '微风', gale: '大风',
+    rain: '雨', storm: '雷暴', sun: '大晴天', snow: '下雪', ash: '火山灰', fog: '起雾',
+    blizzard: '暴风雪', sand: '沙暴', breeze: '微风', gale: '狂风',
     morning: '早晨', day: '白天', night: '夜晚'
   };
 
@@ -181,12 +181,37 @@
     if (!sp.when) return { ok: true, now: '', txt: '', next: 0 };
     if (sp.when === 'night' || sp.when === 'day' || sp.when === 'morning') {
       const p = ['morning', 'day', 'night'][wxPhase(Date.now())];
-      return { ok: p === sp.when, now: p, txt: WX_NAME[p] || p, next: 0 };
+      if (p === sp.when) return { ok: true, now: p, txt: WX_NAME[p] || p, next: 0, left: 0 };
+      const startH = { morning: 8, day: 10, night: 20 }[sp.when] || 20;
+      const now = new Date();
+      const t = new Date(now); t.setMinutes(0, 0, 0); t.setHours(startH);
+      if (t <= now) t.setDate(t.getDate() + 1);
+      const mins = Math.round((t - now) / 60000);
+      return { ok: false, now: p, txt: WX_NAME[p] || p, next: Math.max(1, Math.ceil(mins / 60)), left: mins, at: t.getTime() };
     }
     if (!sp.step) return { ok: true, now: '', txt: '', next: 0 };
     const cur = Math.floor(Date.now() / WX_SLOT);
     const w = wxStep(sp.ch, sp.step, cur);
-    return { ok: w === sp.when, now: w, txt: w ? (WX_NAME[w] || w) : '无天气', next: w === sp.when ? 0 : wxNext(sp, cur) };
+    const next = w === sp.when ? 0 : wxNext(sp, cur);
+    const at = next ? (cur + next) * WX_SLOT : 0;
+    const left = next ? Math.round((at - Date.now()) / 60000) : 0;
+    return { ok: w === sp.when, now: w, txt: w ? (WX_NAME[w] || w) : '晴朗', next, left, at };
+  }
+
+  function wxClock(ts) {
+    if (!ts) return '';
+    const d = new Date(), t = new Date(ts);
+    const fmt = x => String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0');
+    const day0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diff = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime() - day0) / 86400000);
+    return (diff === 0 ? '' : diff === 1 ? '明天' : diff === 2 ? '后天' : '') + fmt(t);
+  }
+
+  function wxEta(wxn) {
+    if (!wxn || !wxn.next) return '';
+    const base = (wxn.left > 0 && wxn.left < 60) ? '还有' + Math.max(1, wxn.left) + '分钟' : '约' + wxn.next + 'h后';
+    const ck = wxClock(wxn.at);
+    return ck ? base + '（' + ck + '）' : base;
   }
 
   function uo(v) {
@@ -348,7 +373,7 @@
       const wxn = wxNow(s);
       const wxTxt = s.when ? ' · ' + (wxn.ok
         ? '<span class="lf-wxok">' + WEATHER[s.when] + ' ✓</span>'
-        : '<span class="lf-wxno">现在' + wxn.txt + ' · 等' + WEATHER[s.when] + (wxn.next ? ' · 约' + wxn.next + 'h后' : '') + '</span>') : ' · <span class="lf-wxoff">不限天气</span>';
+        : '<span class="lf-wxno">现在' + wxn.txt + ' · 等' + WEATHER[s.when] + (wxn.next ? ' · ' + wxEta(wxn) : '') + '</span>') : ' · <span class="lf-wxoff">不限天气</span>';
       const on = !d.done && !!auto[s.gem];
       return '<div class="lf-row"><label class="lf-sw" title="' + (d.done ? '已集齐，不参与跳图' : '打开后跳到这一章') + '"><input type="checkbox" data-spot="' + s.gem + '"' + (on ? ' checked' : '') + (d.done ? ' disabled' : '') + '><i></i></label>' +
         '<img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
@@ -759,7 +784,7 @@
       if (ownGemDone(o, sp.gem)) { autoSet(keys[i], false); continue; }
       if (sp.ch > adv.un) continue;
       const w = wxNow(sp);
-      if (!w.ok) { wxWait.push(sp.name + ' 等' + WEATHER[sp.when] + (w.next ? '（约' + w.next + 'h后）' : '')); continue; }
+      if (!w.ok) { wxWait.push(sp.name + ' 等' + WEATHER[sp.when] + (w.next ? '（' + wxEta(w) + '）' : '')); continue; }
       const d = spotInfo(s.seed, o, sp);
       if (d.done || d.wait > 0) continue;
       if (!best || (d.k === 0 && best.d.k !== 0)) best = { sp: sp, d: d };
