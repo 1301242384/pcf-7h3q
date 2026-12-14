@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.38
+// @version      2.0.40
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -9,8 +9,8 @@
 // @match        https://*.pokecatch-online.pages.dev/*
 // @match        https://pokecatch-online.netlify.app/*
 // @match        https://*.pokecatch-online.netlify.app/*
-// @updateURL    https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/pokecatch-forecast.user.js
-// @downloadURL  https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/pokecatch-forecast.user.js
+// @updateURL    https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/%E6%8A%BD%E5%8D%A1%E9%A2%84%E6%B5%8B.user.js
+// @downloadURL  https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/%E6%8A%BD%E5%8D%A1%E9%A2%84%E6%B5%8B.user.js
 // @run-at       document-idle
 // @noframes
 // @grant        none
@@ -45,35 +45,54 @@
 
   const WX_TRANS = { rain: ['snow'], storm: ['rain', 'snow'], snow: ['rain', 'blizzard'], blizzard: ['snow', 'rain'] };
 
-  function curWx(ch) {
+  function hourPhase(ts) {
+    const h = new Date(ts).getHours();
+    return (h >= 20 || h < 8) ? 'night' : (h >= 10 ? 'day' : 'morning');
+  }
+
+  function curWx(ch, V) { return wxAt(ch, Math.floor(Date.now() / 3600000), V); }
+
+  function wxAt(ch, N, V) {
     const W = CH_WXW[ch];
     if (!W) return null;
-    const N = Math.floor(Date.now() / 3600000);
     const j = 'ch' + ch;
     let k = 0;
     while (k < 64 && wxHash(j + '|' + (N - k)) < 0.54) k++;
     if (k % 2 === 0) return null;
-    const night = nowPhase() === 'night';
+    const night = hourPhase(N * 3600000) === 'night';
     const ne = Object.keys(W).filter(d => !(night && d === 'sun')).map(d => [d, W[d]]);
     if (!ne.length) return null;
     const total = ne.reduce((a, e) => a + e[1], 0);
     let O = wxHash(N + '|' + j) * total;
     let he = ne[0][0];
     for (const e of ne) { O -= e[1]; if (O <= 0) { he = e[0]; break; } }
-    const ok = d => W[d] && !(night && d === 'sun');
+    const ok = d => (V || W)[d] && !(night && d === 'sun');
     if (ok(he)) return he;
     for (const alt of (WX_TRANS[he] || [])) if (ok(alt)) return alt;
     return null;
   }
 
-  function wxTag(e) {
-    if (!e.when) return '';
-    if (e.when !== 'day' && e.when !== 'night') return ' · <span class="lf-wxoff">需' + WEATHER[e.when] + '</span>';
-    const ph = nowPhase();
-    return ph === e.when
-      ? ' · <span class="lf-wxok">' + WEATHER[e.when] + ' ✓</span>'
-      : ' · <span class="lf-wxno">现在' + WEATHER[ph] + '</span>';
+  function wxWait(ch, when, V) {
+    if (!when) return { txt: '不跟天气', k: 'off' };
+    const ph = hourPhase(Date.now());
+    const ph2 = ph === 'night' ? 'night' : 'day';
+    if (when === 'day' || when === 'night') {
+      return ph2 === when
+        ? { txt: '现在' + WEATHER[ph2] + ' · 可刷', k: 'ok' }
+        : { txt: '现在' + WEATHER[ph2] + ' · 等' + WEATHER[when], k: 'no' };
+    }
+    const nowW = curWx(ch, V);
+    const nowTxt = nowW ? '现在' + WEATHER[nowW] : '现在无天气';
+    if (nowW === when) return { txt: nowTxt + ' · 可刷', k: 'ok' };
+    const N0 = Math.floor(Date.now() / 3600000);
+    let hit = 0;
+    for (let h = 1; h <= 168; h++) {
+      if (wxAt(ch, N0 + h, V) === when) { hit = h; break; }
+    }
+    return { txt: nowTxt + ' · 等' + WEATHER[when] + (hit ? ' · 约' + hit + 'h后' : ' · 近期没有'), k: 'no' };
   }
+
+  const SPOT_V={gengarite:null,ampharosite:null,medichamite:{fog:3,rain:1,snow:1},cameruptite:{sun:2,rain:1,storm:.5},banettite:{fog:3,rain:1,snow:1},galladite:{rain:2,sun:1,storm:.5}};
 
   const BOSSES = [
     { key: 'slowbronite', mega: 70801, name: '呆壳兽石', mon: '呆壳兽', ch: '灵魂徽章', at: '12-13号道路', when: 'rain', nch: 4 },
@@ -97,7 +116,7 @@
   const GEM_FAM={'妙蛙花石':[1,2,3],'喷火龙石':[4,5,6],'水箭龟石':[7,8,9],'大针蜂石':[13,14,15],'凯罗斯石':[127],'巨钳螳螂石':[123,212],'赫拉克罗斯石':[214],'蜥蜴王石':[252,253,254],'火焰鸡石':[255,256,257],'巨沼怪石':[258,259,260],'波士可多拉石':[304,305,306],'长耳兔石':[427,428],'黑鲁加石':[228,229],'班基拉斯石':[246,247,248],'大嘴娃石':[303]};
 
 
-  const CH_WXW={"0":{"rain":7,"storm":1.5},"1":{"rain":7,"snow":1,"storm":2.0},"2":{"rain":9,"storm":2.5},"3":{"rain":8,"snow":2,"storm":2.0},"4":{"rain":8,"storm":2.0},"5":{"rain":7,"storm":1.5},"6":{"rain":9.0,"storm":3.0},"7":{"rain":10,"storm":2.5},"8":{"rain":2,"snow":1,"storm":0.5},"14":{"rain":4,"storm":1.0},"15":{"rain":6,"storm":1.5},"16":{"rain":7,"storm":1.5},"17":{"rain":7,"storm":1.5},"18":{"rain":7,"storm":2.0},"20":{"rain":7,"snow":1,"storm":2.0},"21":{"rain":2,"storm":0.5},"23":{"rain":7,"snow":2,"storm":2.0},"24":{"rain":4,"snow":2,"storm":1.0},"30":{"snow":12.0,"storm":2.0},"31":{"rain":8,"sun":8,"storm":2.0},"32":{"rain":5,"sun":3,"storm":1.5},"33":{"rain":6,"sun":6,"storm":2.0},"34":{"sun":8.0,"rain":3.0,"storm":1.5,"ash":8.0},"35":{"sun":3.0,"rain":5.0,"storm":1.5},"36":{"sand":6.0,"sun":7.0,"rain":1,"storm":0.5},"37":{"rain":15.0,"sun":5.0,"storm":4.5},"38":{"fog":15.0,"rain":5.0,"snow":5.0},"39":{"rain":6,"sun":5,"storm":1.5},"40":{"rain":3,"sun":1,"storm":1},"41":{"rain":12,"sun":4,"storm":4},"42":{"sun":3,"rain":1,"storm":0.5},"48":{"rain":9,"sun":3.5,"storm":2.5},"49":{"rain":16.0,"sun":4.0,"storm":6.5},"50":{"rain":8,"sun":2.5,"snow":4,"storm":1.5},"51":{"rain":18.0,"sun":3.0,"storm":1.5,"fog":2.0},"52":{"rain":32.0,"fog":7.0,"sun":2.0,"storm":1.0},"53":{"fog":6.0,"rain":6.0,"sun":1.0,"snow":2,"storm":1.5},"54":{"sun":2.5,"rain":7,"storm":2.5},"55":{"snow":20.0,"blizzard":18.0},"56":{"rain":2,"sun":0.5},"57":{"snow":8.0,"blizzard":1.0,"fog":1.0,"rain":3,"sun":0.5,"storm":1},"58":{"sun":5.0,"rain":6,"storm":2.5},"59":{"rain":3,"sun":0.5,"storm":1},"65":{"rain":5,"sun":2.5,"snow":2,"storm":1.5,"ash":3.0,"sand":4.0},"66":{"rain":6.0,"sun":6.0,"storm":1.0,"fog":8.0},"67":{"rain":6,"sun":5,"storm":1.0},"68":{"rain":8.0,"storm":3.0,"sun":1},"69":{"sand":9.0,"sun":2.0},"70":{"sand":4.0,"sun":6.0,"rain":6,"storm":1.0},"71":{"rain":4.0,"storm":1.0,"sun":1},"72":{"rain":4,"sun":4,"storm":1.0},"73":{"snow":9.0,"rain":8.0,"blizzard":0.9,"sun":1},"74":{"rain":14.0,"fog":2.0,"snow":4.0,"blizzard":0.3,"sun":1,"storm":0.5},"75":{"rain":6,"sun":5,"storm":1.0},"76":{"rain":2,"sun":2,"storm":0.5},"83":{"rain":14.0,"storm":4.0,"sun":11,"fog":20.0},"84":{"rain":9,"sun":7,"storm":2.0},"85":{"rain":8,"sun":5,"storm":0.5},"86":{"rain":11,"sun":8,"storm":2.5},"87":{"sand":12.0,"sun":4.0,"rain":3,"storm":1},"88":{"rain":7,"sun":5,"storm":2.0},"89":{"sun":7,"rain":4,"storm":1.0},"90":{"sand":15.0,"sun":4.0,"rain":2},"91":{"rain":4.0,"fog":2.0,"storm":1.0},"92":{"snow":12.0,"blizzard":3.0,"rain":2,"sun":1},"94":{"rain":14.0,"fog":8.0,"snow":4.0,"sun":1},"95":{"fog":3.0,"rain":6.0,"sun":3,"storm":1.0},"101":{"rain":2,"sun":2,"storm":0.5}};
+  const CH_WXW={"0":{"rain":7,"storm":1.5},"1":{"rain":7,"snow":1,"storm":2},"2":{"rain":9,"storm":2.5},"3":{"rain":8,"snow":2,"storm":2},"4":{"rain":8,"storm":2},"5":{"rain":7,"storm":1.5},"6":{"rain":6,"storm":2},"7":{"rain":10,"storm":2.5},"8":{"rain":2,"snow":1,"storm":0.5},"14":{"rain":4,"storm":1},"15":{"rain":6,"storm":1.5},"16":{"rain":7,"storm":1.5},"17":{"rain":7,"storm":1.5},"18":{"rain":7,"storm":2},"19":{"rain":2,"storm":0.5},"20":{"rain":7,"snow":1,"storm":2},"21":{"rain":2,"storm":0.5},"22":{"rain":2},"23":{"rain":7,"snow":2,"storm":2},"24":{"rain":4,"snow":2,"storm":1},"30":{"rain":4,"storm":1.5,"snow":4},"31":{"rain":8,"sun":8,"storm":2},"32":{"rain":5,"sun":3,"storm":1.5},"33":{"rain":6,"sun":6,"storm":2},"34":{"rain":4,"sun":7,"storm":1.5,"ash":4},"35":{"sun":3,"rain":5,"storm":1.5},"36":{"sand":6,"sun":7,"rain":1,"storm":0.5},"37":{"rain":15,"sun":5,"storm":4.5},"38":{"rain":8,"sun":5,"storm":2,"fog":3,"snow":1},"39":{"rain":6,"sun":5,"storm":1.5},"40":{"rain":3,"sun":1,"storm":1},"41":{"rain":12,"sun":4,"storm":4},"42":{"sun":3,"rain":1,"storm":0.5},"48":{"rain":9,"sun":3.5,"storm":2.5},"49":{"rain":16,"sun":4.75,"storm":5},"50":{"rain":8,"sun":2.5,"snow":4,"storm":1.5},"51":{"rain":12,"sun":3,"storm":1.5,"fog":1},"52":{"rain":20,"sun":5.5,"storm":3,"fog":2},"53":{"fog":6,"rain":6,"sun":1,"snow":2,"storm":1.5},"54":{"sun":2.5,"rain":7,"storm":2.5},"55":{"snow":16,"blizzard":17},"56":{"rain":2,"sun":0.5},"57":{"snow":8,"blizzard":1,"fog":1,"rain":3,"sun":0.5,"storm":1},"58":{"sun":5,"rain":6,"storm":2.5},"59":{"rain":3,"sun":0.5,"storm":1},"65":{"rain":5,"sun":2.5,"snow":2,"storm":1.5,"ash":3,"sand":4},"66":{"rain":7,"sun":6,"storm":1,"fog":4},"67":{"rain":6,"sun":5,"storm":1},"68":{"rain":10,"sun":3,"storm":2},"69":{"sand":9,"sun":2},"70":{"sand":4,"sun":6,"rain":6,"storm":1},"71":{"rain":4,"storm":1,"sun":1},"72":{"rain":4,"sun":4,"storm":1},"73":{"snow":6,"rain":6,"blizzard":0.6,"sun":1},"74":{"rain":14,"fog":2,"snow":4,"blizzard":0.3,"sun":1,"storm":0.5},"75":{"rain":6,"sun":5,"storm":1},"76":{"rain":2,"sun":2,"storm":0.5},"83":{"rain":19,"sun":19,"storm":5,"fog":4},"84":{"rain":9,"sun":7,"storm":2},"85":{"rain":8,"sun":5,"storm":0.5},"86":{"rain":11,"sun":8,"storm":2.5},"87":{"sun":6,"rain":7,"storm":2.5,"sand":4},"88":{"rain":7,"sun":5,"storm":2},"89":{"sun":7,"rain":4,"storm":1},"90":{"sand":10,"sun":4,"rain":4},"91":{"rain":7,"fog":2,"storm":2,"sun":1},"92":{"rain":9,"sun":5,"storm":1,"snow":4,"blizzard":1},"93":{"rain":4,"sun":2},"94":{"rain":13,"sun":3,"snow":3,"storm":1.5,"fog":4},"95":{"fog":3,"rain":6,"sun":3,"storm":1},"101":{"rain":4,"sun":3,"storm":0.5}};
 
   const WX2 = { rain: '雨天', storm: '暴雨', night: '夜晚', snow: '下雪', sun: '晴天', fog: '雾', day: '白天', blizzard: '暴雪', sand: '沙暴', gale: '大风', ash: '火山灰' };
 
@@ -265,15 +284,6 @@
     if (F(seed, 'spot:' + gem, n, 0) >= SPOT_RATE) return null;
     const hasN = owned(o, gem, false), hasS = owned(o, gem, true);
     return { shiny: hasN ? true : hasS ? false : F(seed, 'spot:' + gem, n, 1) < SHINY_FIRST };
-  }
-
-  function spotCond(s) {
-    if (!s.when) return { txt: '全天', s: true };
-    let st = false;
-    if (s.when === 'night') st = nowPhase() === 'night';
-    else if (s.when === 'day') st = nowPhase() !== 'night';
-    else st = curWx(s.ch) === s.when;
-    return { txt: WEATHER[s.when] || s.when, s: st };
   }
 
   function spotInfo(seed, o, s) {
@@ -464,7 +474,7 @@
       const rateText = b.guaranteed ? '必掉' : '3%';
       return '<div class="lf-boss' + (canDo ? '' : ' full') + '">' +
         '<div class="lf-bh"><img class="lf-mon" src="' + monIcon(b.mega) + '" alt=""><div class="lf-bt"><b>' + esc(b.mon) + '</b>' +
-        '<small>' + esc(b.ch) + (b.at && b.at !== b.ch ? ' · ' + esc(b.at) : '') + (b.when ? ' · ' + WEATHER[b.when] : '') + '</small></div>' +
+        '<small>' + esc(b.ch) + (b.at && b.at !== b.ch ? ' · ' + esc(b.at) : '') + (b.when ? (t => ' · <span class="lf-wtb ' + t.k + '">' + t.txt + '</span>')(wxWait(b.nch, b.when)) : '') + '</small></div>' +
         '<span class="lf-tag">' + rateText + '</span></div>' +
         bossRow(b, seed, o, false) + bossRow(b, seed, o, true) + '</div>';
     }).join('');
@@ -552,9 +562,9 @@
           right = '<span class="lf-wait">' + (gap || '暂无') + '</span>';
         }
       }
-      const cd = spotCond(s);
+      const wt = wxWait(s.ch, s.when, SPOT_V[s.gem]);
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
-        '<div class="lf-rn"><div class="lf-rc-t"><b>' + esc(s.name) + '</b><em class="lf-wchip ' + (cd.s ? 'ok' : 'no') + '">' + cd.txt + '</em></div><small>1% · ' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small></div>' +
+        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small><div class="lf-wt ' + wt.k + '">' + wt.txt + '</div></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个</span>' + CV + '</div>' +
@@ -713,12 +723,12 @@
   .lf-next{margin:0 14px 8px;padding:7px 9px;border-radius:8px;background:rgba(255,215,106,.07);border:1px solid rgba(255,215,106,.16);color:#ffd76a;font-size:12px}
   .lf-yes{display:block;color:#74e0a3;font-weight:700;font-size:10.5px;white-space:nowrap}
   .lf-no{color:#7e8ba3;font-size:12px}
-  .lf-rc-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .lf-wchip{font-style:normal;font-size:10.5px;border-radius:5px;padding:0 5px;line-height:16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#78849a}
-  .lf-wchip.ok{color:#74e0a3;background:rgba(116,224,163,.12);border-color:rgba(116,224,163,.42)}
-  .lf-wxok{color:#74e0a3;font-size:12px}
-  .lf-wxno{color:#e8b64a;font-size:12px}
-  .lf-wxoff{color:#7d8ba3;font-size:12px}
+  .lf-wt{font-size:11px;line-height:15px;margin-top:2px}
+  .lf-wt.ok{color:#74e0a3}
+  .lf-wt.no{color:#e8b64a}
+  .lf-wt.off{color:#7d8ba3}
+  .lf-wtb.ok{color:#74e0a3}
+  .lf-wtb.no{color:#e8b64a}
   .lf-wait{color:#f0c96a;font-size:11.5px}
   .lf-wn{flex:none;width:66px;font-size:11.5px;color:#8ea2c0;font-variant-numeric:tabular-nums}
   .lf-row-t .lf-rv{margin-left:auto}
