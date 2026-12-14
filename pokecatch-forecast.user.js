@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.37
+// @version      2.0.38
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -97,7 +97,7 @@
   const GEM_FAM={'妙蛙花石':[1,2,3],'喷火龙石':[4,5,6],'水箭龟石':[7,8,9],'大针蜂石':[13,14,15],'凯罗斯石':[127],'巨钳螳螂石':[123,212],'赫拉克罗斯石':[214],'蜥蜴王石':[252,253,254],'火焰鸡石':[255,256,257],'巨沼怪石':[258,259,260],'波士可多拉石':[304,305,306],'长耳兔石':[427,428],'黑鲁加石':[228,229],'班基拉斯石':[246,247,248],'大嘴娃石':[303]};
 
 
-  const CH_WXW={"0":{"rain":7,"storm":1.5},"1":{"rain":7,"snow":1,"storm":2.0},"2":{"rain":9,"storm":2.5},"3":{"rain":8,"snow":2,"storm":2.0},"4":{"rain":8,"storm":2.0},"5":{"rain":7,"storm":1.5},"6":{"rain":3,"storm":1},"7":{"rain":10,"storm":2.5},"8":{"rain":2,"snow":1,"storm":0.5},"14":{"rain":4,"storm":1.0},"15":{"rain":6,"storm":1.5},"16":{"rain":7,"storm":1.5},"17":{"rain":7,"storm":1.5},"18":{"rain":7,"storm":2.0},"19":{"rain":2,"storm":0.5},"20":{"rain":7,"snow":1,"storm":2.0},"21":{"rain":2,"storm":0.5},"22":{"rain":2},"23":{"rain":7,"snow":2,"storm":2.0},"24":{"rain":4,"snow":2,"storm":1.0},"30":{"rain":6,"storm":1.5,"snow":2},"31":{"rain":8,"sun":8,"storm":2.0},"32":{"rain":5,"sun":3,"storm":1.5},"33":{"rain":6,"sun":6,"storm":2.0},"34":{"rain":8,"sun":5,"storm":2.0,"snow":3},"35":{"rain":4,"sun":2,"snow":2,"storm":1.0},"36":{"rain":5,"sun":5,"snow":2,"storm":1.5},"37":{"rain":13,"sun":6,"storm":2.5},"38":{"rain":9,"sun":6,"storm":2.5,"snow":1},"39":{"rain":6,"sun":5,"storm":1.5},"40":{"rain":3,"sun":1,"storm":1},"41":{"rain":12,"sun":4,"storm":4},"42":{"sun":3,"rain":1,"storm":0.5},"48":{"rain":9,"sun":3.5,"storm":2.5},"49":{"rain":16,"sun":5.5,"storm":3.5},"50":{"rain":8,"sun":2.5,"snow":4,"storm":1.5},"51":{"rain":8,"sun":4.0,"storm":2.0},"52":{"rain":18,"sun":6.5,"storm":5.0},"53":{"rain":7,"sun":1.5,"snow":4,"storm":2.0},"54":{"sun":2.5,"rain":7,"storm":2.5},"55":{"rain":8,"sun":2.0,"snow":8,"storm":2.0},"56":{"rain":2,"sun":0.5},"57":{"rain":5,"sun":1.0,"snow":2,"storm":1.5},"58":{"sun":5.0,"rain":6,"storm":2.5},"59":{"rain":3,"sun":0.5,"storm":1},"65":{"rain":9,"sun":2.0,"snow":6,"storm":2.5},"66":{"rain":9,"sun":6,"storm":1.5},"67":{"rain":6,"sun":5,"storm":1.0},"68":{"rain":11,"sun":4,"storm":2.0},"69":{"rain":4,"sun":4,"storm":1.0},"70":{"rain":8,"sun":7,"storm":1.5},"71":{"rain":5,"sun":2,"storm":1},"72":{"rain":4,"sun":4,"storm":1.0},"73":{"rain":6,"sun":3,"snow":2,"storm":1.0},"74":{"rain":10,"sun":4,"storm":3.0,"snow":2},"75":{"rain":6,"sun":5,"storm":1.0},"76":{"rain":2,"sun":2,"storm":0.5},"83":{"rain":22,"sun":21,"storm":5.5},"84":{"rain":9,"sun":7,"storm":2.0},"85":{"rain":8,"sun":5,"storm":0.5},"86":{"rain":11,"sun":8,"storm":2.5},"87":{"sun":7,"rain":9,"storm":3.0},"88":{"rain":7,"sun":5,"storm":2.0},"89":{"sun":7,"rain":4,"storm":1.0},"90":{"rain":8,"sun":6,"storm":1.0},"91":{"rain":6,"sun":2,"storm":2},"92":{"rain":11,"sun":6,"storm":1.5,"snow":1},"93":{"rain":4,"sun":2},"94":{"rain":13,"sun":5,"snow":1,"storm":3.5},"95":{"rain":8,"sun":4,"storm":1.5},"101":{"rain":4,"sun":3,"storm":0.5}};
+  const CH_WXW={"0":{"rain":7,"storm":1.5},"1":{"rain":7,"snow":1,"storm":2.0},"2":{"rain":9,"storm":2.5},"3":{"rain":8,"snow":2,"storm":2.0},"4":{"rain":8,"storm":2.0},"5":{"rain":7,"storm":1.5},"6":{"rain":9.0,"storm":3.0},"7":{"rain":10,"storm":2.5},"8":{"rain":2,"snow":1,"storm":0.5},"14":{"rain":4,"storm":1.0},"15":{"rain":6,"storm":1.5},"16":{"rain":7,"storm":1.5},"17":{"rain":7,"storm":1.5},"18":{"rain":7,"storm":2.0},"20":{"rain":7,"snow":1,"storm":2.0},"21":{"rain":2,"storm":0.5},"23":{"rain":7,"snow":2,"storm":2.0},"24":{"rain":4,"snow":2,"storm":1.0},"30":{"snow":12.0,"storm":2.0},"31":{"rain":8,"sun":8,"storm":2.0},"32":{"rain":5,"sun":3,"storm":1.5},"33":{"rain":6,"sun":6,"storm":2.0},"34":{"sun":8.0,"rain":3.0,"storm":1.5,"ash":8.0},"35":{"sun":3.0,"rain":5.0,"storm":1.5},"36":{"sand":6.0,"sun":7.0,"rain":1,"storm":0.5},"37":{"rain":15.0,"sun":5.0,"storm":4.5},"38":{"fog":15.0,"rain":5.0,"snow":5.0},"39":{"rain":6,"sun":5,"storm":1.5},"40":{"rain":3,"sun":1,"storm":1},"41":{"rain":12,"sun":4,"storm":4},"42":{"sun":3,"rain":1,"storm":0.5},"48":{"rain":9,"sun":3.5,"storm":2.5},"49":{"rain":16.0,"sun":4.0,"storm":6.5},"50":{"rain":8,"sun":2.5,"snow":4,"storm":1.5},"51":{"rain":18.0,"sun":3.0,"storm":1.5,"fog":2.0},"52":{"rain":32.0,"fog":7.0,"sun":2.0,"storm":1.0},"53":{"fog":6.0,"rain":6.0,"sun":1.0,"snow":2,"storm":1.5},"54":{"sun":2.5,"rain":7,"storm":2.5},"55":{"snow":20.0,"blizzard":18.0},"56":{"rain":2,"sun":0.5},"57":{"snow":8.0,"blizzard":1.0,"fog":1.0,"rain":3,"sun":0.5,"storm":1},"58":{"sun":5.0,"rain":6,"storm":2.5},"59":{"rain":3,"sun":0.5,"storm":1},"65":{"rain":5,"sun":2.5,"snow":2,"storm":1.5,"ash":3.0,"sand":4.0},"66":{"rain":6.0,"sun":6.0,"storm":1.0,"fog":8.0},"67":{"rain":6,"sun":5,"storm":1.0},"68":{"rain":8.0,"storm":3.0,"sun":1},"69":{"sand":9.0,"sun":2.0},"70":{"sand":4.0,"sun":6.0,"rain":6,"storm":1.0},"71":{"rain":4.0,"storm":1.0,"sun":1},"72":{"rain":4,"sun":4,"storm":1.0},"73":{"snow":9.0,"rain":8.0,"blizzard":0.9,"sun":1},"74":{"rain":14.0,"fog":2.0,"snow":4.0,"blizzard":0.3,"sun":1,"storm":0.5},"75":{"rain":6,"sun":5,"storm":1.0},"76":{"rain":2,"sun":2,"storm":0.5},"83":{"rain":14.0,"storm":4.0,"sun":11,"fog":20.0},"84":{"rain":9,"sun":7,"storm":2.0},"85":{"rain":8,"sun":5,"storm":0.5},"86":{"rain":11,"sun":8,"storm":2.5},"87":{"sand":12.0,"sun":4.0,"rain":3,"storm":1},"88":{"rain":7,"sun":5,"storm":2.0},"89":{"sun":7,"rain":4,"storm":1.0},"90":{"sand":15.0,"sun":4.0,"rain":2},"91":{"rain":4.0,"fog":2.0,"storm":1.0},"92":{"snow":12.0,"blizzard":3.0,"rain":2,"sun":1},"94":{"rain":14.0,"fog":8.0,"snow":4.0,"sun":1},"95":{"fog":3.0,"rain":6.0,"sun":3,"storm":1.0},"101":{"rain":2,"sun":2,"storm":0.5}};
 
   const WX2 = { rain: '雨天', storm: '暴雨', night: '夜晚', snow: '下雪', sun: '晴天', fog: '雾', day: '白天', blizzard: '暴雪', sand: '沙暴', gale: '大风', ash: '火山灰' };
 
@@ -265,6 +265,15 @@
     if (F(seed, 'spot:' + gem, n, 0) >= SPOT_RATE) return null;
     const hasN = owned(o, gem, false), hasS = owned(o, gem, true);
     return { shiny: hasN ? true : hasS ? false : F(seed, 'spot:' + gem, n, 1) < SHINY_FIRST };
+  }
+
+  function spotCond(s) {
+    if (!s.when) return { txt: '全天', s: true };
+    let st = false;
+    if (s.when === 'night') st = nowPhase() === 'night';
+    else if (s.when === 'day') st = nowPhase() !== 'night';
+    else st = curWx(s.ch) === s.when;
+    return { txt: WEATHER[s.when] || s.when, s: st };
   }
 
   function spotInfo(seed, o, s) {
@@ -543,8 +552,9 @@
           right = '<span class="lf-wait">' + (gap || '暂无') + '</span>';
         }
       }
+      const cd = spotCond(s);
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
-        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small></div>' +
+        '<div class="lf-rn"><div class="lf-rc-t"><b>' + esc(s.name) + '</b><em class="lf-wchip ' + (cd.s ? 'ok' : 'no') + '">' + cd.txt + '</em></div><small>1% · ' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个</span>' + CV + '</div>' +
@@ -703,6 +713,9 @@
   .lf-next{margin:0 14px 8px;padding:7px 9px;border-radius:8px;background:rgba(255,215,106,.07);border:1px solid rgba(255,215,106,.16);color:#ffd76a;font-size:12px}
   .lf-yes{display:block;color:#74e0a3;font-weight:700;font-size:10.5px;white-space:nowrap}
   .lf-no{color:#7e8ba3;font-size:12px}
+  .lf-rc-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .lf-wchip{font-style:normal;font-size:10.5px;border-radius:5px;padding:0 5px;line-height:16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#78849a}
+  .lf-wchip.ok{color:#74e0a3;background:rgba(116,224,163,.12);border-color:rgba(116,224,163,.42)}
   .lf-wxok{color:#74e0a3;font-size:12px}
   .lf-wxno{color:#e8b64a;font-size:12px}
   .lf-wxoff{color:#7d8ba3;font-size:12px}
