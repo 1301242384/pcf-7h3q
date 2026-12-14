@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeCatch 点位换图
 // @namespace    pcx.auto.map
-// @version      1.1.19
+// @version      1.1.20
 // @description  只做两件事：特殊 Mega 石点位、换图。点位冷却好了自动跳过去，天气不对不跳，拿完就停
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -324,10 +324,15 @@
     const auto = autoGet();
     const rows = SPOTS.map(s => {
       const d = spotInfo(seed, o, s);
+      const anyOwned = owned(o, s.gem, false) || owned(o, s.gem, true);
+      if (!d.done && !anyOwned) { if (d.k === 0) HITN[s.gem] = d.n; else if (HITN[s.gem] != null && d.n <= HITN[s.gem]) delete HITN[s.gem]; }
+      else delete HITN[s.gem];
+      const pending = !d.done && !anyOwned && d.k > 0 && HITN[s.gem] != null && d.n === HITN[s.gem] + 1;
+      const gapK = pending ? 0 : d.k;
       let right = '<span class="lf-no">已集齐</span>';
       if (!d.done) {
-        if (d.k != null) {
-          right = '<span class="lf-gap">' + (d.k ? '还差 ' + d.k + ' 次' : '下一次') + '</span>' +
+        if (gapK != null) {
+          right = '<span class="lf-gap">' + (gapK ? '还差 ' + gapK + ' 次' : '下一次') + '</span>' +
             '<span class="lf-yes">掉 ' + esc(s.name) + ' · ' + (d.shiny ? '闪光' : '普通') + '</span>';
         } else {
           right = '<span class="lf-wait">暂无</span>';
@@ -338,8 +343,8 @@
       const wxTxt = s.when ? ' · ' + (wxn.ok
         ? '<span class="lf-wxok">' + WEATHER[s.when] + ' ✓</span>'
         : '<span class="lf-wxno">现在' + wxn.txt + ' · 等' + WEATHER[s.when] + (wxn.next ? ' · 约' + wxn.next + 'h后' : '') + '</span>') : ' · <span class="lf-wxoff">不限天气</span>';
-      const on = !!auto[s.gem];
-      return '<div class="lf-row"><label class="lf-sw" title="打开后跳到这一章"><input type="checkbox" data-spot="' + s.gem + '"' + (on ? ' checked' : '') + '><i></i></label>' +
+      const on = !d.done && !!auto[s.gem];
+      return '<div class="lf-row"><label class="lf-sw" title="' + (d.done ? '已集齐，不参与跳图' : '打开后跳到这一章') + '"><input type="checkbox" data-spot="' + s.gem + '"' + (on ? ' checked' : '') + (d.done ? ' disabled' : '') + '><i></i></label>' +
         '<img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
         '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + esc(s.at) + (s.when ? ' · ' + WEATHER[s.when] : '') + ' · ' + esc(s.team) + waitTxt + ' · 计数 ' + d.n + spotEta(o, s, d) + wxTxt + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
@@ -636,10 +641,14 @@
 
   const AUTO = { phase: 'idle', gem: null, baseN: 0, expect: false, expectShiny: false, t0: 0, skip: {}, fails: 0 };
 
+  const HITN = {};
+
   function spotOf(g) {
     for (let i = 0; i < SPOTS.length; i++) if (SPOTS[i].gem === g) return SPOTS[i];
     return null;
   }
+
+  function ownGemDone(o, g) { return owned(o, g, false) && owned(o, g, true); }
 
   function ownsGem(o, g) {
     return owned(o, g, false) || owned(o, g, true);
@@ -736,6 +745,7 @@
       const sp = spotOf(keys[i]);
       if (!sp) continue;
       if (AUTO.skip[keys[i]] && AUTO.skip[keys[i]] > now) continue;
+      if (ownGemDone(o, sp.gem)) { autoSet(keys[i], false); continue; }
       if (sp.ch > adv.un) continue;
       const w = wxNow(sp);
       if (!w.ok) { wxWait.push(sp.name + ' 等' + WEATHER[sp.when]); continue; }
@@ -1077,6 +1087,12 @@
       const cb = e.target.closest('input[data-spot]');
       if (!cb) return;
       const key = cb.dataset.spot;
+      const st = readSave();
+      const sp0 = spotOf(key);
+      if (cb.checked && st && sp0) {
+        const dd = spotInfo(st.seed, st.o, sp0);
+        if (dd.done) { cb.checked = false; if (autoGet()[key]) { autoSet(key, false); } mapMsg(sp0.name + ' 已集齐，不参与跳图'); return; }
+      }
       const on = cb.checked;
       autoSet(key, on);
       if (!on) {
