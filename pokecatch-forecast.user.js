@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.42
-// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
+// @version      2.0.43
+// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -593,6 +593,100 @@
       '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + rows + '</div></section>';
   }
 
+  const FOSSIL_REGS = ['kanto', 'hoenn', 'sinnoh', 'unova', 'kalos'];
+  const GEODE_GEMS = [
+    { key: 'aerodactylite', name: '化石翼龙石' },
+    { key: 'steelixite', name: '大钢蛇石' },
+    { key: 'sablenite', name: '勾魂眼石' }
+  ];
+
+  function regDone(o, reg) {
+    const r = DEX_RANGE[reg], dex = o.dex || {};
+    let have = 0;
+    for (let i = r[0]; i <= r[1]; i++) if (dex[i]) have++;
+    return { done: have >= r[1] - r[0] + 1, have, total: r[1] - r[0] + 1 };
+  }
+
+  function fossilInfo(seed, o) {
+    const start = Number.isFinite(+o.fossilN) ? Math.max(0, Math.floor(+o.fossilN)) : 0;
+    const full = [], miss = [];
+    FOSSIL_REGS.forEach(reg => {
+      const d = regDone(o, reg);
+      if (d.done) full.push(reg); else miss.push({ reg, have: d.have, total: d.total });
+    });
+    const rows = [];
+    for (let k = 0; k < 200000 && rows.length < 5; k++) {
+      const n = start + k;
+      const f = F(seed, 'fossil', n, 0);
+      if (f >= SHINY_RATE * 2) continue;
+      rows.push({ n, any: f < SHINY_RATE });
+    }
+    return { start, full, miss, rows };
+  }
+
+  function sectionFossil(seed, o) {
+    const fi = fossilInfo(seed, o);
+    const fullTxt = fi.full.map(r => REG[r]).join('、') || '无';
+    const missTxt = fi.miss.map(x => REG[x.reg] + ' ' + x.have + '/' + x.total).join('、');
+    const nx = fi.rows[0];
+    let nextLine;
+    if (!nx) nextLine = '20 万只内没有闪';
+    else if (nx.any) nextLine = '下一只闪：第 ' + (nx.n + 1) + ' 只化石 · 还差 ' + (nx.n - fi.start) + ' 只 · 任意地区的化石都会闪';
+    else nextLine = '下一只闪：第 ' + (nx.n + 1) + ' 只化石 · 还差 ' + (nx.n - fi.start) + ' 只 · 只有' + fullTxt + '的化石才会闪';
+    const rows = fi.rows.map(x => '<div class="lf-row lf-row-t"><span class="lf-wn">第 ' + (x.n + 1) + ' 只</span>' +
+      '<span class="lf-rv">' + (x.any ? '<span class="lf-shiny">★ 会闪 · 不限地区</span>' : '<span class="lf-shiny">★ 限' + fullTxt + '</span>') + '</span></div>').join('');
+    return '<section class="lf-sec" data-sec="fossil"><div class="lf-sh"><h3>化石闪光</h3><span>化石计数 ' + fi.start + '</span>' + CV + '</div>' +
+      '<div class="lf-hint">地下通道远征每得到 1 只化石，计数 +1。单只闪光率 1/2048；该地区图鉴全满 ×2 → 1/1024。图鉴已满：' + fullTxt + (missTxt ? '；未满：' + missTxt : '') + '</div>' +
+      '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + (rows || '<div class="lf-none">20 万只内没有闪</div>') + '</div></section>';
+  }
+
+  function geodeInfo(seed, o) {
+    const op = o.under && Array.isArray(o.under.opened) ? o.under.opened : [];
+    const opened = Math.max(0, Math.floor(+op[4] || 0));
+    const kal = regDone(o, 'kalos');
+    const left = GEODE_GEMS.filter(g => !(owned(o, g.key, false) && owned(o, g.key, true)));
+    const out = { opened, kal, left, hit: null };
+    if (!left.length) return out;
+    for (let k = 0; k < 20000; k++) {
+      const n = opened + k;
+      if (F(seed, 'geode4', n, 20) >= 0.1) continue;
+      const g = left[Math.min(left.length - 1, Math.floor(F(seed, 'geode4', n, 21) * left.length))];
+      const shiny = owned(o, g.key, false) ? true : owned(o, g.key, true) ? false : F(seed, 'geode4', n, 22) < SHINY_FIRST;
+      out.hit = { n, k, gem: g, shiny };
+      break;
+    }
+    return out;
+  }
+
+  function sectionGeode(seed, o) {
+    const gi = geodeInfo(seed, o);
+    const done = GEODE_GEMS.filter(g => owned(o, g.key, false) && owned(o, g.key, true)).length;
+    const rows = GEODE_GEMS.map(g => {
+      const hn = owned(o, g.key, false), hs = owned(o, g.key, true);
+      const st = hn && hs ? '已集齐' : hn ? '已有普通' : hs ? '已有闪光' : '未拥有';
+      return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(g.key) + '" alt="">' +
+        '<div class="lf-rn"><b>' + esc(g.name) + '</b><small>最高级晶洞 · 10%</small></div>' +
+        '<div class="lf-rv"><span class="' + (hn || hs ? 'lf-shiny' : 'lf-no') + '">' + st + '</span></div></div>';
+    }).join('');
+    let nextLine;
+    if (!gi.kal.done) {
+      const dex = o.dex || {}, lack = [];
+      for (let i = 650; i <= 721; i++) if (!dex[i]) lack.push(i);
+      const lackTxt = lack.slice(0, 6).map(i => '#' + i).join('、') + (lack.length > 6 ? ' 等' : '');
+      nextLine = '卡洛斯图鉴未满 ' + gi.kal.have + '/' + gi.kal.total + '（缺 ' + lackTxt + '）· 补满前开最高级晶洞不会掉 Mega 石';
+      if (gi.hit) nextLine += '<br>补满后：再开 ' + (gi.hit.k + 1) + ' 个最高级晶洞（第 ' + (gi.hit.k + 1) + ' 次）→ ' + gi.hit.gem.name + ' · ' + (gi.hit.shiny ? '闪光' : '普通');
+    } else if (!gi.left.length) {
+      nextLine = '三颗 Mega 石已全部拿到（普通 + 闪光）';
+    } else if (gi.hit) {
+      nextLine = '下一次掉：再开 ' + (gi.hit.k + 1) + ' 个最高级晶洞（第 ' + (gi.hit.k + 1) + ' 次）→ ' + gi.hit.gem.name + ' · ' + (gi.hit.shiny ? '闪光' : '普通');
+    } else {
+      nextLine = '2 万次内没有 Mega 石';
+    }
+    return '<section class="lf-sec" data-sec="geode"><div class="lf-sh"><h3>晶洞 · Mega 石</h3><span>已开 ' + gi.opened + ' · 已集齐 ' + done + '/' + GEODE_GEMS.length + '</span>' + CV + '</div>' +
+      '<div class="lf-hint">最高级晶洞（Géode suprême，远征 150 层以后出）破开时掷点：10% 掉一颗 Mega 石，三颗里随机（已集齐的除外）。按当前已开次数算。</div>' +
+      '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + rows + '</div></section>';
+  }
+
   function foldGet() {
     try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
@@ -628,7 +722,7 @@
       body.innerHTML = '<div class="lf-empty">没有在 localStorage 里找到存档。先进入游戏并保存一次，再关闭重开面板。</div>';
       return;
     }
-    body.innerHTML = sectionMega(s.seed, s.o) + sectionRec(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o);
+    body.innerHTML = sectionMega(s.seed, s.o) + sectionRec(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o) + sectionFossil(s.seed, s.o) + sectionGeode(s.seed, s.o);
     applyFold();
   }
 
@@ -871,7 +965,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
 
-  window.__pcxlf = { render, readSave, uo, F };
+  window.__pcxlf = { render, readSave, uo, F, fossilInfo, geodeInfo };
 })();
 
 (function () {
