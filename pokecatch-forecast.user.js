@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.41
-// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，盒子 / 队伍 / 培育屋格子显示闪光交易冷却，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
+// @version      2.0.42
+// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -1060,11 +1060,6 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       "outline:1px solid rgba(150,214,255,.95);outline-offset:-1px;border-radius:8px}",
       "#dex-regions .dex-cell.pcx-gap .nm{color:#bfe0ff}",
       "#dex-regions .dex-cell.pcx-gap:hover{outline-color:rgba(170,220,255,.98);background:rgba(122,190,255,.16)!important}",
-      ".pc-cell.pcx-tcd-on{position:relative}",
-      ".pcx-tcd{position:absolute;top:2px;right:2px;z-index:6;padding:1px 4px;border-radius:5px;",
-      "background:rgba(8,12,20,.86);border:1px solid rgba(255,215,106,.42);color:#ffd76a;",
-      "font:600 10px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;",
-      "letter-spacing:.2px;pointer-events:none;white-space:nowrap;text-shadow:0 1px 2px #000}",
       ".pcx-eggwin{position:fixed;z-index:2147483000;display:flex;flex-direction:column;background:rgba(16,20,30,.97);",
       "border:1px solid #2f4160;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.6);overflow:hidden;",
       "font:12px/1.5 system-ui,sans-serif;color:#c9d3e3;position:fixed}",
@@ -1230,56 +1225,9 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     });
   }
 
-  const TRADE_MS = 864e5;
-
-  function fmtCd(ms) {
-    const s = Math.max(0, Math.ceil(ms / 1000));
-    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
-    if (h > 0) return h + "h" + (m ? m + "m" : "");
-    if (m > 0) return m + "m";
-    return s + "s";
-  }
-
-  function markTrade() {
-    const cells = document.querySelectorAll("#pc-grid .pc-cell[data-uid], #team-slots .slot.filled[data-uid], #pen-res .pen-res[data-uid], #pen-grid .pc-cell[data-uid]");
-    if (!cells.length) return;
-    const o = (cache && cache.o) || (readSave() || {}).o;
-    if (!o) return;
-    const now = Date.now();
-    const cd = new Map();
-    const mons = o.mons || [];
-    for (let i = 0; i < mons.length; i++) {
-      const m = mons[i];
-      if (!m || !m.uid || !m.shiny) continue;
-      const t = (+m.caughtAt || 0) + TRADE_MS;
-      if (t > now) cd.set(String(m.uid), t);
-    }
-    for (let i = 0; i < cells.length; i++) {
-      const c = cells[i];
-      const until = cd.get(c.dataset.uid);
-      let tag = c.querySelector(".pcx-tcd");
-      if (!until) {
-        if (tag) tag.remove();
-        if (c.classList.contains("pcx-tcd-on")) c.classList.remove("pcx-tcd-on");
-        continue;
-      }
-      if (!tag) {
-        tag = document.createElement("span");
-        tag.className = "pcx-tcd";
-        c.appendChild(tag);
-        c.classList.add("pcx-tcd-on");
-      }
-      const txt = "⏳ " + fmtCd(until - Date.now());
-      if (tag.textContent !== txt) tag.textContent = txt;
-      const tip = "交易冷却至 " + new Date(until).toLocaleString("zh-CN", { hour12: false });
-      if (tag.title !== tip) tag.title = tip;
-    }
-  }
-
   function tick() {
     markMap();
     markDexGap();
-    markTrade();
     eggWinTick();
     if (!recompute()) { chip = null; return; }
     if (!attach()) return;
@@ -1783,7 +1731,6 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       attach();
       paint();
       markMap();
-      markTrade();
     }, 200);
   });
   mo.observe(document.documentElement, { childList: true, subtree: true });
