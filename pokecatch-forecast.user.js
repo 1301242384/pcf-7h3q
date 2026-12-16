@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.49
+// @version      2.0.50
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -94,6 +94,18 @@
     return { txt: nowTxt + ' · 等' + WEATHER[when] + ' · ' + (left < 60 ? '还有' + Math.min(59, Math.max(1, left)) + '分钟' : '约' + hit + 'h后'), k: 'no' };
   }
 
+  function condLine(ch, cs) {
+    if (!cs || !cs.length || cs.indexOf('always') >= 0) return { txt: '全天可刷', k: 'ok' };
+    const list = cs;
+    let first = null;
+    for (const p of list) {
+      const w = wxWait(ch, p, null);
+      if (w.k === 'ok') return w;
+      if (!first) first = w;
+    }
+    return first;
+  }
+
   const SPOT_V={gengarite:null,ampharosite:null,medichamite:{fog:3,rain:1,snow:1},cameruptite:{sun:2,rain:1,storm:.5},banettite:{fog:3,rain:1,snow:1},galladite:{rain:2,sun:1,storm:.5}};
 
   const BOSSES = [
@@ -111,7 +123,14 @@
 
   const CH_DROP={0:{'水箭龟石':['rain'],'大针蜂石':['base'],'妙蛙花石':['base']},1:{'喷火龙石':['night'],'大针蜂石':['base'],'水箭龟石':['rain']},4:{'巨钳螳螂石':['base','night'],'凯罗斯石':['base','night']},6:{'水箭龟石':['rain'],'喷火龙石':['base']},7:{'水箭龟石':['rain'],'妙蛙花石':['base'],'大针蜂石':['base']},17:{'大针蜂石':['base'],'巨钳螳螂石':['base'],'凯罗斯石':['base']},31:{'蜥蜴王石':['base'],'火焰鸡石':['night'],'巨沼怪石':['rain','storm']},38:{'凯罗斯石':['base'],'赫拉克罗斯石':['base','sun']},41:{'大嘴娃石':['base'],'巨沼怪石':['rain']},42:{'火焰鸡石':['base'],'大嘴娃石':['base']},83:{'大针蜂石':['base'],'凯罗斯石':['base'],'赫拉克罗斯石':['base'],'班基拉斯石':['base']},32:{'波士可多拉石':['base'],'大嘴娃石':['base']},52:{'长耳兔石':['base'],'黑鲁加石':['base']},94:{'波士可多拉石':['base'],'班基拉斯石':['night']}};
 
-  const CH_COND = {'0':{'水箭龟石':['rain'],'大针蜂石':['day'],'妙蛙花石':['day']},'1':{'喷火龙石':['night'],'大针蜂石':['day'],'水箭龟石':['rain']},'4':{'巨钳螳螂石':['always'],'凯罗斯石':['always']},'6':{'水箭龟石':['rain'],'喷火龙石':['always']},'7':{'水箭龟石':['rain'],'妙蛙花石':['day'],'大针蜂石':['day']},'17':{'大针蜂石':['day'],'巨钳螳螂石':['always'],'凯罗斯石':['always']},'31':{'蜥蜴王石':['day'],'火焰鸡石':['night'],'巨沼怪石':['rain','storm']},'38':{'凯罗斯石':['day'],'赫拉克罗斯石':['day']},'41':{'大嘴娃石':['always'],'巨沼怪石':['rain']},'42':{'火焰鸡石':['always'],'大嘴娃石':['always']},'83':{'大针蜂石':['morning','night'],'凯罗斯石':['always','day'],'赫拉克罗斯石':['always'],'班基拉斯石':['always']},'32':{'波士可多拉石':['always'],'大嘴娃石':['always']},'52':{'长耳兔石':['always'],'黑鲁加石':['always','night']},'94':{'波士可多拉石':['day'],'班基拉斯石':['night']}};
+  const CH_COND = {'0':{'水箭龟石':['rain'],'大针蜂石':['day'],'妙蛙花石':['day']},'1':{'喷火龙石':['night'],'大针蜂石':['day'],'水箭龟石':['rain']},'4':{'巨钳螳螂石':['always'],'凯罗斯石':['always']},'6':{'水箭龟石':['rain'],'喷火龙石':['always']},'7':{'水箭龟石':['rain'],'妙蛙花石':['day'],'大针蜂石':['day']},'17':{'大针蜂石':['day'],'巨钳螳螂石':['always'],'凯罗斯石':['always']},'31':{'蜥蜴王石':['day'],'火焰鸡石':['night'],'巨沼怪石':['rain','storm']},'38':{'凯罗斯石':['day'],'赫拉克罗斯石':['day']},'41':{'大嘴娃石':['always'],'巨沼怪石':['rain']},'42':{'火焰鸡石':['always'],'大嘴娃石':['always']},'83':{'大针蜂石':['morning','night'],'凯罗斯石':['always','day'],'赫拉克罗斯石':['always'],'班基拉斯石':['always']},'32':{'波士可多拉石':['always'],'大嘴娃石':['always']},'52':{'长耳兔石':['always'],'黑鲁加石':['always','night']},'94':{'波士可多拉石':['day'],'班基拉斯石':['night']},'49':{'长耳兔石':['always']}};
+
+  function condOf(ch, name) {
+    const m = CH_COND[ch] || {};
+    if (m[name]) return m[name];
+    for (const k in m) if (name.indexOf(k) === 0) return m[k];
+    return [];
+  }
 
   const SAFARI_AREA={'grass':[2,43,114,191,511,541,548,556,586,651,673],'fire':[5,38,58,77,126,218,513,636,654,662,668],'water':[8,61,98,130,184,195,224,400,419,515,657],'bug':[12,46,49,127,165,214,267,284,313,314,415,666],'electric':[25,101,125,310,404,417,523,587,596,618,694,702],'rock':[95,112,213,219,222,247,299,525,557,689],'fairy':[35,39,175,209,281,303,670,682,684,702],'ground':[27,51,105,194,231,290,323,328,423,536,660],'ghost':[353,356,426,442,608,623,708,710],'flying':[16,21,83,84,163,357,520,527,581,627,662,701],'ice':[87,91,131,215,221,225,361,363,459,614,712],'fighting':[56,67,236,286,297,307,447,538,539,619,674],'psychic':[63,96,178,202,203,326,517,561,575,578,677],'poison':[14,44,49,89,168,268,317,336,452,454,544,569],'dragon':[148,372,444,611,621,705,714],'normal':[113,132,133,190,206,216,235,294,352,506,531,572],'steel':[82,205,227,303,375,437,530,597,600,707],'dark':[215,262,274,302,332,342,359,510,551,624,629,686]};
   const SAFARI_TYPES=['grass','fire','water','bug','electric','rock','fairy','ground','ghost','flying','ice','fighting','psychic','poison','dragon','normal','steel','dark'];
@@ -654,9 +673,10 @@
         right = '<span class="lf-gap">' + (d.k ? '还差 ' + d.k + ' 次' : '下一次') + '</span>' +
           '<span class="lf-yes">掉 ' + esc(nm) + ' · ' + (d.shiny ? '闪光' : '普通') + '</span>';
       }
+      const wt = condLine(e.ch, condOf(e.ch, e.name));
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(left[0] || e.gems[0]) + '" alt="">' +
         '<div class="lf-rn"><b>' + esc(e.name) + '</b><small>' +
-        (e.ch != null ? chLabel(e.ch) : '') + ' · 计数 ' + d.n + '</small></div>' +
+        (e.ch != null ? chLabel(e.ch) : '') + ' · 计数 ' + d.n + '</small><div class="lf-wt ' + wt.k + '">' + wt.txt + '</div></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="drops"><div class="lf-sh"><h3>野外 / 路线掉石</h3><span>' + alive.length + ' 种</span>' + CV + '</div>' +
