@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.53
+// @version      2.0.54
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -839,7 +839,8 @@
   function geodeInfo(seed, o) {
     const op = o.under && Array.isArray(o.under.opened) ? o.under.opened : [];
     const opened = Math.max(0, Math.floor(+op[4] || 0));
-    const kal = regDone(o, 'kalos');
+    const ad = o.adv || {};
+    const kal = { done: (+ad.unlocked || 0) > 100 || (ad.badges || []).some(b => /kalos|卡洛斯/i.test(String(b))), have: 0, total: 0 };
     const left = GEODE_GEMS.filter(g => !(owned(o, g.key, false) && owned(o, g.key, true)));
     const out = { opened, kal, left, hit: null };
     if (!left.length) return out;
@@ -866,11 +867,8 @@
     }).join('');
     let nextLine;
     if (!gi.kal.done) {
-      const dex = o.dex || {}, lack = [];
-      for (let i = 650; i <= 721; i++) if (!dex[i]) lack.push(i);
-      const lackTxt = lack.slice(0, 6).map(i => '#' + i).join('、') + (lack.length > 6 ? ' 等' : '');
-      nextLine = '卡洛斯图鉴未满 ' + gi.kal.have + '/' + gi.kal.total + '（缺 ' + lackTxt + '）· 补满前开最高级晶洞不会掉 Mega 石';
-      if (gi.hit) nextLine += '<br>补满后：再开 ' + (gi.hit.k + 1) + ' 个最高级晶洞（第 ' + (gi.hit.k + 1) + ' 次）→ ' + gi.hit.gem.name + ' · ' + (gi.hit.shiny ? '闪光' : '普通');
+      nextLine = '卡洛斯联盟还没通关（打败冠军 Dianthéa）· 通关前开最高级晶洞不会掉 Mega 石';
+      if (gi.hit) nextLine += '<br>通关后：再开 ' + (gi.hit.k + 1) + ' 个最高级晶洞（第 ' + (gi.hit.k + 1) + ' 次）→ ' + gi.hit.gem.name + ' · ' + (gi.hit.shiny ? '闪光' : '普通');
     } else if (!gi.left.length) {
       nextLine = '三颗 Mega 石已全部拿到（普通 + 闪光）';
     } else if (gi.hit) {
@@ -879,7 +877,7 @@
       nextLine = '2 万次内没有 Mega 石';
     }
     return '<section class="lf-sec" data-sec="geode"><div class="lf-sh"><h3>晶洞 · Mega 石</h3><span>已开 ' + gi.opened + ' · 已集齐 ' + done + '/' + GEODE_GEMS.length + '</span>' + CV + '</div>' +
-      '<div class="lf-hint">最高级晶洞（Géode suprême，远征 150 层以后出）破开时掷点：10% 掉一颗 Mega 石，三颗里随机（已集齐的除外）。按当前已开次数算。</div>' +
+      '<div class="lf-hint">最高级晶洞（Géode suprême）只在远征 150 层起的掉落里出（200 层起权重 ×3）；破开时掷点：10% 掉一颗 Mega 石，三颗里随机（普通 + 闪光都拿到的才移出池子）。按当前已开次数算。</div>' +
       '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + rows + '</div></section>';
   }
 
