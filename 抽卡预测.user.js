@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.52
+// @version      2.0.53
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -21,7 +21,7 @@
 
   const SAVE_KEY = 'gachamon-save-v1';
   const GN = [24348, 41597, 15337, 49222];
-  const MEGA_GEM = 0.03, MEGA_SHINY = 0.1, MEGA_EVENT = 0.075, SHINY_FIRST = 0.1, SPOT_RATE = 0.01, SPOT_GAP = 15;
+  const MEGA_GEM = 0.03, MEGA_SHINY = 0.1, MEGA_EVENT = 0.075, SHINY_FIRST = 0.1, SPOT_RATE = 0.01, SPOT_GAP = 15, SPOT_PITY_FROM = 30, SPOT_PITY_STEP = 0.005;
   const SHINY_RATE = 1 / 2048;
   const ART = 'https://pokecatch-online.app/assets/';
 
@@ -319,10 +319,8 @@
     return { n: n0 };
   }
 
-  function spotAt(seed, o, gem, n) {
-    if (F(seed, 'spot:' + gem, n, 0) >= SPOT_RATE) return null;
-    const hasN = owned(o, gem, false), hasS = owned(o, gem, true);
-    return { shiny: hasN ? true : hasS ? false : F(seed, 'spot:' + gem, n, 1) < SHINY_FIRST };
+  function spotRate(dry) {
+    return Math.min(1, SPOT_RATE + Math.max(0, dry + 1 - SPOT_PITY_FROM) * SPOT_PITY_STEP);
   }
 
   function spotInfo(seed, o, s) {
@@ -332,12 +330,18 @@
     const battles = Math.max(0, Math.floor(+((o.stats || {}).battles) || 0));
     const last = Math.max(0, Math.floor(+qb[s.gem] || 0));
     const wait = Math.max(0, last + SPOT_GAP - battles);
-    if (owned(o, s.gem, false) && owned(o, s.gem, true)) return { n: n0, done: true };
+    if (owned(o, s.gem, false) && owned(o, s.gem, true)) return { n: n0, done: true, rate: 0 };
+    const qd = m.qd || {};
+    let dry = qd[s.gem] != null && Number.isFinite(+qd[s.gem]) ? Math.max(0, Math.floor(+qd[s.gem])) : (owned(o, s.gem, false) || owned(o, s.gem, true) ? 0 : n0);
+    const rate = spotRate(dry);
     for (let k = 0; k < 3000; k++) {
-      const hit = spotAt(seed, o, s.gem, n0 + k);
-      if (hit) return { n: n0, k, wait, shiny: hit.shiny };
+      const n = n0 + k;
+      if (F(seed, 'spot:' + s.gem, n, 0) >= spotRate(dry)) { dry++; continue; }
+      const hasN = owned(o, s.gem, false), hasS = owned(o, s.gem, true);
+      const shiny = hasN ? true : hasS ? false : F(seed, 'spot:' + s.gem, n, 1) < SHINY_FIRST;
+      return { n: n0, k, wait, shiny, rate };
     }
-    return { n: n0, wait };
+    return { n: n0, wait, rate };
   }
 
   function curPool() {
@@ -751,12 +755,18 @@
         }
       }
       const wt = wxWait(s.ch, s.when, SPOT_V[s.gem]);
-      return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
-        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small><div class="lf-wt ' + wt.k + '">' + wt.txt + '</div></div>' +
+      let rateTxt = '';
+      if (!d.done && d.rate != null) {
+        const pctTxt = (Math.round(d.rate * 1000) / 10) + '%';
+        const boost = d.rate > SPOT_RATE;
+        rateTxt = ' · 掉率 <span class="lf-rate' + (boost ? ' lf-up' : '') + '">' + pctTxt + (boost ? '↑' : '') + '</span>';
+      }
+      return '<div class="lf-row"' + (rateTxt ? ' title="当前判定掉率 ' + (Math.round(d.rate * 1000) / 10) + '%（判定 30 次未出后每次 +0.5%，出了清零）"' : '') + '><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
+        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + rateTxt + '</small><div class="lf-wt ' + wt.k + '">' + wt.txt + '</div></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个</span>' + CV + '</div>' +
-      '<div class="lf-hint">判定过一次后要间隔 15 场战斗才会再判。</div><div class="lf-list">' + rows + '</div></section>';
+      '<div class="lf-hint">判定过一次后要间隔 15 场战斗才会再判。掉率保底：判定 30 次未出后每次 +0.5%，出了清零（↑ 表示已触发提升）。</div><div class="lf-list">' + rows + '</div></section>';
   }
 
   function sectionWild(seed, o) {
@@ -999,7 +1009,9 @@
   .lf-pity .lf-own i{font-style:normal;color:#667792;font-weight:400;font-size:10px;margin-left:2px}
   
   .lf-pity.done em{color:#74e0a3;background:rgba(116,224,163,.1)}
-  .lf-pity .lf-up{font-style:normal;color:#f3d27a;font-weight:700;margin-left:1px}
+  .lf-pity .lf-up,.lf-row .lf-up{font-style:normal;color:#f3d27a;font-weight:700;margin-left:1px}
+  .lf-rn small .lf-rate{color:#f2f5ff;font-weight:700;font-variant-numeric:tabular-nums}
+  .lf-rn small .lf-rate.lf-up{color:#f3d27a}
   .lf-list{padding:0 6px 10px}
   .lf-row{display:flex;align-items:center;gap:8px;padding:8px 8px;border-top:1px solid rgba(255,255,255,.05)}
   .lf-row:first-child{border-top:0}
