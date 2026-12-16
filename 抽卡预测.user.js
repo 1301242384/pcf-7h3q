@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.54
+// @version      2.0.55
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -21,7 +21,7 @@
 
   const SAVE_KEY = 'gachamon-save-v1';
   const GN = [24348, 41597, 15337, 49222];
-  const MEGA_GEM = 0.03, MEGA_SHINY = 0.1, MEGA_EVENT = 0.075, SHINY_FIRST = 0.1, SPOT_RATE = 0.01, SPOT_GAP = 15, SPOT_PITY_FROM = 30, SPOT_PITY_STEP = 0.005;
+  const MEGA_GEM = 0.03, MEGA_SHINY = 0.1, MEGA_EVENT = 0.075, SHINY_FIRST = 0.1, SPOT_RATE = 0.01, SPOT_GAP = 15, SPOT_PITY_FROM = 35, SPOT_PITY_STEP = 0.005, DROP_PITY_STEP = 0.005, DROP_PITY_FROM = { 0.01: 100, 0.015: 75, 0.03: 50 }, GEODE_PITY_FROM = 10, GEODE_PITY_STEP = 0.025;
   const SHINY_RATE = 1 / 2048;
   const ART = 'https://pokecatch-online.app/assets/';
 
@@ -265,12 +265,12 @@
     return Math.max(0, Math.floor(+((o.mega || {}).r || {})[key] || 0));
   }
 
-  const MEGA_PITY = { nFrom: 30, nStep: 0.005, sFrom: 5, sStep: 0.01 };
+  const MEGA_PITY = { nFrom: 30, nStep: 0.005, sFrom: 10, sStep: 0.01 };
 
   function raidChance(dry, shiny) {
     const fr = shiny ? MEGA_PITY.sFrom : MEGA_PITY.nFrom;
     const st = shiny ? MEGA_PITY.sStep : MEGA_PITY.nStep;
-    return Math.min(1, MEGA_GEM + Math.max(0, dry + 1 - fr) * st);
+    return Math.min(1, MEGA_GEM + Math.max(0, dry + 2 - fr) * st);
   }
 
   function raidSim(seed, o, boss) {
@@ -297,10 +297,18 @@
     return out;
   }
 
-  function dropAt(seed, o, e, n) {
+  function dropFrom(rate) {
+    return DROP_PITY_FROM[rate] != null ? DROP_PITY_FROM[rate] : Math.round(1.5 / rate);
+  }
+
+  function dropChance(dry, rate) {
+    return Math.min(1, rate + Math.max(0, dry + 2 - dropFrom(rate)) * DROP_PITY_STEP);
+  }
+
+  function dropAt(seed, o, e, n, rate) {
     const left = e.gems.filter(g => !(owned(o, g, false) && owned(o, g, true)));
     if (!left.length) return { done: true };
-    if (F(seed, 'gem:' + e.tag, n, 0) >= e.rate) return null;
+    if (F(seed, 'gem:' + e.tag, n, 0) >= rate) return null;
     const idx = Math.min(left.length - 1, Math.floor(F(seed, 'gem:' + e.tag, n, 1) * left.length));
     const gem = left[idx];
     const hasN = owned(o, gem, false), hasS = owned(o, gem, true);
@@ -309,18 +317,23 @@
   }
 
   function dropInfo(seed, o, e) {
-    const n0 = Math.max(0, Math.floor(+(((o.mega || {}).n || {})[e.tag]) || 0));
+    const m = o.mega || {};
+    const n0 = Math.max(0, Math.floor(+((m.n || {})[e.tag]) || 0));
     const left = e.gems.filter(g => !(owned(o, g, false) && owned(o, g, true)));
     if (!left.length) return { n: n0, done: true };
+    const nd = m.nd || {};
+    let dry = nd[e.tag] != null && Number.isFinite(+nd[e.tag]) ? Math.max(0, Math.floor(+nd[e.tag])) : (e.gems.some(g => owned(o, g, false) || owned(o, g, true)) ? 0 : n0);
+    const curRate = dropChance(dry, e.rate);
     for (let k = 0; k < 4000; k++) {
-      const hit = dropAt(seed, o, e, n0 + k);
-      if (hit) return { n: n0, k, gem: hit.gem, shiny: hit.shiny };
+      const hit = dropAt(seed, o, e, n0 + k, dropChance(dry, e.rate));
+      if (hit) return { n: n0, k, gem: hit.gem, shiny: hit.shiny, rate: curRate };
+      dry++;
     }
-    return { n: n0 };
+    return { n: n0, rate: curRate };
   }
 
   function spotRate(dry) {
-    return Math.min(1, SPOT_RATE + Math.max(0, dry + 1 - SPOT_PITY_FROM) * SPOT_PITY_STEP);
+    return Math.min(1, SPOT_RATE + Math.max(0, dry + 2 - SPOT_PITY_FROM) * SPOT_PITY_STEP);
   }
 
   function spotInfo(seed, o, s) {
@@ -683,7 +696,7 @@
     const shinyDone = BOSSES.filter(b => owned(o, b.key, true)).length;
     return '<section class="lf-sec" data-sec="mega"><div class="lf-sh"><h3>Mega BOSS</h3><span>普通 ' + normalDone + '/' + normalList.length + ' · 闪光 ' + shinyDone + '/10</span>' + CV + '</div>' +
       windowLine(o) +
-      '<div class="lf-hint">掉率保底：普通石连败 30 场后每场 +0.5%，闪光石连败 5 场后每场 +1%，掉出即清零（↑ 表示当前已触发提升）。</div>' +
+      '<div class="lf-hint">掉率保底：普通石第 30 场起每场 +0.5%（第 223 场必出），闪光石第 10 场起每场 +1%（第 106 场必出），掉出即清零（↑ 表示当前已触发提升）。</div>' +
       '<div class="lf-expw"><button type="button" class="lf-expb">⬇ 导出 24 小时出没表图片</button></div>' +
       '<div class="lf-grid">' + cards + '</div></section>';
   }
@@ -700,13 +713,19 @@
           '<span class="lf-yes">掉 ' + esc(nm) + ' · ' + (d.shiny ? '闪光' : '普通') + '</span>';
       }
       const wt = condLine(e.ch, condOf(e.ch, e.name));
-      return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(left[0] || e.gems[0]) + '" alt="">' +
+      let rateTxt = '';
+      if (d.rate != null) {
+        const pctTxt = (Math.round(d.rate * 1000) / 10) + '%';
+        const boost = d.rate > e.rate;
+        rateTxt = ' · 掉率 <span class="lf-rate' + (boost ? ' lf-up' : '') + '">' + pctTxt + (boost ? '↑' : '') + '</span>';
+      }
+      return '<div class="lf-row"' + (rateTxt ? ' title="当前掉率 ' + (Math.round(d.rate * 1000) / 10) + '%（第 ' + dropFrom(e.rate) + ' 次起每次 +0.5%，出了清零）"' : '') + '><img class="lf-ic" src="' + stoneIcon(left[0] || e.gems[0]) + '" alt="">' +
         '<div class="lf-rn"><b>' + esc(e.name) + '</b><small>' +
-        (e.ch != null ? chLabel(e.ch) : '') + ' · 计数 ' + d.n + '</small><div class="lf-wt ' + wt.k + '">' + wt.txt + '</div></div>' +
+        (e.ch != null ? chLabel(e.ch) : '') + ' · 计数 ' + d.n + rateTxt + '</small><div class="lf-wt ' + wt.k + '">' + wt.txt + '</div></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="drops"><div class="lf-sh"><h3>野外 / 路线掉石</h3><span>' + alive.length + ' 种</span>' + CV + '</div>' +
-      '<div class="lf-hint">次数只在“遇到该家族”时推进；“还差 N 次”就是再遇 N 次该家族。</div><div class="lf-list">' + (rows || '<div class="lf-none">全部集齐</div>') + '</div></section>';
+      '<div class="lf-hint">次数只在“遇到该家族”时推进；“还差 N 次”就是再遇 N 次该家族。掉率保底：基础 1% / 1.5% / 3% 的家系分别第 100 / 75 / 50 次起每次 +0.5%，出了清零（↑ 表示已触发提升）。</div><div class="lf-list">' + (rows || '<div class="lf-none">全部集齐</div>') + '</div></section>';
   }
 
   function recList(seed, o) {
@@ -761,12 +780,12 @@
         const boost = d.rate > SPOT_RATE;
         rateTxt = ' · 掉率 <span class="lf-rate' + (boost ? ' lf-up' : '') + '">' + pctTxt + (boost ? '↑' : '') + '</span>';
       }
-      return '<div class="lf-row"' + (rateTxt ? ' title="当前判定掉率 ' + (Math.round(d.rate * 1000) / 10) + '%（判定 30 次未出后每次 +0.5%，出了清零）"' : '') + '><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
+      return '<div class="lf-row"' + (rateTxt ? ' title="当前判定掉率 ' + (Math.round(d.rate * 1000) / 10) + '%（第 35 次判定起每次 +0.5%，出了清零）"' : '') + '><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
         '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + rateTxt + '</small><div class="lf-wt ' + wt.k + '">' + wt.txt + '</div></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个</span>' + CV + '</div>' +
-      '<div class="lf-hint">判定过一次后要间隔 15 场战斗才会再判。掉率保底：判定 30 次未出后每次 +0.5%，出了清零（↑ 表示已触发提升）。</div><div class="lf-list">' + rows + '</div></section>';
+      '<div class="lf-hint">判定过一次后要间隔 15 场战斗才会再判。掉率保底：第 35 次判定起每次 +0.5%（第 232 次必出），出了清零（↑ 表示已触发提升）。</div><div class="lf-list">' + rows + '</div></section>';
   }
 
   function sectionWild(seed, o) {
@@ -836,17 +855,25 @@
       '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + (rows || '<div class="lf-none">20 万只内没有闪</div>') + '</div></section>';
   }
 
+  function geodeChance(dry) {
+    return Math.min(1, 0.1 + Math.max(0, dry + 2 - GEODE_PITY_FROM) * GEODE_PITY_STEP);
+  }
+
   function geodeInfo(seed, o) {
     const op = o.under && Array.isArray(o.under.opened) ? o.under.opened : [];
     const opened = Math.max(0, Math.floor(+op[4] || 0));
     const ad = o.adv || {};
     const kal = { done: (+ad.unlocked || 0) > 100 || (ad.badges || []).some(b => /kalos|卡洛斯/i.test(String(b))), have: 0, total: 0 };
     const left = GEODE_GEMS.filter(g => !(owned(o, g.key, false) && owned(o, g.key, true)));
-    const out = { opened, kal, left, hit: null };
+    const out = { opened, kal, left, hit: null, rate: 0 };
     if (!left.length) return out;
+    if (!kal.done) return out;
+    const u = o.under || {};
+    let dry = Number.isFinite(u.stoneDry) ? Math.max(0, Math.floor(u.stoneDry)) : (GEODE_GEMS.some(g => owned(o, g.key, false) || owned(o, g.key, true)) ? 0 : Math.max(0, opened - 1));
+    out.rate = geodeChance(dry);
     for (let k = 0; k < 20000; k++) {
       const n = opened + k;
-      if (F(seed, 'geode4', n, 20) >= 0.1) continue;
+      if (F(seed, 'geode4', n, 20) >= geodeChance(dry)) { dry++; continue; }
       const g = left[Math.min(left.length - 1, Math.floor(F(seed, 'geode4', n, 21) * left.length))];
       const shiny = owned(o, g.key, false) ? true : owned(o, g.key, true) ? false : F(seed, 'geode4', n, 22) < SHINY_FIRST;
       out.hit = { n, k, gem: g, shiny };
@@ -872,12 +899,13 @@
     } else if (!gi.left.length) {
       nextLine = '三颗 Mega 石已全部拿到（普通 + 闪光）';
     } else if (gi.hit) {
-      nextLine = '下一次掉：再开 ' + (gi.hit.k + 1) + ' 个最高级晶洞（第 ' + (gi.hit.k + 1) + ' 次）→ ' + gi.hit.gem.name + ' · ' + (gi.hit.shiny ? '闪光' : '普通');
+      const gp = (Math.round(gi.rate * 1000) / 10) + '%';
+      nextLine = '当前掉率 ' + gp + (gi.rate > 0.1 ? '↑' : '') + ' · 下一次掉：再开 ' + (gi.hit.k + 1) + ' 个最高级晶洞（第 ' + (gi.hit.k + 1) + ' 次）→ ' + gi.hit.gem.name + ' · ' + (gi.hit.shiny ? '闪光' : '普通');
     } else {
       nextLine = '2 万次内没有 Mega 石';
     }
     return '<section class="lf-sec" data-sec="geode"><div class="lf-sh"><h3>晶洞 · Mega 石</h3><span>已开 ' + gi.opened + ' · 已集齐 ' + done + '/' + GEODE_GEMS.length + '</span>' + CV + '</div>' +
-      '<div class="lf-hint">最高级晶洞（Géode suprême）只在远征 150 层起的掉落里出（200 层起权重 ×3）；破开时掷点：10% 掉一颗 Mega 石，三颗里随机（普通 + 闪光都拿到的才移出池子）。按当前已开次数算。</div>' +
+      '<div class="lf-hint">最高级晶洞（Géode suprême）只在远征 150 层起的掉落里出（200 层起权重 ×3）；破开时 10% 掉一颗 Mega 石，三颗里随机（普通 + 闪光都拿到的才移出池子）。保底：第 10 个起每次 +2.5%（第 45 个必出），出了清零。按当前已开次数算。</div>' +
       '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + rows + '</div></section>';
   }
 
