@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.51
+// @version      2.0.52
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -109,16 +109,16 @@
   const SPOT_V={gengarite:null,ampharosite:null,medichamite:{fog:3,rain:1,snow:1},cameruptite:{sun:2,rain:1,storm:.5},banettite:{fog:3,rain:1,snow:1},galladite:{rain:2,sun:1,storm:.5}};
 
   const BOSSES = [
-    { key: 'slowbronite', mega: 70801, name: '呆壳兽石', mon: '呆壳兽', ch: '灵魂徽章', at: '12-13号道路', when: 'rain', nch: 4 },
+    { key: 'slowbronite', mega: 70801, name: '呆壳兽石', mon: '呆壳兽', ch: '粉红徽章', at: '12-13号道路', when: 'rain', nch: 4 },
     { key: 'gyaradosite', mega: 71301, name: '暴鲤龙石', mon: '暴鲤龙', ch: '愤怒之湖', at: '愤怒之湖', when: 'storm', nch: 20 },
-    { key: 'absolite', mega: 73591, name: '阿勃梭鲁石', mon: '阿勃梭鲁', ch: '羽毛徽章', at: '120号道路', when: 'storm', nch: 38 },
-    { key: 'abomasite', mega: 74601, name: '暴雪王石', mon: '暴雪王', ch: '冰柱徽章', at: '216-217号道路', when: 'blizzard', nch: 56 },
-    { key: 'pidgeotite', mega: 70181, name: '大比鸟石', mon: '大比鸟', ch: '岩石徽章', at: '1-2号道路', when: 'gale', nch: 0 },
-    { key: 'manectite', mega: 73101, name: '雷电兽石', mon: '雷电兽', ch: '电力徽章', at: '110号道路', when: 'storm', nch: 34 },
-    { key: 'altarianite', mega: 73341, name: '七夕青鸟石', mon: '七夕青鸟', ch: '烟囱山', at: '114号道路', when: 'gale', nch: 36 },
-    { key: 'glalitite', mega: 73621, name: '冰鬼护石', mon: '冰鬼护', ch: '送神火山', at: '送神火山顶', when: 'snow', nch: 39 },
-    { key: 'sharpedonite', mega: 73191, name: '巨牙鲨石', mon: '巨牙鲨', ch: '心灵徽章', at: '124号道路', when: 'rain', nch: 40 },
-    { key: 'lucarionite', mega: 74481, name: '路卡利欧石', mon: '路卡利欧', ch: '植物徽章', at: '精通塔 · 可尔妮', when: '', nch: 91, guaranteed: true }
+    { key: 'absolite', mega: 73591, name: '阿勃梭鲁石', mon: '阿勃梭鲁', ch: '羽毛徽章', at: '120号道路', when: 'storm', nch: 37 },
+    { key: 'abomasite', mega: 74601, name: '暴雪王石', mon: '暴雪王', ch: '冰河徽章', at: '216-217号道路', when: 'blizzard', nch: 55 },
+    { key: 'pidgeotite', mega: 70181, name: '大比鸟石', mon: '大比鸟', ch: '灰色徽章', at: '1-2号道路', when: 'gale', nch: 0 },
+    { key: 'manectite', mega: 73101, name: '雷电兽石', mon: '雷电兽', ch: '发电徽章', at: '110号道路', when: 'storm', nch: 33 },
+    { key: 'altarianite', mega: 73341, name: '七夕青鸟石', mon: '七夕青鸟', ch: '烟囱山', at: '114号道路', when: 'gale', nch: 35 },
+    { key: 'glalitite', mega: 73621, name: '冰鬼护石', mon: '冰鬼护', ch: '送神山', at: '送神火山顶', when: 'snow', nch: 38 },
+    { key: 'sharpedonite', mega: 73191, name: '巨牙鲨石', mon: '巨牙鲨', ch: '心灵徽章', at: '124号道路', when: 'rain', nch: 39 },
+    { key: 'lucarionite', mega: 74481, name: '路卡利欧石', mon: '路卡利欧', ch: '植物徽章', at: '精通塔 · 可尔妮', when: '', nch: 89, guaranteed: true }
   ];
 
   const CH_DROP={0:{'妙蛙花石':['day'],'大针蜂石':['day'],'水箭龟石':['rain']},1:{'喷火龙石':['night'],'水箭龟石':['rain']},3:{'喷火龙石':['night']},4:{'凯罗斯石':['day']},7:{'妙蛙花石':['day'],'水箭龟石':['rain'],'大针蜂石':['day']},15:{'赫拉克罗斯石':['day']},17:{'凯罗斯石':['day'],'巨钳螳螂石':['day']},20:{'赫拉克罗斯石':['day']},22:{'黑鲁加石':['night']},30:{'班基拉斯石':['always']},31:{'蜥蜴王石':['day'],'火焰鸡石':['night'],'巨沼怪石':['rain']},32:{'大嘴娃石':['always'],'波士可多拉石':['always']},36:{'巨沼怪石':['rain']},37:{'蜥蜴王石':['day']},38:{'凯罗斯石':['day']},41:{'大嘴娃石':['always']},42:{'大嘴娃石':['always']},49:{'长耳兔石':['always']},50:{'长耳兔石':['always']},52:{'黑鲁加石':['night']},83:{'班基拉斯石':['always']},87:{'大嘴娃石':['always']},88:{'黑鲁加石':['night']},90:{'黑鲁加石':['night']},92:{'黑鲁加石':['night']},94:{'班基拉斯石':['night']},95:{'黑鲁加石':['night']}};
@@ -265,15 +265,36 @@
     return Math.max(0, Math.floor(+((o.mega || {}).r || {})[key] || 0));
   }
 
-  function nextRaid(seed, boss, start, shiny) {
-    const rate = boss.guaranteed ? 1 : MEGA_GEM;
-    const cap = start + 30000;
-    for (let n = start; n < cap; n++) {
-      if (F(seed, 'mraid:' + boss.key, n, 1) >= rate) continue;
-      const bossShiny = F(seed, 'mraid:' + boss.key, n, 0) < MEGA_SHINY;
-      if (bossShiny === shiny) return n;
+  const MEGA_PITY = { nFrom: 30, nStep: 0.005, sFrom: 5, sStep: 0.01 };
+
+  function raidChance(dry, shiny) {
+    const fr = shiny ? MEGA_PITY.sFrom : MEGA_PITY.nFrom;
+    const st = shiny ? MEGA_PITY.sStep : MEGA_PITY.nStep;
+    return Math.min(1, MEGA_GEM + Math.max(0, dry + 1 - fr) * st);
+  }
+
+  function raidSim(seed, o, boss) {
+    const w0 = wins(o, boss.key);
+    const dr = (((o.mega || {}).dry) || {})[boss.key] || null;
+    let dn = dr && Number.isFinite(+dr.n) ? Math.max(0, Math.floor(+dr.n)) : w0;
+    let ds = dr && Number.isFinite(+dr.s) ? Math.max(0, Math.floor(+dr.s)) : Math.floor(w0 * MEGA_SHINY);
+    let ownN = owned(o, boss.key, false), ownS = owned(o, boss.key, true);
+    const out = { normal: null, shiny: null, nextN: raidChance(dn, false), nextS: raidChance(ds, true) };
+    if (boss.guaranteed) { out.nextS = 1; out.shiny = ownS ? null : w0; return out; }
+    const cap = w0 + 400;
+    for (let i = w0; i < cap; i++) {
+      const f = !!boss.shiny || ownN || F(seed, 'mraid:' + boss.key, i, 0) < MEGA_SHINY;
+      const hit = F(seed, 'mraid:' + boss.key, i, 1) < raidChance(f ? ds : dn, f);
+      if (f) {
+        if (!ownS) {
+          if (hit) { out.shiny = i; ownS = true; ds = 0; } else ds++;
+        }
+      } else if (!ownN) {
+        if (hit) { out.normal = i; ownN = true; dn = 0; } else dn++;
+      }
+      if ((ownN || out.normal != null) && (ownS || out.shiny != null)) break;
     }
-    return null;
+    return out;
   }
 
   function dropAt(seed, o, e, n) {
@@ -618,7 +639,7 @@
     });
   }
 
-  function bossRow(boss, seed, o, shiny) {
+  function bossRow(boss, seed, o, shiny, sim) {
     const w = wins(o, boss.key);
     if (owned(o, boss.key, shiny)) {
       return '<div class="lf-pity done"><em>' + (shiny ? '闪光' : '普通') + '</em><span class="lf-own">✓ 已获得<i>已胜 ' + w + ' 场</i></span></div>';
@@ -627,14 +648,18 @@
       if (!shiny) return '';
       return '<div class="lf-pity now"><em>闪光</em><span>打赢下一场必得 · 已胜 <b>' + w + '</b></span></div>';
     }
-    const hit = nextRaid(seed, boss, w, shiny);
+    const hit = shiny ? sim.shiny : sim.normal;
     if (hit == null) {
       return '<div class="lf-pity"><em>' + (shiny ? '闪光' : '普通') + '</em><span class="lf-own wait">预测失败</span></div>';
     }
     const y = hit + 1, z = hit - w;
+    const pct = shiny ? sim.nextS : sim.nextN;
+    const up = pct > MEGA_GEM;
+    const pctTxt = (Math.round(pct * 1000) / 10) + '%';
     const cls = z === 0 ? ' now' : z <= 20 ? ' soon' : '';
-    return '<div class="lf-pity' + cls + '"><em>' + (shiny ? '闪光' : '普通') + '</em>' +
-      '<span>已胜 <b>' + w + '</b> · 第 <b>' + y + '</b> 胜 · 差 <b>' + z + '</b> 场</span></div>';
+    return '<div class="lf-pity' + cls + '" title="' + (shiny ? '闪光石' : '普通石') + (up ? ' 掉率提升中：' : ' 当前掉率：') + pctTxt + '（连续没出后每场 +' + (shiny ? '1%' : '0.5%') + '，掉出清零）">' +
+      '<em>' + (shiny ? '闪光' : '普通') + '</em>' +
+      '<span>已胜 <b>' + w + '</b> · 第 <b>' + y + '</b> 胜 · 差 <b>' + z + '</b> 场 · 掉率 <b>' + pctTxt + '</b>' + (up ? '<i class="lf-up">↑</i>' : '') + '</span></div>';
   }
 
   const CV = '<i class="lf-cv">▾</i>';
@@ -642,17 +667,19 @@
   function sectionMega(seed, o) {
     const cards = BOSSES.map(b => {
       const canDo = !(owned(o, b.key, false) && owned(o, b.key, true));
+      const sim = raidSim(seed, o, b);
       return '<div class="lf-boss' + (canDo ? '' : ' full') + '">' +
         '<div class="lf-bh"><img class="lf-mon" src="' + monIcon(b.mega) + '" alt=""><div class="lf-bt"><b>' + esc(b.mon) + '</b>' +
         '<small>' + esc(b.ch) + (b.at && b.at !== b.ch ? ' · ' + esc(b.at) : '') + '</small></div>' +
         '</div>' +
-        bossRow(b, seed, o, false) + bossRow(b, seed, o, true) + '</div>';
+        bossRow(b, seed, o, false, sim) + bossRow(b, seed, o, true, sim) + '</div>';
     }).join('');
     const normalList = BOSSES.filter(b => !b.guaranteed);
     const normalDone = normalList.filter(b => owned(o, b.key, false)).length;
     const shinyDone = BOSSES.filter(b => owned(o, b.key, true)).length;
     return '<section class="lf-sec" data-sec="mega"><div class="lf-sh"><h3>Mega BOSS</h3><span>普通 ' + normalDone + '/' + normalList.length + ' · 闪光 ' + shinyDone + '/10</span>' + CV + '</div>' +
       windowLine(o) +
+      '<div class="lf-hint">掉率保底：普通石连败 30 场后每场 +0.5%，闪光石连败 5 场后每场 +1%，掉出即清零（↑ 表示当前已触发提升）。</div>' +
       '<div class="lf-expw"><button type="button" class="lf-expb">⬇ 导出 24 小时出没表图片</button></div>' +
       '<div class="lf-grid">' + cards + '</div></section>';
   }
@@ -972,6 +999,7 @@
   .lf-pity .lf-own i{font-style:normal;color:#667792;font-weight:400;font-size:10px;margin-left:2px}
   
   .lf-pity.done em{color:#74e0a3;background:rgba(116,224,163,.1)}
+  .lf-pity .lf-up{font-style:normal;color:#f3d27a;font-weight:700;margin-left:1px}
   .lf-list{padding:0 6px 10px}
   .lf-row{display:flex;align-items:center;gap:8px;padding:8px 8px;border-top:1px solid rgba(255,255,255,.05)}
   .lf-row:first-child{border-top:0}
