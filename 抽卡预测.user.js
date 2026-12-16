@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.43
+// @version      2.0.48
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -110,6 +110,8 @@
   ];
 
   const CH_DROP={0:{'水箭龟石':['rain'],'大针蜂石':['base'],'妙蛙花石':['base']},1:{'喷火龙石':['night'],'大针蜂石':['base'],'水箭龟石':['rain']},4:{'巨钳螳螂石':['base','night'],'凯罗斯石':['base','night']},6:{'水箭龟石':['rain'],'喷火龙石':['base']},7:{'水箭龟石':['rain'],'妙蛙花石':['base'],'大针蜂石':['base']},17:{'大针蜂石':['base'],'巨钳螳螂石':['base'],'凯罗斯石':['base']},31:{'蜥蜴王石':['base'],'火焰鸡石':['night'],'巨沼怪石':['rain','storm']},38:{'凯罗斯石':['base'],'赫拉克罗斯石':['base','sun']},41:{'大嘴娃石':['base'],'巨沼怪石':['rain']},42:{'火焰鸡石':['base'],'大嘴娃石':['base']},83:{'大针蜂石':['base'],'凯罗斯石':['base'],'赫拉克罗斯石':['base'],'班基拉斯石':['base']},32:{'波士可多拉石':['base'],'大嘴娃石':['base']},52:{'长耳兔石':['base'],'黑鲁加石':['base']},94:{'波士可多拉石':['base'],'班基拉斯石':['night']}};
+
+  const CH_COND = {'0':{'水箭龟石':['rain'],'大针蜂石':['day'],'妙蛙花石':['day']},'1':{'喷火龙石':['night'],'大针蜂石':['day'],'水箭龟石':['rain']},'4':{'巨钳螳螂石':['always'],'凯罗斯石':['always']},'6':{'水箭龟石':['rain'],'喷火龙石':['always']},'7':{'水箭龟石':['rain'],'妙蛙花石':['day'],'大针蜂石':['day']},'17':{'大针蜂石':['day'],'巨钳螳螂石':['always'],'凯罗斯石':['always']},'31':{'蜥蜴王石':['day'],'火焰鸡石':['night'],'巨沼怪石':['rain','storm']},'38':{'凯罗斯石':['day'],'赫拉克罗斯石':['day']},'41':{'大嘴娃石':['always'],'巨沼怪石':['rain']},'42':{'火焰鸡石':['always'],'大嘴娃石':['always']},'83':{'大针蜂石':['morning','night'],'凯罗斯石':['always','day'],'赫拉克罗斯石':['always'],'班基拉斯石':['always']},'32':{'波士可多拉石':['always'],'大嘴娃石':['always']},'52':{'长耳兔石':['always'],'黑鲁加石':['always','night']},'94':{'波士可多拉石':['day'],'班基拉斯石':['night']}};
 
   const SAFARI_AREA={'grass':[2,43,114,191,511,541,548,556,586,651,673],'fire':[5,38,58,77,126,218,513,636,654,662,668],'water':[8,61,98,130,184,195,224,400,419,515,657],'bug':[12,46,49,127,165,214,267,284,313,314,415,666],'electric':[25,101,125,310,404,417,523,587,596,618,694,702],'rock':[95,112,213,219,222,247,299,525,557,689],'fairy':[35,39,175,209,281,303,670,682,684,702],'ground':[27,51,105,194,231,290,323,328,423,536,660],'ghost':[353,356,426,442,608,623,708,710],'flying':[16,21,83,84,163,357,520,527,581,627,662,701],'ice':[87,91,131,215,221,225,361,363,459,614,712],'fighting':[56,67,236,286,297,307,447,538,539,619,674],'psychic':[63,96,178,202,203,326,517,561,575,578,677],'poison':[14,44,49,89,168,268,317,336,452,454,544,569],'dragon':[148,372,444,611,621,705,714],'normal':[113,132,133,190,206,216,235,294,352,506,531,572],'steel':[82,205,227,303,375,437,530,597,600,707],'dark':[215,262,274,302,332,342,359,510,551,624,629,686]};
   const SAFARI_TYPES=['grass','fire','water','bug','electric','rock','fairy','ground','ghost','flying','ice','fighting','psychic','poison','dragon','normal','steel','dark'];
@@ -449,6 +451,159 @@
     return head;
   }
 
+  function exportBoss24() {
+    const s = readSave();
+    if (!s) return;
+    const o = s.o;
+    const slot = slotOf(Date.now());
+    const unlocked = o && o.adv ? (o.adv.unlocked == null ? -1 : +o.adv.unlocked) : -1;
+    const p2 = n => String(n).padStart(2, '0');
+    const dpr = 2, W = 1200, pad = 30, nameW = 280, cw = 30, chh = 30, cg = 5;
+    const LIST = BOSSES.filter(b => !b.guaranteed);
+    const gx = pad + nameW, top0 = 112, rowH = 46, rowsN = LIST.length;
+    const fy = top0 + rowsN * rowH + 26;
+    const H = fy + 42;
+    const cv = document.createElement('canvas');
+    cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext('2d');
+    g.scale(dpr, dpr);
+    const FONT = 'system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    const now = new Date();
+
+    function rr(x, y, w, h, r) {
+      g.beginPath();
+      g.moveTo(x + r, y);
+      g.arcTo(x + w, y, x + w, y + h, r);
+      g.arcTo(x + w, y + h, x, y + h, r);
+      g.arcTo(x, y + h, x, y, r);
+      g.arcTo(x, y, x + w, y, r);
+      g.closePath();
+    }
+
+    function draw(imgs) {
+      const openSets = [];
+      for (let j = 0; j < 24; j++) { const st = new Set(); openAt(slot + j, o).forEach(x2 => st.add(x2.key)); openSets.push(st); }
+      const tx0 = pad + 122;
+      const bg = g.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#141d36'); bg.addColorStop(0.55, '#0b1122'); bg.addColorStop(1, '#070b18');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+      g.textBaseline = 'alphabetic';
+      g.textAlign = 'left';
+      g.fillStyle = '#f3d27a';
+      g.font = '800 30px ' + FONT;
+      g.fillText('Mega BOSS · 未来 24 小时出没表', pad, 48);
+      g.fillStyle = '#7e91ae';
+      g.font = '400 13px ' + FONT;
+      g.fillText('生成 ' + p2(now.getMonth() + 1) + '-' + p2(now.getDate()) + ' ' + p2(now.getHours()) + ':' + p2(now.getMinutes()) + '（本地时间） · 按存档已解锁章节（第 ' + Math.max(0, unlocked) + ' 章） · 绿格 = 该整点开窗 1 小时 · 金框 = 当前小时', pad, 70);
+
+      g.fillStyle = '#8ea2c0';
+      g.font = '700 13px ' + FONT;
+      g.fillText('BOSS', pad, 100);
+      g.fillStyle = '#8ea2c0';
+      g.font = '700 13px ' + FONT;
+      g.fillText('出现时间', tx0, 100);
+      g.textAlign = 'center';
+      for (let j = 0; j < 24; j++) {
+        const hh = new Date((slot + j) * 3600000).getHours();
+        g.fillStyle = j === 0 ? '#f3d27a' : '#8ea2c0';
+        g.fillText(p2(hh), gx + j * (cw + cg) + cw / 2, 100);
+      }
+      g.textAlign = 'left';
+
+      for (let i = 0; i < rowsN; i++) {
+        const b = LIST[i], y = top0 + i * rowH;
+        const locked = b.nch > unlocked;
+        const im = imgs[i];
+        if (im) {
+          const iw = 40, ih = 32, r = Math.min(iw / im.width, ih / im.height);
+          const dw = im.width * r, dh = im.height * r;
+          g.drawImage(im, pad + (iw - dw) / 2, y + 5 + (ih - dh) / 2, dw, dh);
+        }
+        g.fillStyle = locked ? '#6c7c96' : '#eef3ff';
+        g.font = '700 17px ' + FONT;
+        g.fillText(b.mon, pad + 48, y + 21);
+        g.fillStyle = '#7386a4';
+        g.font = '400 12px ' + FONT;
+        g.fillText(b.name + (locked ? ' · 未解锁' : ''), pad + 48, y + 38);
+
+        if (locked) {
+          g.fillStyle = '#5d6c84';
+          g.font = '400 13px ' + FONT;
+          g.fillText('未解锁（第 ' + b.nch + ' 章开放）', gx + 2, y + 29);
+          continue;
+        }
+        const hrs = [];
+        for (let j = 0; j < 24; j++) if (openSets[j].has(b.key)) hrs.push(p2(new Date((slot + j) * 3600000).getHours()));
+        if (hrs.length) {
+          g.fillStyle = '#9ee8bf';
+          g.font = '600 13px ' + FONT;
+          const parts = [];
+          let cur = '';
+          for (const hh of hrs) {
+            const nxt = cur ? cur + ' ' + hh : hh;
+            if (cur && g.measureText(nxt).width > 146) { parts.push(cur); cur = hh; } else cur = nxt;
+          }
+          if (cur) parts.push(cur);
+          const lh = 15;
+          const ys = parts.length > 1 ? y + 19 : y + 27;
+          for (let k = 0; k < parts.length && k < 2; k++) g.fillText(parts[k], tx0, ys + k * lh);
+        }
+        for (let j = 0; j < 24; j++) {
+          const x = gx + j * (cw + cg), cy = y + 8;
+          const op = openSets[j].has(b.key);
+          rr(x, cy, cw, chh, 6);
+          if (op) {
+            g.fillStyle = '#3fd988';
+            g.fill();
+            g.beginPath();
+            g.arc(x + cw / 2, cy + chh / 2, 4, 0, Math.PI * 2);
+            g.fillStyle = '#0b1122';
+            g.fill();
+          } else {
+            g.fillStyle = 'rgba(255,255,255,.045)';
+            g.fill();
+          }
+          g.lineWidth = j === 0 ? 2 : 1;
+          g.strokeStyle = j === 0 ? '#f3d27a' : 'rgba(255,255,255,.06)';
+          rr(x + (j === 0 ? 1 : 0.5), cy + (j === 0 ? 1 : 0.5), cw - (j === 0 ? 2 : 1), chh - (j === 0 ? 2 : 1), 5);
+          g.stroke();
+        }
+      }
+
+      g.fillStyle = '#3fd988';
+      rr(pad, fy, 16, 16, 4); g.fill();
+      g.fillStyle = '#8ea2c0';
+      g.font = '400 12px ' + FONT;
+      g.fillText('该整点开窗（持续 1 小时）', pad + 22, fy + 13);
+      g.strokeStyle = '#f3d27a'; g.lineWidth = 2;
+      rr(pad + 190, fy, 16, 16, 4); g.stroke();
+      g.fillText('当前小时', pad + 212, fy + 13);
+    }
+
+    const jobs = LIST.map(b => new Promise(res => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = monIcon(b.mega);
+    }));
+    Promise.all(jobs).then(imgs => {
+      draw(imgs);
+      cv.toBlob(function (blob) {
+        if (!blob) return;
+        const a = document.createElement('a');
+        const u = URL.createObjectURL(blob);
+        a.href = u;
+        a.download = 'MegaBOSS-24h-' + p2(now.getMonth() + 1) + p2(now.getDate()) + '-' + p2(now.getHours()) + p2(now.getMinutes()) + '.png';
+        a.style.display = 'none';
+        document.documentElement.appendChild(a);
+        a.click();
+        setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 4000);
+      }, 'image/png');
+    });
+  }
+
   function bossRow(boss, seed, o, shiny) {
     const w = wins(o, boss.key);
     if (owned(o, boss.key, shiny)) {
@@ -473,19 +628,18 @@
   function sectionMega(seed, o) {
     const cards = BOSSES.map(b => {
       const canDo = !(owned(o, b.key, false) && owned(o, b.key, true));
-      const rateText = b.guaranteed ? '必掉' : '3%';
       return '<div class="lf-boss' + (canDo ? '' : ' full') + '">' +
         '<div class="lf-bh"><img class="lf-mon" src="' + monIcon(b.mega) + '" alt=""><div class="lf-bt"><b>' + esc(b.mon) + '</b>' +
-        '<small>' + esc(b.ch) + (b.at && b.at !== b.ch ? ' · ' + esc(b.at) : '') + (b.when ? (t => ' · <span class="lf-wtb ' + t.k + '">' + t.txt + '</span>')(wxWait(b.nch, b.when)) : '') + '</small></div>' +
-        '<span class="lf-tag">' + rateText + '</span></div>' +
+        '<small>' + esc(b.ch) + (b.at && b.at !== b.ch ? ' · ' + esc(b.at) : '') + '</small></div>' +
+        '</div>' +
         bossRow(b, seed, o, false) + bossRow(b, seed, o, true) + '</div>';
     }).join('');
     const normalList = BOSSES.filter(b => !b.guaranteed);
     const normalDone = normalList.filter(b => owned(o, b.key, false)).length;
     const shinyDone = BOSSES.filter(b => owned(o, b.key, true)).length;
-    return '<section class="lf-sec" data-sec="mega"><div class="lf-sh"><h3>超级团体战 · 石头</h3><span>普通 ' + normalDone + '/' + normalList.length + ' · 闪光 ' + shinyDone + '/10</span>' + CV + '</div>' +
-      '<div class="lf-hint">每次胜利按胜场计数掷点，普通石 3%，闪光石还要 boss 当次是闪光（10%）。路卡利欧是剧情石，赢一场直接给闪光。</div>' +
+    return '<section class="lf-sec" data-sec="mega"><div class="lf-sh"><h3>Mega BOSS</h3><span>普通 ' + normalDone + '/' + normalList.length + ' · 闪光 ' + shinyDone + '/10</span>' + CV + '</div>' +
       windowLine(o) +
+      '<div class="lf-expw"><button type="button" class="lf-expb">⬇ 导出 24 小时出没表图片</button></div>' +
       '<div class="lf-grid">' + cards + '</div></section>';
   }
 
@@ -501,7 +655,7 @@
           '<span class="lf-yes">掉 ' + esc(nm) + ' · ' + (d.shiny ? '闪光' : '普通') + '</span>';
       }
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(left[0] || e.gems[0]) + '" alt="">' +
-        '<div class="lf-rn"><b>' + esc(e.name) + '</b><small>' + (Math.round(e.rate * 1000) / 10) + '% · ' +
+        '<div class="lf-rn"><b>' + esc(e.name) + '</b><small>' +
         (e.ch != null ? chLabel(e.ch) : '') + ' · 计数 ' + d.n + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
@@ -517,19 +671,14 @@
       if (names.length < 2) continue;
       const conds = [];
       names.forEach(n => {
-        const ph = m[n].filter(p => p !== 'base');
-        if (!ph.length) return;
-        const txt = n.replace('石', '') + ph.map(p => WX2[p] || (WEATHER[p] || p)).join('/');
-        const nowW = curWx(+c);
-        let st = false;
-        for (const p of ph) {
-          if (p === 'night') { if (nowPhase() === 'night') st = true; }
-          else if (p === 'day') { if (nowPhase() !== 'night') st = true; }
-          else if (p === nowW) st = true;
-        }
-        conds.push({ txt: txt, s: st });
+        const bn = n.replace('石', '');
+        const raw = (CH_COND[c] || {})[n] || [];
+        if (!raw.length || raw.indexOf('always') >= 0) { conds.push({ txt: bn + '全天', s: true }); return; }
+        const ph = nowPhase(), nw = curWx(+c);
+        const ok = raw.some(p => p === 'night' ? ph === 'night' : p === 'day' ? ph !== 'night' : p === 'morning' ? ph === 'morning' : nw === p);
+        const tx = raw.map(p => p === 'night' ? '夜晚' : p === 'day' ? '白天' : p === 'morning' ? '早晨' : (WX2[p] || p)).join('/');
+        conds.push({ txt: bn + tx, s: ok });
       });
-      if (!conds.length) conds.push({ txt: '全天', s: true });
       recs.push({ ch: +c, names: names, conds: conds });
     }
     const stype = SAFARI_TYPES[Math.floor(Date.now() / 86400000) % 18];
@@ -564,13 +713,12 @@
           right = '<span class="lf-wait">' + (gap || '暂无') + '</span>';
         }
       }
-      const wt = wxWait(s.ch, s.when, SPOT_V[s.gem]);
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
-        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small><div class="lf-wt ' + wt.k + '">' + wt.txt + '</div></div>' +
+        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个</span>' + CV + '</div>' +
-      '<div class="lf-hint">点位掉石 1%，判定过一次后要间隔 15 场战斗才会再判。</div><div class="lf-list">' + rows + '</div></section>';
+      '<div class="lf-hint">判定过一次后要间隔 15 场战斗才会再判。</div><div class="lf-list">' + rows + '</div></section>';
   }
 
   function sectionWild(seed, o) {
@@ -734,11 +882,11 @@
   .lf-wrap{position:fixed;inset:0;z-index:2147482100;display:none;align-items:flex-end;justify-content:flex-end;
     padding:14px;pointer-events:none;color:#e9eefb;font:400 14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
   .lf-wrap.on{display:flex}
-  .lf-panel{pointer-events:auto;width:min(430px,100%);max-height:min(64vh,640px);display:flex;flex-direction:column;touch-action:none;
+  .lf-panel{pointer-events:auto;position:relative;width:min(430px,100%);max-height:min(64vh,640px);display:flex;flex-direction:column;touch-action:none;
     border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.1);
     box-shadow:0 24px 64px rgba(0,0,0,.66);background:
     radial-gradient(120% 60% at 50% 0%,#1a2440 0%,#0b1020 55%,#070b14 100%)}
-  .lf-top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px;cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
+  .lf-top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px 24px;cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
   .lf-top h1{font-size:22px;margin:0;letter-spacing:1px;color:#f3d27a}
   .lf-fa{margin-left:auto;padding:6px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.14);
     background:rgba(255,255,255,.045);color:#a9b8d4;font:600 11.5px/1 system-ui,-apple-system,"PingFang SC",sans-serif;
@@ -795,7 +943,13 @@
   .lf-bt{min-width:0;flex:1}
   .lf-bt b{display:block;font-size:13.5px;color:#f2f5ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lf-bt small{display:block;font-size:10.5px;color:#7e91ae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .lf-tag{font-size:10px;color:#f3d27a;border:1px solid rgba(243,210,122,.28);border-radius:5px;padding:1px 4px;background:rgba(243,210,122,.06)}
+  .lf-rs{position:absolute;left:2px;top:2px;width:20px;height:20px;cursor:nwse-resize;touch-action:none;z-index:8;opacity:.8;
+    background:repeating-linear-gradient(135deg,transparent 0 4px,rgba(255,255,255,.30) 4px 5.5px)}
+  .lf-expw{padding:0 14px 8px}
+  .lf-expb{display:block;width:100%;padding:8px 9px;border-radius:8px;border:1px solid rgba(243,210,122,.32);
+    background:rgba(243,210,122,.08);color:#f3d27a;font:600 12.5px/1.2 system-ui,-apple-system,"PingFang SC",sans-serif;
+    letter-spacing:.3px;cursor:pointer;touch-action:manipulation}
+  .lf-expb:active{background:rgba(243,210,122,.18)}
   .lf-pity{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:5px;font-size:10.5px;color:#a9b8d4;padding:2px 0}
   .lf-pity em{font-style:normal;font-size:9.5px;padding:2px 3px;border-radius:4px;text-align:center;background:rgba(255,255,255,.07);color:#8ea2c0}
   .lf-pity:nth-child(3) em{color:#e8c15a;background:rgba(232,193,90,.1)}
@@ -901,7 +1055,7 @@
     panel.className = 'lf-wrap';
     panel.innerHTML = '<div class="lf-panel"><div class="lf-top"><h1>抽卡预测</h1>' +
       '<button class="lf-fa" type="button">全部收起</button><button class="lf-x" aria-label="关闭">×</button></div><div class="lf-body"></div>' +
-      '<div class="lf-foot">预测基于本地存档</div></div>';
+      '<div class="lf-foot">预测基于本地存档 · 拖左上角可调大小</div><div class="lf-rs" title="拖动调整大小"></div></div>';
     document.documentElement.appendChild(panel);
     panel.querySelector('.lf-x').onclick = () => { panel.classList.remove('on'); btn.style.display = ''; };
 
@@ -917,6 +1071,7 @@
     };
 
     panel.addEventListener('click', e => {
+      if (e.target.closest('.lf-expb')) { exportBoss24(); return; }
       const sh = e.target.closest('.lf-sh');
       if (!sh) return;
       const sec = sh.closest('.lf-sec');
@@ -951,8 +1106,40 @@
     });
     card.addEventListener('pointercancel', () => { dg = null; });
 
+    const rsEl = card.querySelector('.lf-rs');
+    if (+pos.w > 0) card.style.width = Math.max(300, Math.min(window.innerWidth - 16, +pos.w)) + 'px';
+    if (+pos.h > 0) { card.style.height = Math.max(180, Math.min(window.innerHeight - 16, +pos.h)) + 'px'; card.style.maxHeight = 'none'; }
+    let rz = null;
+    rsEl.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      const r = card.getBoundingClientRect();
+      rz = { x: e.clientX, y: e.clientY, w: r.width, h: r.height, left: r.left, top: r.top };
+      try { rsEl.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    rsEl.addEventListener('pointermove', e => {
+      if (!rz) return;
+      const dx = rz.x - e.clientX, dy = rz.y - e.clientY;
+      const nw = Math.max(300, Math.min(rz.w + rz.left - 8, rz.w + dx));
+      const nh = Math.max(180, Math.min(rz.h + rz.top - 8, rz.h + dy));
+      card.style.width = nw + 'px';
+      card.style.height = nh + 'px';
+      card.style.maxHeight = 'none';
+    });
+    rsEl.addEventListener('pointerup', () => {
+      if (rz) {
+        savePos('w', Math.round(card.offsetWidth));
+        savePos('h', Math.round(card.offsetHeight));
+      }
+      rz = null;
+    });
+    rsEl.addEventListener('pointercancel', () => { rz = null; });
+
     setInterval(() => { if (panel.classList.contains('on')) render(); }, 1500);
     window.addEventListener('resize', () => {
+      if (card.style.height) {
+        if (card.offsetWidth > window.innerWidth - 16) card.style.width = (window.innerWidth - 16) + 'px';
+        if (card.offsetHeight > window.innerHeight - 16) card.style.height = (window.innerHeight - 16) + 'px';
+      }
       const r = card.getBoundingClientRect();
       tx = Math.max(8 - (r.left - tx), Math.min(window.innerWidth - 8 - r.width - (r.left - tx), tx));
       ty = Math.max(8 - (r.top - ty), Math.min(window.innerHeight - 8 - r.height - (r.top - ty), ty));
