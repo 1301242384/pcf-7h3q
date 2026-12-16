@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.55
+// @version      2.0.58
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -682,10 +682,14 @@
   const CV = '<i class="lf-cv">▾</i>';
 
   function sectionMega(seed, o) {
-    const cards = BOSSES.map(b => {
+    const nowKeys = new Set(openAt(slotOf(Date.now()), o).map(x => x.key));
+    const nowNames = BOSSES.filter(b => nowKeys.has(b.key)).map(b => b.mon).join('、');
+    const ordered = BOSSES.map((b, i) => ({ b, i, cnt: (owned(o, b.key, false) ? 1 : 0) + (owned(o, b.key, true) ? 1 : 0) }))
+      .sort((a, c) => a.cnt - c.cnt || a.i - c.i).map(x => x.b);
+    const cards = ordered.map(b => {
       const canDo = !(owned(o, b.key, false) && owned(o, b.key, true));
       const sim = raidSim(seed, o, b);
-      return '<div class="lf-boss' + (canDo ? '' : ' full') + '">' +
+      return '<div class="lf-boss' + (canDo ? '' : ' full') + (nowKeys.has(b.key) ? ' now' : '') + '">' +
         '<div class="lf-bh"><img class="lf-mon" src="' + monIcon(b.mega) + '" alt=""><div class="lf-bt"><b>' + esc(b.mon) + '</b>' +
         '<small>' + esc(b.ch) + (b.at && b.at !== b.ch ? ' · ' + esc(b.at) : '') + '</small></div>' +
         '</div>' +
@@ -694,7 +698,7 @@
     const normalList = BOSSES.filter(b => !b.guaranteed);
     const normalDone = normalList.filter(b => owned(o, b.key, false)).length;
     const shinyDone = BOSSES.filter(b => owned(o, b.key, true)).length;
-    return '<section class="lf-sec" data-sec="mega"><div class="lf-sh"><h3>Mega BOSS</h3><span>普通 ' + normalDone + '/' + normalList.length + ' · 闪光 ' + shinyDone + '/10</span>' + CV + '</div>' +
+    return '<section class="lf-sec" data-sec="mega"><div class="lf-sh"><h3>Mega BOSS</h3>' + (nowNames ? '<em class="lf-hnow">' + esc(nowNames) + '</em>' : '') + '<span>普通 ' + normalDone + '/' + normalList.length + ' · 闪光 ' + shinyDone + '/10</span>' + CV + '</div>' +
       windowLine(o) +
       '<div class="lf-hint">掉率保底：普通石第 30 场起每场 +0.5%（第 223 场必出），闪光石第 10 场起每场 +1%（第 106 场必出），掉出即清零（↑ 表示当前已触发提升）。</div>' +
       '<div class="lf-expw"><button type="button" class="lf-expb">⬇ 导出 24 小时出没表图片</button></div>' +
@@ -939,6 +943,7 @@
 
   function render() {
     const body = panel.querySelector('.lf-body');
+    const sc = body.scrollTop;
     const s = readSave();
     if (!s) {
       body.innerHTML = '<div class="lf-empty">没有在 localStorage 里找到存档。先进入游戏并保存一次，再关闭重开面板。</div>';
@@ -946,6 +951,7 @@
     }
     body.innerHTML = sectionMega(s.seed, s.o) + sectionRec(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o) + sectionFossil(s.seed, s.o) + sectionGeode(s.seed, s.o);
     applyFold();
+    body.scrollTop = sc;
   }
 
   const CSS = `
@@ -979,7 +985,9 @@
   .lf-sec.closed > *:not(.lf-sh){display:none!important}
   .lf-sec.closed .lf-sh{padding:9px 14px}
   .lf-sh h3{margin:0;font-size:14.5px;color:#f3d27a;letter-spacing:.6px}
-  .lf-sh span{margin-left:auto;font-size:11px;color:#8ea2c0}
+  .lf-sh .lf-hnow{display:none;font-style:normal;font-size:12.5px;font-weight:700;color:#74e0a3;letter-spacing:.3px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-sec.closed .lf-sh .lf-hnow{display:inline-block}
+  .lf-sh span{margin-left:auto;font-size:11px;color:#8ea2c0;flex:none}
   .lf-hint{padding:0 14px 8px;font-size:11.5px;color:#7386a4;line-height:1.5}
   .lf-rec{margin:6px 14px 8px;padding:9px 11px;border-radius:9px;background:linear-gradient(90deg,rgba(96,214,155,.16),rgba(96,214,155,.04));border:1px solid rgba(96,214,155,.38);line-height:1.55}
   .lf-rec .lf-rt{color:#6fe0a6;font-weight:700;font-size:11.5px;letter-spacing:.5px;display:flex;justify-content:space-between;align-items:center}
@@ -1012,6 +1020,8 @@
   .lf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 10px 12px}
   .lf-boss{min-width:0;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(255,255,255,.025);padding:8px 9px}
   .lf-boss.full{opacity:.62}
+  .lf-boss.now{border-color:rgba(116,224,163,.42);background:rgba(116,224,163,.08);box-shadow:0 0 0 1px rgba(116,224,163,.1) inset}
+  .lf-boss.now .lf-bt b{color:#9ee8bf}
   .lf-bh{display:flex;align-items:center;gap:7px;margin-bottom:6px}
   .lf-mon{width:38px;height:32px;object-fit:contain;image-rendering:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
   .lf-bt{min-width:0;flex:1}
@@ -1144,7 +1154,8 @@
         list[i].classList.toggle('closed', anyOpen);
         foldSet(list[i].dataset.sec, anyOpen);
       }
-      applyFold();
+      if (anyOpen) applyFold();
+      else render();
     };
 
     panel.addEventListener('click', e => {
@@ -1156,7 +1167,8 @@
       const close = !sec.classList.contains('closed');
       sec.classList.toggle('closed', close);
       foldSet(sec.dataset.sec, close);
-      applyFold();
+      if (close) applyFold();
+      else render();
     });
 
     const card = panel.firstChild;
@@ -1211,7 +1223,6 @@
     });
     rsEl.addEventListener('pointercancel', () => { rz = null; });
 
-    setInterval(() => { if (panel.classList.contains('on')) render(); }, 1500);
     window.addEventListener('resize', () => {
       if (card.style.height) {
         if (card.offsetWidth > window.innerWidth - 16) card.style.width = (window.innerWidth - 16) + 'px';
