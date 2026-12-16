@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.48
+// @version      2.0.49
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -713,8 +713,9 @@
           right = '<span class="lf-wait">' + (gap || '暂无') + '</span>';
         }
       }
+      const wt = wxWait(s.ch, s.when, SPOT_V[s.gem]);
       return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
-        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small></div>' +
+        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>' + (s.ch != null ? chLabel(s.ch) : '') + ' · ' + esc(s.team) + ' · 计数 ' + d.n + '</small><div class="lf-wt ' + wt.k + '">' + wt.txt + '</div></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个</span>' + CV + '</div>' +
