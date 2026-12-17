@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.58
+// @version      2.0.59
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -959,10 +959,10 @@
     background:linear-gradient(160deg,#2a3350,#161c2e);color:#f3d27a;font:700 14.5px/1 system-ui,-apple-system,"PingFang SC",sans-serif;
     box-shadow:0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(243,210,122,.28);letter-spacing:.5px}
   .lf-b:active{filter:brightness(1.16)}
-  .lf-wrap{position:fixed;inset:0;z-index:2147482100;display:none;align-items:flex-end;justify-content:flex-end;
+  .lf-wrap{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:2147482100;display:none;align-items:flex-end;justify-content:flex-end;
     padding:14px;pointer-events:none;color:#e9eefb;font:400 14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
   .lf-wrap.on{display:flex}
-  .lf-panel{pointer-events:auto;position:relative;width:min(430px,100%);max-height:min(64vh,640px);display:flex;flex-direction:column;touch-action:none;
+  .lf-panel{pointer-events:auto;position:relative;width:430px;max-width:100%;width:min(430px,100%);max-height:64vh;max-height:min(64vh,640px);display:flex;flex-direction:column;touch-action:none;
     border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.1);
     box-shadow:0 24px 64px rgba(0,0,0,.66);background:
     radial-gradient(120% 60% at 50% 0%,#1a2440 0%,#0b1020 55%,#070b14 100%)}
@@ -1106,7 +1106,7 @@
     btn = document.createElement('button');
     btn.className = 'lf-b';
     btn.textContent = BUTTON;
-    document.documentElement.appendChild(btn);
+    (document.body || document.documentElement).appendChild(btn);
 
     let btx = +pos.bx || 0, bty = +pos.by || 0, bdrag = null, bmoved = false;
     const bplace = () => { btn.style.transform = 'translate(' + btx + 'px,' + bty + 'px)'; };
@@ -1143,7 +1143,7 @@
     panel.innerHTML = '<div class="lf-panel"><div class="lf-top"><h1>抽卡预测</h1>' +
       '<button class="lf-fa" type="button">全部收起</button><button class="lf-x" aria-label="关闭">×</button></div><div class="lf-body"></div>' +
       '<div class="lf-foot">预测基于本地存档 · 拖左上角可调大小</div><div class="lf-rs" title="拖动调整大小"></div></div>';
-    document.documentElement.appendChild(panel);
+    (document.body || document.documentElement).appendChild(panel);
     panel.querySelector('.lf-x').onclick = () => { panel.classList.remove('on'); btn.style.display = ''; };
 
     panel.querySelector('.lf-fa').onclick = () => {
@@ -1237,8 +1237,9 @@
     render();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
-  else build();
+  function safeBuild() { try { build(); } catch (e) { try { console.error('[抽卡预测] build error:', e); } catch (_) {} } }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeBuild);
+  else safeBuild();
 
   window.__pcxlf = { render, readSave, uo, F, fossilInfo, geodeInfo };
 })();
