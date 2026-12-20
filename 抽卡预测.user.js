@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.80
+// @version      2.0.81
 // @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、经验平均值（按当前队伍口径：联盟全队战斗经验/h、单只整轮、实时凰梨果×1.25、当前段位满级轮数、任意地区联盟实测耗时并按击败只数折算全部地区的真实满级时间、最后数据时间（数值稳定后降频采样，同队同速 12 小时缓存）、整章含训练家场均/整轮/满级轮数时间）；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，培育屋监测浮窗（监测 / 预测双标签、蛋序列预测、不吃果/吃果闪蛋对比、4 颗内省果喂法）
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -962,16 +962,33 @@
           if (Math.abs(sec - oldSec) <= Math.max(2, oldSec * 0.04)) {
             all[reg] = { sig: sig, sec: Math.round((oldSec + sec) * 5) / 10, at: now, stable: true };
             localStorage.setItem(XP_PACE_KEY, JSON.stringify(all));
+            xpRetryWait = false;
             return;
           }
         }
       }
       all[reg] = { sig: sig, sec: Math.round(sec * 10) / 10, at: now, stable: false };
       localStorage.setItem(XP_PACE_KEY, JSON.stringify(all));
+      xpRetryWait = false;
     } catch (e) {}
   }
 
-  let xpPaceRaw = null, xpPaceRuns = null, xpPaceT = 0, xpPaceReg = null, xpPaceSig = '', xpPaceEdge = false;
+  function xpPaceReset(o) {
+    try {
+      const all = JSON.parse(localStorage.getItem(XP_PACE_KEY) || '{}') || {};
+      const sig = o ? xpPaceNormSig(xpTeamSig(o)) : '';
+      Object.keys(all).forEach(k => {
+        if (!sig || !all[k] || xpPaceNormSig(all[k].sig) === sig) delete all[k];
+      });
+      localStorage.setItem(XP_PACE_KEY, JSON.stringify(all));
+    } catch (e) {}
+    xpPaceRaw = null; xpPaceRuns = null; xpPaceT = 0; xpPaceReg = null; xpPaceSig = ''; xpPaceEdge = false;
+    xpRetryWait = true;
+    clearTimeout(xpPaceTimer);
+    xpPaceLoop();
+  }
+
+  let xpPaceRaw = null, xpPaceRuns = null, xpPaceT = 0, xpPaceReg = null, xpPaceSig = '', xpPaceEdge = false, xpRetryWait = false, xpPaceTimer = 0;
 
   function xpPaceTick() {
     let raw = null;
@@ -1001,8 +1018,6 @@
       xpPaceRuns = runs; xpPaceT = now; xpPaceEdge = true;
     }
   }
-
-  let xpPaceTimer = 0;
 
   function xpPaceWait() {
     let wait = 15000;
@@ -1123,9 +1138,12 @@
       : '全队已满级';
     const paceTxt = pace && src
       ? '时间按存档实测：' + src.reg + '联盟每章 ' + (Math.round(pace.sec * 10) / 10) + ' 秒，已按击败只数折算全部地区（底部章节同口径），一轮 ' + xpRoundTxt(top.fullSec) + '（数值稳定后缓存 12 小时，换队或变速后自动重测）。'
-      : '时间还没测到：先按 90 秒/章粗估；任意地区联盟循环跑满 2 章后，自动实测并折算全部地区。';
+      : xpRetryWait
+        ? '已清空旧测速：任意地区联盟循环跑满 2 章后自动更新（暂按 90 秒/章粗估）。'
+        : '时间还没测到：先按 90 秒/章粗估；任意地区联盟循环跑满 2 章后，自动实测并折算全部地区。';
     return '<section class="lf-sec lf-sec-xp" data-sec="xp"><div class="lf-sh"><h3>经验平均值</h3><span>' + top.r.reg + '最高 · ' + xpM(top.rate) + '/h</span>' + CV + '</div>' +
       '<div class="lf-xp-best">推荐刷<b>' + top.r.reg + '联盟</b>：全队战斗 <b>' + xpM(top.rate) + '/h</b>；单只整轮 <b>' + xpFmt(top.total) + '</b>，场均 <b>' + xpFmt(top.total / top.r.battles) + '</b>；' + stat + '。<span class="lf-xp-ts">最后数据时间：' + (pace ? xpTimeTxt(pace.at) : '未测速') + '</span></div>' +
+      '<div class="lf-xp-act"><span>' + (xpRetryWait ? '正在重新测试，跑满 2 章后更新' : '测速不准可重新测试') + '</span><button type="button" class="lf-xp-retry">重新测试</button></div>' +
       '<div class="lf-hint">' + buffTxt + '。</div>' +
       '<div class="lf-hint">' + targetTxt + paceTxt + '</div>' +
       '<div class="lf-hint">' + teamTxt + '；只算战斗经验，不含糖果，整轮从第1位连打冠军每只各拿一份。</div>' +
@@ -1297,6 +1315,10 @@
   .lf-xp-best{margin:4px 12px 6px;padding:8px 10px;border-radius:9px;background:linear-gradient(90deg,rgba(243,210,122,.16),rgba(116,224,163,.05));border:1px solid rgba(243,210,122,.36);font-size:11.5px;line-height:1.6;color:#e9dfc8}
   .lf-xp-best b{color:#ffd76a;font-weight:800;font-variant-numeric:tabular-nums}
   .lf-xp-ts{display:inline-block;margin-left:4px;font-size:10px;font-weight:500;color:#8ea2c0;white-space:nowrap}
+  .lf-xp-act{display:flex;align-items:center;gap:8px;margin:0 12px 6px;padding:0 2px}
+  .lf-xp-act span{flex:1;min-width:0;font-size:10px;color:#7386a4;line-height:1.4}
+  .lf-xp-retry{flex:none;padding:5px 10px;border-radius:7px;border:1px solid rgba(243,210,122,.4);background:rgba(243,210,122,.1);color:#f3d27a;font:700 11px/1.2 system-ui,-apple-system,"PingFang SC",sans-serif;letter-spacing:.3px;cursor:pointer;touch-action:manipulation}
+  .lf-xp-retry:active{background:rgba(243,210,122,.22)}
   .lf-xp-g{color:#74e0a3;font-weight:800}
   .lf-xp-off{color:#a9b8d4;font-weight:700}
   .lf-xp-head{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,1.08fr) 46px 58px;gap:3px;padding:0 18px 4px;font-size:9.5px;color:#6f819e;letter-spacing:.2px}
@@ -1416,6 +1438,12 @@
 
     panel.addEventListener('click', e => {
       if (e.target.closest('.lf-expb')) { exportBoss24(); return; }
+      if (e.target.closest('.lf-xp-retry')) {
+        const sv = readSave();
+        xpPaceReset(sv ? sv.o : null);
+        render();
+        return;
+      }
       const sh = e.target.closest('.lf-sh');
       if (!sh) return;
       const sec = sh.closest('.lf-sec');
