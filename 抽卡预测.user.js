@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.64
-// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，培育屋监测浮窗（监测 / 预测双标签、蛋序列预测、下一颗闪光蛋扫描）
+// @version      2.0.67
+// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，培育屋监测浮窗（修复 Mega 形态误识别；监测 / 预测双标签、蛋序列预测、不吃果/吃果闪蛋对比、4 颗内省果喂法）
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -1471,6 +1471,19 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       ".pcxh-nextline .pcxh-nl-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".pcxh-nextline b{color:#9ee6ff}",
       ".pcxh-nextline .pcxh-nl-tag{font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:rgba(120,220,255,.14);color:#9ee6ff;border:1px solid rgba(120,220,255,.35);white-space:nowrap}",
+      ".pcxh-nextline.pcxh-eatline{background:linear-gradient(90deg,rgba(255,196,80,.13),rgba(120,220,255,.06));border-color:rgba(255,196,80,.25)}",
+      ".pcxh-nextline.pcxh-eatline .pcxh-nl-tag{background:rgba(255,196,80,.14);color:#ffd27a;border-color:rgba(255,196,80,.35)}",
+      ".pcxh-plan{margin:0 1px 6px;padding:5px 8px;border-radius:9px;background:rgba(143,240,164,.06);border:1px solid rgba(143,240,164,.2);font-size:10px;color:#c9e8d0;line-height:1.5}",
+      ".pcxh-plan-h{display:flex;justify-content:space-between;gap:5px;color:#a9e6b8;font-weight:800;font-size:10.5px;margin-bottom:2px}",
+      ".pcxh-plan-h small{font-weight:500;color:#8aa696;font-size:9.5px;white-space:nowrap}",
+      ".pcxh-plan-row{display:flex;align-items:center;gap:5px;font-size:10px;color:#dcefe0}",
+      ".pcxh-plan-row span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pcxh-plan-rate{color:#8ff0a4;font-weight:800;white-space:nowrap}",
+      ".pcxh-plan-feed{color:#ffd27a;font-weight:800;white-space:nowrap}",
+      ".pcxh-plan-empty{font-size:10px;color:#8fa899}",
+      ".pcxh-plan-note{color:#8fa899;font-size:9.5px;margin-top:1px}",
+      ".pcxh-tag.pcxh-tfed{background:rgba(143,240,164,.15);color:#9df2af;border-color:rgba(143,240,164,.4)}",
+      ".pcxh-row.pcxh-frow{background:rgba(143,240,164,.07);border-color:rgba(143,240,164,.26)}",
       ".pcxh-empty{color:#9b8cb0;font-size:11.5px;padding:10px 4px;line-height:1.6}",
       ".pcxh-stat{margin:7px 1px 2px;color:#cbbcdd;font-size:10.5px;line-height:1.65;display:flex;flex-wrap:wrap;gap:2px 5px;align-items:center}",
       ".pcxh-stat b{color:#ffd9a0}",
@@ -1647,7 +1660,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     });
   }
 
-  const MON_NAMES = "妙蛙种子,妙蛙草,妙蛙花,小火龙,火恐龙,喷火龙,杰尼龟,卡咪龟,水箭龟,绿毛虫,铁甲蛹,巴大蝶,独角虫,铁壳蛹,大针蜂,波波,比比鸟,大比鸟,小拉达,拉达,烈雀,大嘴雀,阿柏蛇,阿柏怪,皮卡丘,雷丘,穿山鼠,穿山王,尼多兰,尼多娜,尼多后,尼多朗,尼多力诺,尼多王,皮皮,皮可西,六尾,九尾,胖丁,胖可丁,超音蝠,大嘴蝠,走路草,臭臭花,霸王花,派拉斯,派拉斯特,毛球,摩鲁蛾,地鼠,三地鼠,喵喵,猫老大,可达鸭,哥达鸭,猴怪,火暴猴,卡蒂狗,风速狗,蚊香蝌蚪,蚊香君,蚊香泳士,凯西,勇基拉,胡地,腕力,豪力,怪力,喇叭芽,口呆花,大食花,玛瑙水母,毒刺水母,小拳石,隆隆石,隆隆岩,小火马,烈焰马,呆呆兽,呆壳兽,小磁怪,三合一磁怪,大葱鸭,嘟嘟,嘟嘟利,小海狮,白海狮,臭泥,臭臭泥,大舌贝,刺甲贝,鬼斯,鬼斯通,耿鬼,大岩蛇,催眠貘,引梦貘人,大钳蟹,巨钳蟹,霹雳电球,顽皮雷弹,蛋蛋,椰蛋树,卡拉卡拉,嘎啦嘎啦,飞腿郎,快拳郎,大舌头,瓦斯弹,双弹瓦斯,独角犀牛,钻角犀兽,吉利蛋,蔓藤怪,袋兽,墨海马,海刺龙,角金鱼,金鱼王,海星星,宝石海星,魔墙人偶,飞天螳螂,迷唇姐,电击兽,鸭嘴火兽,凯罗斯,肯泰罗,鲤鱼王,暴鲤龙,拉普拉斯,百变怪,伊布,水伊布,雷伊布,火伊布,多边兽,菊石兽,多刺菊石兽,化石盔,镰刀盔,化石翼龙,卡比兽,急冻鸟,闪电鸟,火焰鸟,迷你龙,哈克龙,快龙,超梦,梦幻,菊草叶,月桂叶,大竺葵,火球鼠,火岩鼠,火暴兽,小锯鳄,蓝鳄,大力鳄,尾立,大尾立,咕咕,猫头夜鹰,芭瓢虫,安瓢虫,圆丝蛛,阿利多斯,叉字蝠,灯笼鱼,电灯怪,皮丘,皮宝宝,宝宝丁,波克比,波克基古,天然雀,天然鸟,咩利羊,茸茸羊,电龙,美丽花,玛力露,玛力露丽,树才怪,蚊香蛙皇,毽子草,毽子花,毽子棉,长尾怪手,向日种子,向日花怪,蜻蜻蜓,乌波,沼王,太阳伊布,月亮伊布,黑暗鸦,呆呆王,梦妖,未知图腾,果然翁,麒麟奇,榛果球,佛烈托斯,土龙弟弟,天蝎,大钢蛇,布鲁,布鲁皇,千针鱼,巨钳螳螂,壶壶,赫拉克罗斯,狃拉,熊宝宝,圈圈熊,熔岩虫,熔岩蜗牛,小山猪,长毛猪,太阳珊瑚,铁炮鱼,章鱼桶,信使鸟,巨翅飞鱼,盔甲鸟,戴鲁比,黑鲁加,刺龙王,小小象,顿甲,多边兽２型,惊角鹿,图图犬,无畏小子,战舞郎,迷唇娃,电击怪,鸭嘴宝宝,大奶罐,幸福蛋,雷公,炎帝,水君,幼基拉斯,沙基拉斯,班基拉斯,洛奇亚,凤王,时拉比,木守宫,森林蜥蜴,蜥蜴王,火稚鸡,力壮鸡,火焰鸡,水跃鱼,沼跃鱼,巨沼怪,土狼犬,大狼犬,蛇纹熊,直冲熊,刺尾虫,甲壳茧,狩猎凤蝶,盾甲茧,毒粉蛾,莲叶童子,莲帽小童,乐天河童,橡实果,长鼻叶,狡猾天狗,傲骨燕,大王燕,长翅鸥,大嘴鸥,拉鲁拉丝,奇鲁莉安,沙奈朵,溜溜糖球,雨翅蛾,蘑蘑菇,斗笠菇,懒人獭,过动猿,请假王,土居忍士,铁面忍者,脱壳忍者,咕妞妞,吼爆弹,爆音怪,幕下力士,铁掌力士,露力丽,朝北鼻,向尾喵,优雅猫,勾魂眼,大嘴娃,可可多拉,可多拉,波士可多拉,玛沙那,恰雷姆,落雷兽,雷电兽,正电拍拍,負电拍拍,电萤虫,甜甜萤,毒蔷薇,溶食兽,吞食兽,利牙鱼,巨牙鲨,吼吼鲸,吼鲸王,呆火驼,喷火驼,煤炭龟,跳跳猪,噗噗猪,晃晃斑,大颚蚁,超音波幼虫,沙漠蜻蜓,刺球仙人掌,梦歌仙人掌,青绵鸟,七夕青鸟,猫鼬斩,饭匙蛇,月石,太阳岩,泥泥鳅,鲶鱼王,龙虾小兵,铁螯龙虾,天秤偶,念力土偶,触手百合,摇篮百合,太古羽虫,太古盔甲,丑丑鱼,美纳斯,飘浮泡泡,变隐龙,怨影娃娃,诅咒娃娃,夜巡灵,彷徨夜灵,热带龙,风铃铃,阿勃梭鲁,小果然,雪童子,冰鬼护,海豹球,海魔狮,帝牙海狮,珍珠贝,猎斑鱼,樱花鱼,古空棘鱼,爱心鱼,宝贝龙,甲壳龙,暴飞龙,铁哑铃,金属怪,巨金怪,雷吉洛克,雷吉艾斯,雷吉斯奇鲁,拉帝亚斯,拉帝欧斯,盖欧卡,固拉多,烈空坐,基拉祈,代欧奇希斯,草苗龟,树林龟,土台龟,小火焰猴,猛火猴,烈焰猴,波加曼,波皇子,帝王拿波,姆克儿,姆克鸟,姆克鹰,大牙狸,大尾狸,圆法师,音箱蟀,小猫怪,勒克猫,伦琴猫,含羞苞,罗丝雷朵,头盖龙,战槌龙,盾甲龙,护城龙,结草儿,结草贵妇,绅士蛾,三蜜蜂,蜂女王,帕奇利兹,泳圈鼬,浮潜鼬,樱花宝,樱花儿,无壳海兔,海兔兽,双尾怪手,飘飘球,随风球,卷卷耳,长耳兔,梦妖魔,乌鸦头头,魅力喵,东施喵,铃铛响,臭鼬噗,坦克臭鼬,铜镜怪,青铜钟,盆才怪,魔尼尼,小福蛋,聒噪鸟,花岩怪,圆陆鲨,尖牙陆鲨,烈咬陆鲨,小卡比兽,利欧路,路卡利欧,沙河马,河马兽,钳尾蝎,龙王蝎,不良蛙,毒骷蛙,尖牙笼,荧光鱼,霓虹鱼,小球飞鱼,雪笠怪,暴雪王,玛狃拉,自爆磁怪,大舌舔,超甲狂犀,巨蔓藤,电击魔兽,鸭嘴炎兽,波克基斯,远古巨蜓,叶伊布,冰伊布,天蝎王,象牙猪,多边兽乙型,艾路雷朵,大朝北鼻,黑夜魔灵,雪妖女,洛托姆,由克希,艾姆利多,亚克诺姆,帝牙卢卡,帕路奇亚,席多蓝恩,雷吉奇卡斯,骑拉帝纳,克雷色利亚,霏欧纳,玛纳霏,达克莱伊,谢米,阿尔宙斯,比克提尼,藤藤蛇,青藤蛇,君主蛇,暖暖猪,炒炒猪,炎武王,水水獭,双刃丸,大剑鬼,探探鼠,步哨鼠,小约克,哈约克,长毛狗,扒手猫,酷豹,花椰猴,花椰猿,爆香猴,爆香猿,冷水猴,冷水猿,食梦梦,梦梦蚀,豆豆鸽,咕咕鸽,高傲雉鸡,斑斑马,雷电斑马,石丸子,地幔岩,庞岩怪,滚滚蝙蝠,心蝙蝠,螺钉地鼠,龙头地鼠,差不多娃娃,搬运小匠,铁骨土人,修建老匠,圆蝌蚪,蓝蟾蜍,蟾蜍王,投摔鬼,打击鬼,虫宝包,宝包茧,保姆虫,百足蜈蚣,车轮球,蜈蚣王,木棉球,风妖精,百合根娃娃,裙儿小姐,野蛮鲈鱼,黑眼鳄,混混鳄,流氓鳄,火红不倒翁,达摩狒狒,沙铃仙人掌,石居蟹,岩殿居蟹,滑滑小子,头巾混混,象征鸟,哭哭面具,迭失棺,原盖海龟,肋骨海龟,始祖小鸟,始祖大鸟,破破袋,灰尘山,索罗亚,索罗亚克,泡沫栗鼠,奇诺栗鼠,哥德宝宝,哥德小童,哥德小姐,单卵细胞球,双卵细胞球,人造细胞卵,鸭宝宝,舞天鹅,迷你冰,多多冰,双倍多多冰,四季鹿,萌芽鹿,电飞鼠,盖盖虫,骑士蜗牛,哎呀球菇,败露球菇,轻飘飘,胖嘟嘟,保姆曼波,电电虫,电蜘蛛,种子铁球,坚果哑铃,齿轮儿,齿轮组,齿轮怪,麻麻小鱼,麻麻鳗,麻麻鳗鱼王,小灰怪,大宇怪,烛光灵,灯火幽灵,水晶灯火灵,牙牙,斧牙龙,双斧战龙,喷嚏熊,冻原熊,几何雪花,小嘴蜗,敏捷虫,泥巴鱼,功夫鼬,师父鼬,赤面龙,泥偶小人,泥偶巨人,驹刀小兵,劈斩司令,爆炸头水牛,毛头小鹰,勇士雄鹰,秃鹰丫头,秃鹰娜,熔蚁兽,铁蚁,单首龙,双首暴龙,三首恶龙,燃烧虫,火神蛾,勾帕路翁,代拉基翁,毕力吉翁,龙卷云,雷电云,莱希拉姆,捷克罗姆,土地云,酋雷姆,凯路迪欧,美洛耶塔,盖诺赛克特".split(",");
+  const MON_NAMES = "妙蛙种子,妙蛙草,妙蛙花,小火龙,火恐龙,喷火龙,杰尼龟,卡咪龟,水箭龟,绿毛虫,铁甲蛹,巴大蝶,独角虫,铁壳蛹,大针蜂,波波,比比鸟,大比鸟,小拉达,拉达,烈雀,大嘴雀,阿柏蛇,阿柏怪,皮卡丘,雷丘,穿山鼠,穿山王,尼多兰,尼多娜,尼多后,尼多朗,尼多力诺,尼多王,皮皮,皮可西,六尾,九尾,胖丁,胖可丁,超音蝠,大嘴蝠,走路草,臭臭花,霸王花,派拉斯,派拉斯特,毛球,摩鲁蛾,地鼠,三地鼠,喵喵,猫老大,可达鸭,哥达鸭,猴怪,火暴猴,卡蒂狗,风速狗,蚊香蝌蚪,蚊香君,蚊香泳士,凯西,勇基拉,胡地,腕力,豪力,怪力,喇叭芽,口呆花,大食花,玛瑙水母,毒刺水母,小拳石,隆隆石,隆隆岩,小火马,烈焰马,呆呆兽,呆壳兽,小磁怪,三合一磁怪,大葱鸭,嘟嘟,嘟嘟利,小海狮,白海狮,臭泥,臭臭泥,大舌贝,刺甲贝,鬼斯,鬼斯通,耿鬼,大岩蛇,催眠貘,引梦貘人,大钳蟹,巨钳蟹,霹雳电球,顽皮雷弹,蛋蛋,椰蛋树,卡拉卡拉,嘎啦嘎啦,飞腿郎,快拳郎,大舌头,瓦斯弹,双弹瓦斯,独角犀牛,钻角犀兽,吉利蛋,蔓藤怪,袋兽,墨海马,海刺龙,角金鱼,金鱼王,海星星,宝石海星,魔墙人偶,飞天螳螂,迷唇姐,电击兽,鸭嘴火兽,凯罗斯,肯泰罗,鲤鱼王,暴鲤龙,拉普拉斯,百变怪,伊布,水伊布,雷伊布,火伊布,多边兽,菊石兽,多刺菊石兽,化石盔,镰刀盔,化石翼龙,卡比兽,急冻鸟,闪电鸟,火焰鸟,迷你龙,哈克龙,快龙,超梦,梦幻,菊草叶,月桂叶,大竺葵,火球鼠,火岩鼠,火暴兽,小锯鳄,蓝鳄,大力鳄,尾立,大尾立,咕咕,猫头夜鹰,芭瓢虫,安瓢虫,圆丝蛛,阿利多斯,叉字蝠,灯笼鱼,电灯怪,皮丘,皮宝宝,宝宝丁,波克比,波克基古,天然雀,天然鸟,咩利羊,茸茸羊,电龙,美丽花,玛力露,玛力露丽,树才怪,蚊香蛙皇,毽子草,毽子花,毽子棉,长尾怪手,向日种子,向日花怪,蜻蜻蜓,乌波,沼王,太阳伊布,月亮伊布,黑暗鸦,呆呆王,梦妖,未知图腾,果然翁,麒麟奇,榛果球,佛烈托斯,土龙弟弟,天蝎,大钢蛇,布鲁,布鲁皇,千针鱼,巨钳螳螂,壶壶,赫拉克罗斯,狃拉,熊宝宝,圈圈熊,熔岩虫,熔岩蜗牛,小山猪,长毛猪,太阳珊瑚,铁炮鱼,章鱼桶,信使鸟,巨翅飞鱼,盔甲鸟,戴鲁比,黑鲁加,刺龙王,小小象,顿甲,多边兽２型,惊角鹿,图图犬,无畏小子,战舞郎,迷唇娃,电击怪,鸭嘴宝宝,大奶罐,幸福蛋,雷公,炎帝,水君,幼基拉斯,沙基拉斯,班基拉斯,洛奇亚,凤王,时拉比,木守宫,森林蜥蜴,蜥蜴王,火稚鸡,力壮鸡,火焰鸡,水跃鱼,沼跃鱼,巨沼怪,土狼犬,大狼犬,蛇纹熊,直冲熊,刺尾虫,甲壳茧,狩猎凤蝶,盾甲茧,毒粉蛾,莲叶童子,莲帽小童,乐天河童,橡实果,长鼻叶,狡猾天狗,傲骨燕,大王燕,长翅鸥,大嘴鸥,拉鲁拉丝,奇鲁莉安,沙奈朵,溜溜糖球,雨翅蛾,蘑蘑菇,斗笠菇,懒人獭,过动猿,请假王,土居忍士,铁面忍者,脱壳忍者,咕妞妞,吼爆弹,爆音怪,幕下力士,铁掌力士,露力丽,朝北鼻,向尾喵,优雅猫,勾魂眼,大嘴娃,可可多拉,可多拉,波士可多拉,玛沙那,恰雷姆,落雷兽,雷电兽,正电拍拍,負电拍拍,电萤虫,甜甜萤,毒蔷薇,溶食兽,吞食兽,利牙鱼,巨牙鲨,吼吼鲸,吼鲸王,呆火驼,喷火驼,煤炭龟,跳跳猪,噗噗猪,晃晃斑,大颚蚁,超音波幼虫,沙漠蜻蜓,刺球仙人掌,梦歌仙人掌,青绵鸟,七夕青鸟,猫鼬斩,饭匙蛇,月石,太阳岩,泥泥鳅,鲶鱼王,龙虾小兵,铁螯龙虾,天秤偶,念力土偶,触手百合,摇篮百合,太古羽虫,太古盔甲,丑丑鱼,美纳斯,飘浮泡泡,变隐龙,怨影娃娃,诅咒娃娃,夜巡灵,彷徨夜灵,热带龙,风铃铃,阿勃梭鲁,小果然,雪童子,冰鬼护,海豹球,海魔狮,帝牙海狮,珍珠贝,猎斑鱼,樱花鱼,古空棘鱼,爱心鱼,宝贝龙,甲壳龙,暴飞龙,铁哑铃,金属怪,巨金怪,雷吉洛克,雷吉艾斯,雷吉斯奇鲁,拉帝亚斯,拉帝欧斯,盖欧卡,固拉多,烈空坐,基拉祈,代欧奇希斯,草苗龟,树林龟,土台龟,小火焰猴,猛火猴,烈焰猴,波加曼,波皇子,帝王拿波,姆克儿,姆克鸟,姆克鹰,大牙狸,大尾狸,圆法师,音箱蟀,小猫怪,勒克猫,伦琴猫,含羞苞,罗丝雷朵,头盖龙,战槌龙,盾甲龙,护城龙,结草儿,结草贵妇,绅士蛾,三蜜蜂,蜂女王,帕奇利兹,泳圈鼬,浮潜鼬,樱花宝,樱花儿,无壳海兔,海兔兽,双尾怪手,飘飘球,随风球,卷卷耳,长耳兔,梦妖魔,乌鸦头头,魅力喵,东施喵,铃铛响,臭鼬噗,坦克臭鼬,铜镜怪,青铜钟,盆才怪,魔尼尼,小福蛋,聒噪鸟,花岩怪,圆陆鲨,尖牙陆鲨,烈咬陆鲨,小卡比兽,利欧路,路卡利欧,沙河马,河马兽,钳尾蝎,龙王蝎,不良蛙,毒骷蛙,尖牙笼,荧光鱼,霓虹鱼,小球飞鱼,雪笠怪,暴雪王,玛狃拉,自爆磁怪,大舌舔,超甲狂犀,巨蔓藤,电击魔兽,鸭嘴炎兽,波克基斯,远古巨蜓,叶伊布,冰伊布,天蝎王,象牙猪,多边兽乙型,艾路雷朵,大朝北鼻,黑夜魔灵,雪妖女,洛托姆,由克希,艾姆利多,亚克诺姆,帝牙卢卡,帕路奇亚,席多蓝恩,雷吉奇卡斯,骑拉帝纳,克雷色利亚,霏欧纳,玛纳霏,达克莱伊,谢米,阿尔宙斯,比克提尼,藤藤蛇,青藤蛇,君主蛇,暖暖猪,炒炒猪,炎武王,水水獭,双刃丸,大剑鬼,探探鼠,步哨鼠,小约克,哈约克,长毛狗,扒手猫,酷豹,花椰猴,花椰猿,爆香猴,爆香猿,冷水猴,冷水猿,食梦梦,梦梦蚀,豆豆鸽,咕咕鸽,高傲雉鸡,斑斑马,雷电斑马,石丸子,地幔岩,庞岩怪,滚滚蝙蝠,心蝙蝠,螺钉地鼠,龙头地鼠,差不多娃娃,搬运小匠,铁骨土人,修建老匠,圆蝌蚪,蓝蟾蜍,蟾蜍王,投摔鬼,打击鬼,虫宝包,宝包茧,保姆虫,百足蜈蚣,车轮球,蜈蚣王,木棉球,风妖精,百合根娃娃,裙儿小姐,野蛮鲈鱼,黑眼鳄,混混鳄,流氓鳄,火红不倒翁,达摩狒狒,沙铃仙人掌,石居蟹,岩殿居蟹,滑滑小子,头巾混混,象征鸟,哭哭面具,迭失棺,原盖海龟,肋骨海龟,始祖小鸟,始祖大鸟,破破袋,灰尘山,索罗亚,索罗亚克,泡沫栗鼠,奇诺栗鼠,哥德宝宝,哥德小童,哥德小姐,单卵细胞球,双卵细胞球,人造细胞卵,鸭宝宝,舞天鹅,迷你冰,多多冰,双倍多多冰,四季鹿,萌芽鹿,电飞鼠,盖盖虫,骑士蜗牛,哎呀球菇,败露球菇,轻飘飘,胖嘟嘟,保姆曼波,电电虫,电蜘蛛,种子铁球,坚果哑铃,齿轮儿,齿轮组,齿轮怪,麻麻小鱼,麻麻鳗,麻麻鳗鱼王,小灰怪,大宇怪,烛光灵,灯火幽灵,水晶灯火灵,牙牙,斧牙龙,双斧战龙,喷嚏熊,冻原熊,几何雪花,小嘴蜗,敏捷虫,泥巴鱼,功夫鼬,师父鼬,赤面龙,泥偶小人,泥偶巨人,驹刀小兵,劈斩司令,爆炸头水牛,毛头小鹰,勇士雄鹰,秃鹰丫头,秃鹰娜,熔蚁兽,铁蚁,单首龙,双首暴龙,三首恶龙,燃烧虫,火神蛾,勾帕路翁,代拉基翁,毕力吉翁,龙卷云,雷电云,莱希拉姆,捷克罗姆,土地云,酋雷姆,凯路迪欧,美洛耶塔,盖诺赛克特,哈力栗,胖胖哈力,布里卡隆,火狐狸,长尾火狐,妖火红狐,呱呱泡蛙,呱头蛙,甲贺忍蛙,掘掘兔,掘地兔,小箭雀,火箭雀,烈箭鹰,粉蝶虫,粉蝶蛹,彩粉蝶,小狮狮,火炎狮,花蓓蓓,花叶蒂,花洁夫人,坐骑小羊,坐骑山羊,顽皮熊猫,霸道熊猫,多丽米亚,妙喵,超能妙喵,独剑鞘,双剑鞘,坚盾剑怪,粉香奴,芳香精,绵绵泡芙,胖甜妮,好啦鱿,乌贼王,龟脚脚,龟足巨铠,垃垃藻,毒藻龙,铁臂枪虾,钢炮臂虾,伞电蜥,光电伞蜥,宝宝暴龙,怪颚龙,冰雪龙,冰雪巨龙,仙子伊布,摔角鹰人,咚咚鼠,小碎钻,黏黏宝,黏美儿,黏美龙,钥匙圈,小木灵,朽木妖,南瓜精,南瓜怪人,冰宝,冰岩怪,嗡蝠,音波龙,哲尔尼亚斯,伊裴尔塔尔,基格尔德,蒂安希,胡帕,波尔凯尼恩".split(",");
   const LEGEND_B = [144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,638,639,640,641,642,643,644,645,646,647,648,649,716,717,718,719,720,721];
   const NO_EGG_B = [137, 442, 479, 47901, 47902, 47903, 47904, 47905, 556, 707];
   const LAYS_B = { 490: 489, 489: 489 };
@@ -1666,6 +1679,10 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     17201: "尖刺皮丘"
   };
 
+  const FORM_BASE = {70031:3,70061:6,70062:6,70091:9,70151:15,70181:18,70651:65,70801:80,70941:94,71151:115,71271:127,71301:130,71421:142,71501:150,71502:150,71811:181,72081:208,72121:212,72141:214,72291:229,72481:248,72541:254,72571:257,72601:260,72821:282,73021:302,73031:303,73061:306,73081:308,73101:310,73191:319,73231:334,73341:354,73541:359,73591:362,73621:373,73731:376,73761:380,73801:380,73811:381,73821:382,73831:383,73841:384,74281:445,74451:448,74481:460,74601:475,74751:531,75311:719,77191:719,71001:710,71002:710,71003:710,71101:711,71102:711,71103:711,72001:720,90025:25,90225:25};
+  const MEGA_IDS = [70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191];
+  const MEGA_SUF = {70061:"X",70062:"Y",71501:"X",71502:"Y"};
+
   const mname = (id) => MON_NAMES[+id - 1] || ("#" + id);
   const nm = (id) => FORM_N[id] || mname(id);
 
@@ -1681,7 +1698,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     try { localStorage.setItem(HM_KEY, JSON.stringify(st)); } catch (e) {}
   }
   function hmClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-  function hmSpId(id) { id = +id || 0; return id > 10000 ? Math.floor(id / 100) : id; }
+  function hmSpId(id) { id = +id || 0; if (FORM_BASE[id] != null) return FORM_BASE[id]; return id > 10000 ? Math.floor(id / 100) : id; }
   function hmEsc(v) { return String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
   function hroll(seed, k, salt) { return uo(seed + "|egg|" + k + "|" + salt); }
 
@@ -1702,7 +1719,10 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   }
   function hmMonName(mon) {
     const id = +mon.id || 0;
-    return FORM_N[id] || mname(hmSpId(id));
+    if (FORM_N[id]) return FORM_N[id];
+    if (MEGA_IDS.indexOf(id) >= 0) return "超级" + mname(FORM_BASE[id] || hmSpId(id)) + (MEGA_SUF[id] || "");
+    if (FORM_BASE[id] != null) return mname(FORM_BASE[id]);
+    return mname(hmSpId(id));
   }
   function hmDur(ms) {
     ms = Math.max(0, ms);
@@ -1782,6 +1802,19 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     return { k: k, slot: pick.slot, parentName: hmMonName(mon), eggName: nm(eggId), shinyParent: shinyParent, shiny: shiny, rate: rate, bx: useBx };
   }
 
+  function hmScanNext(seed, cands, laid, bxStart) {
+    let b = bxStart;
+    for (let i = 0; i < 20000; i++) {
+      const k = laid + i;
+      const pick = cands[Math.floor(hroll(seed, k, 1) * cands.length)] || cands[0];
+      let useBx = false;
+      if (b > 0) { useBx = true; b--; }
+      const rate = (pick.mon.shiny ? 1 / 16 : 1 / 512) * (useBx ? 2 : 1);
+      if (hroll(seed, k, 0) < rate) { const r = hmMakeRow(seed, pick, k, useBx); r.idx = i + 1; return r; }
+    }
+    return null;
+  }
+
   function hmData(s) {
     const o = s.o || {}, p = o.pension || {};
     const raw = Array.isArray(p.mons) ? p.mons : [];
@@ -1805,43 +1838,63 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
         rows.push(hmMakeRow(s.seed, pick, k, useBx));
       }
     }
-    let next = null;
+    let next = null, nextNo = null;
+    const flips = [];
     if (cands.length) {
-      let b2 = bx0;
-      for (let i = 0; i < 20000; i++) {
+      nextNo = hmScanNext(s.seed, cands, laid, 0);
+      next = hmScanNext(s.seed, cands, laid, bx0);
+      for (let i = Math.max(0, bx0); i < 4; i++) {
         const k = laid + i;
         const pick = cands[Math.floor(hroll(s.seed, k, 1) * cands.length)] || cands[0];
-        let useBx = false;
-        if (b2 > 0) { useBx = true; b2--; }
-        const rate = (pick.mon.shiny ? 1 / 16 : 1 / 512) * (useBx ? 2 : 1);
-        if (hroll(s.seed, k, 0) < rate) {
-          next = hmMakeRow(s.seed, pick, k, useBx);
-          next.idx = i + 1;
-          break;
-        }
+        const base = pick.mon.shiny ? 1 / 16 : 1 / 512;
+        const h = hroll(s.seed, k, 0);
+        if (h < base || h >= base * 2) continue;
+        const r = hmMakeRow(s.seed, pick, k, true);
+        r.idx = i + 1;
+        r.baseRate = base;
+        r.feedNow = i + 1 - bx0;
+        flips.push(r);
       }
     }
-    return { raw: raw, cands: cands, laid: laid, bx: bx0, rows: rows, next: next, hatched: statsH, stats: hmObsStats(s) };
+    return { raw: raw, cands: cands, laid: laid, bx: bx0, rows: rows, next: next, nextNo: nextNo, flips: flips, hatched: statsH, stats: hmObsStats(s) };
   }
 
   function hmPredHtml(s, d) {
-    const bxTxt = d.bx > 0 ? '靛莓果 ' + d.bx + '/4 · 前' + d.bx + '颗×2' : '随亲代自动重算';
+    const bxTxt = d.bx > 0 ? '靛莓果 ' + d.bx + '/4 · 前' + d.bx + '颗×2' : '靛莓果 0/4 · 无加成';
+    const flipMap = {};
+    d.flips.forEach(f => { flipMap[f.k] = 1; });
     let html = '<div class="pcxh-tit">蛋序列预测 · 接下来 10 颗 <small>' + bxTxt + '</small></div>';
     if (!d.cands.length) {
       html += '<div class="pcxh-empty">培育屋里没有能下蛋的亲代（百变怪、传说、无蛋种都不下蛋）。</div>';
     } else {
-      if (d.next) {
-        html += '<div class="pcxh-nextline" title="沿当前配队和靛莓果余量往后逐颗推算，找到最近一颗必闪的蛋"><span class="pcxh-nl-txt">下一颗闪蛋：第<b>' + d.next.idx + '</b>颗 · k=' + d.next.k + ' · ' + d.next.slot + '号位 ' + hmEsc(d.next.parentName) + '→' + hmEsc(d.next.eggName) + '</span><span class="pcxh-nl-tag">' + hmRateTxt(d.next.rate) + '</span></div>';
+      if (d.nextNo) {
+        html += '<div class="pcxh-nextline" title="假设完全不吃靛莓果，沿当前配队往后推算第一颗必闪蛋"><span class="pcxh-nl-txt">不吃果：第<b>' + d.nextNo.idx + '</b>颗 · k=' + d.nextNo.k + ' · ' + d.nextNo.slot + '号位 ' + hmEsc(d.nextNo.parentName) + '→' + hmEsc(d.nextNo.eggName) + '</span><span class="pcxh-nl-tag">' + hmRateTxt(d.nextNo.rate) + '</span></div>';
       } else {
-        html += '<div class="pcxh-nextline"><span class="pcxh-nl-txt">接下来 20000 颗蛋里没有闪光</span></div>';
+        html += '<div class="pcxh-nextline"><span class="pcxh-nl-txt">不吃果：20000 颗内没有闪光</span></div>';
+      }
+      if (d.next) {
+        html += '<div class="pcxh-nextline pcxh-eatline" title="按当前存的靛莓果 ' + d.bx + '/4 自动消耗，往后推算第一颗必闪蛋"><span class="pcxh-nl-txt">吃果子(' + d.bx + '/4)：第<b>' + d.next.idx + '</b>颗 · k=' + d.next.k + ' · ' + d.next.slot + '号位 ' + hmEsc(d.next.parentName) + '→' + hmEsc(d.next.eggName) + '</span><span class="pcxh-nl-tag">' + hmRateTxt(d.next.rate) + '</span></div>';
+      } else {
+        html += '<div class="pcxh-nextline pcxh-eatline"><span class="pcxh-nl-txt">吃果子(' + d.bx + '/4)：20000 颗内没有闪光</span></div>';
+      }
+      html += '<div class="pcxh-plan"><div class="pcxh-plan-h">省果喂法 <small>只看接下来 4 颗 · 差一点再喂</small></div>';
+      if (d.flips.length) {
+        d.flips.forEach(f => {
+          html += '<div class="pcxh-plan-row"><span>第<b>' + f.idx + '</b>颗 k=' + f.k + '</span><span>' + f.slot + '号位 ' + hmEsc(f.parentName) + '→' + hmEsc(f.eggName) + '</span><span class="pcxh-plan-feed">喂' + f.feedNow + '颗</span><span class="pcxh-plan-rate">' + hmRateTxt(f.baseRate) + '→' + hmRateTxt(f.baseRate * 2) + '</span></div>';
+        });
+        html += '<div class="pcxh-plan-note">现喂对应颗数；靛莓果会被接下来每颗蛋依次消耗</div></div>';
+      } else {
+        html += '<div class="pcxh-plan-empty">接下来 4 颗里没有值得喂的蛋，别浪费果子</div></div>';
       }
       html += '<div class="pcxh-seq">';
       d.rows.forEach(r => {
-        const nr = d.next && d.next.k === r.k ? ' pcxh-nrow' : '';
+        const isFlip = !!flipMap[r.k] && !r.shiny;
+        const nr = (d.next && d.next.k === r.k ? ' pcxh-nrow' : '') + (isFlip ? ' pcxh-frow' : '');
         html += '<div class="pcxh-row' + nr + '"><span class="pcxh-rk">k=' + r.k + '</span><span class="pcxh-rs">' + r.slot + '号位</span><span class="pcxh-rp">' + hmEsc(r.parentName) + '→' + hmEsc(r.eggName) + '</span><span class="pcxh-tags">';
         if (r.shinyParent) html += '<span class="pcxh-tag" title="来自闪光亲代，本颗基础异色率 1/16' + (r.bx ? '；靛莓果加成中 ×2' : '') + '">闪光亲代 ' + hmRateTxt(r.rate) + '</span>';
         else html += '<span class="pcxh-tag pcxh-trate" title="来自普通亲代，本颗基础异色率 1/512' + (r.bx ? '；靛莓果加成中 ×2' : '') + '">异色 ' + hmRateTxt(r.rate) + '</span>';
         if (r.shiny) html += '<span class="pcxh-tag pcxh-tsh" title="按存档种子的固定蛋序列算出，本颗孵出即为闪光">★闪光</span>';
+        else if (isFlip) html += '<span class="pcxh-tag pcxh-tfed" title="这颗目前不闪，但在它下出来前喂 1 颗靛莓果就会翻盘变闪">★喂果</span>';
         html += '</span></div>';
       });
       html += '</div>';
@@ -1926,7 +1979,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   function buildHmWin() {
     if (eggWin) return;
     const st = hmState();
-    const w = Math.max(230, +st.w || 322), h = Math.max(180, +st.h || 514);
+    const w = Math.max(230, +st.w || 322), h = Math.max(180, +st.h || 644);
     eggWin = document.createElement("div");
     eggWin.className = "pcx-eggwin";
     eggWin.style.width = w + "px";
