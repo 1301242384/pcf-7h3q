@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.67
-// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，培育屋监测浮窗（修复 Mega 形态误识别；监测 / 预测双标签、蛋序列预测、不吃果/吃果闪蛋对比、4 颗内省果喂法）
+// @version      2.0.80
+// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、经验平均值（按当前队伍口径：联盟全队战斗经验/h、单只整轮、实时凰梨果×1.25、当前段位满级轮数、任意地区联盟实测耗时并按击败只数折算全部地区的真实满级时间、最后数据时间（数值稳定后降频采样，同队同速 12 小时缓存）、整章含训练家场均/整轮/满级轮数时间）；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，培育屋监测浮窗（监测 / 预测双标签、蛋序列预测、不吃果/吃果闪蛋对比、4 颗内省果喂法）
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -21,7 +21,7 @@
 
   const SAVE_KEY = 'gachamon-save-v1';
   const GN = [24348, 41597, 15337, 49222];
-  const MEGA_GEM = 0.03, MEGA_SHINY = 0.1, MEGA_EVENT = 0.075, SHINY_FIRST = 0.1, SPOT_RATE = 0.01, SPOT_GAP = 15, SPOT_PITY_FROM = 35, SPOT_PITY_STEP = 0.005, DROP_PITY_STEP = 0.005, DROP_PITY_FROM = { 0.01: 100, 0.015: 75, 0.03: 50 }, GEODE_PITY_FROM = 10, GEODE_PITY_STEP = 0.025;
+  const MEGA_GEM = 0.03, MEGA_SHINY = 0.1, MEGA_EVENT = 0.075, SHINY_FIRST = 0.1, SPOT_RATE = 0.01, SPOT_GAP = 15, SPOT_PITY_FROM = 35, SPOT_PITY_STEP = 0.005, DROP_PITY_STEP = 0.005, DROP_PITY_FROM = { 0.01: 100, 0.015: 75, 0.03: 50 };
   const SHINY_RATE = 1 / 2048;
   const ART = 'https://pokecatch-online.app/assets/';
 
@@ -812,105 +812,326 @@
       '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + rows + '</div></section>';
   }
 
-  const FOSSIL_REGS = ['kanto', 'hoenn', 'sinnoh', 'unova', 'kalos'];
-  const GEODE_GEMS = [
-    { key: 'aerodactylite', name: '化石翼龙石' },
-    { key: 'steelixite', name: '大钢蛇石' },
-    { key: 'sablenite', name: '勾魂眼石' }
+  const XP_LEAGUE = [
+    { reg: '关都', key: 'kanto', total: 1091659, ko: 80, battles: 5 },
+    { reg: '城都', key: 'johto', total: 1018256, ko: 80, battles: 5 },
+    { reg: '合众', key: 'unova', total: 1104387, ko: 88, battles: 6 },
+    { reg: '丰缘', key: 'hoenn', total: 937909, ko: 80, battles: 5 },
+    { reg: '神奥', key: 'sinnoh', total: 904600, ko: 76, battles: 5 },
+    { reg: '卡洛斯', key: 'kalos', total: 894625, ko: 76, battles: 5 }
+  ];
+  const XP_PACE_KEY = 'pcxlf-xp-pace-v1';
+  const XP_FALLBACK_SEC = 90;
+  const XP_PACE_TTL = 12 * 3600 * 1000;
+
+  const XP_WILD = [
+    { reg: '神奥', ch: '严酷山', lv: '90–99', wild: 17, trainers: 13, battles: 31.1, kos: 50.1, total: 332350 },
+    { reg: '卡洛斯', ch: '打败联盟后', lv: '94–99', wild: 12, trainers: 13, battles: 26.2, kos: 47.8, total: 327275 },
+    { reg: '城都', ch: '白银山', lv: '90–99', wild: 15, trainers: 7, battles: 23, kos: 36.5, total: 212970 },
+    { reg: '合众', ch: '巨人洞窟', lv: '90–99', wild: 15, trainers: 10, battles: 26.2, kos: 42, total: 267448 }
   ];
 
-  function regDone(o, reg) {
-    const r = DEX_RANGE[reg], dex = o.dex || {};
-    let have = 0;
-    for (let i = r[0]; i <= r[1]; i++) if (dex[i]) have++;
-    return { done: have >= r[1] - r[0] + 1, have, total: r[1] - r[0] + 1 };
+  const XP_GROWTH = Math.pow(40, 1 / 104);
+  const XP_REG_MULT = { kanto: 1, johto: 1.25, hoenn: 1.25, sinnoh: 1.35, unova: 1.35, kalos: 1.35 };
+
+  function xpFmt(n) {
+    return Math.round(n).toLocaleString('en-US');
   }
 
-  function fossilInfo(seed, o) {
-    const start = Number.isFinite(+o.fossilN) ? Math.max(0, Math.floor(+o.fossilN)) : 0;
-    const full = [], miss = [];
-    FOSSIL_REGS.forEach(reg => {
-      const d = regDone(o, reg);
-      if (d.done) full.push(reg); else miss.push({ reg, have: d.have, total: d.total });
+  function xpBuff(o) {
+    const b = o && o.buffs && o.buffs.xp;
+    const until = b ? (+b.until || 0) : 0;
+    const active = !!b && b.key === 'pinap-berry' && until > Date.now() && !(b.side === 'from' && o.link && o.link.side === 'to');
+    return { active: active, mult: active ? 1.25 : 1, left: Math.max(0, until - Date.now()) };
+  }
+
+  function xpLeftTxt(ms) {
+    const m = Math.max(0, Math.ceil(ms / 60000));
+    const h = Math.floor(m / 60), r = m % 60;
+    return h ? h + '时' + (r ? r + '分' : '') : r + '分';
+  }
+
+  function xpNext(level, rank, mult) {
+    const L = Math.max(1, Math.min(100, +level || 1));
+    const base = Math.floor(0.8 * Math.pow(L, 2.4) + 10);
+    return Math.floor(base * Math.pow(XP_GROWTH, Math.max(0, L - 10)) * 3 * mult * Math.pow(1.5, rank));
+  }
+
+  function xpRegionMult(o) {
+    let key = 'kanto';
+    if (o && o.link && o.link.side === 'from' && o.link.from) key = o.link.from;
+    else {
+      const adv = (o && o.adv) || {};
+      const ch = Number.isFinite(+adv.unlocked) ? +adv.unlocked : (Number.isFinite(+adv.chapter) ? +adv.chapter : 0);
+      key = regionOf(Math.max(0, Math.min(101, ch)));
+    }
+    return XP_REG_MULT[key] || 1;
+  }
+
+  function xpTarget(o) {
+    const by = {};
+    (o && o.mons || []).forEach(m => { if (m && m.uid != null) by[m.uid] = m; });
+    const buddyUid = o && o.buddy && o.buddy.uid != null ? o.buddy.uid : null;
+    let pick = null;
+    const mult = xpRegionMult(o);
+    (o && o.team || []).forEach(uid => {
+      const m = by[uid];
+      if (!m) return;
+      const lv = Math.max(1, Math.min(100, Math.floor(+m.level || 1)));
+      if (lv >= 100) return;
+      const rank = Math.max(0, Math.min(5, Math.floor(+m.rank || 0)));
+      let need = Math.max(0, xpNext(lv, rank, mult) - (+m.xp || 0));
+      for (let L = lv + 1; L < 100; L++) need += xpNext(L, rank, mult);
+      if (!pick || need > pick.need) pick = { uid: uid, level: lv, rank: rank, need: need, buddy: uid === buddyUid };
     });
-    const rows = [];
-    for (let k = 0; k < 200000 && rows.length < 5; k++) {
-      const n = start + k;
-      const f = F(seed, 'fossil', n, 0);
-      if (f >= SHINY_RATE * 2) continue;
-      rows.push({ n, any: f < SHINY_RATE });
+    return pick;
+  }
+
+  function xpTeam(o) {
+    const by = {};
+    (o && o.mons || []).forEach(m => { if (m && m.uid != null) by[m.uid] = m; });
+    const buddyUid = o && o.buddy && o.buddy.uid != null ? o.buddy.uid : null;
+    const team = (o && Array.isArray(o.team)) ? o.team : [];
+    if (!team.length) return { size: 6, live: 1, buddy: false, lead: false, mult: 1 };
+    let live = 0, buddy = false, lead = false;
+    team.forEach((uid, i) => {
+      const m = by[uid];
+      if (!m) return;
+      const lv = Math.max(1, Math.min(100, Math.floor(+m.level || 1)));
+      if (lv >= 100) return;
+      live++;
+      if (i === 0) lead = true;
+      if (uid === buddyUid) buddy = true;
+    });
+    let mult = live;
+    if (lead) mult += 0.1;
+    if (buddy) mult += 0.3;
+    if (lead && buddy && team[0] === buddyUid) mult += 0.03;
+    return { size: team.length, live: live, buddy: buddy, lead: lead, mult: mult };
+  }
+
+  function xpTeamSig(o) {
+    return (o && o.team || []).join(',') + '|' + (+(o && o.adv && o.adv.speed) || 1);
+  }
+
+  function xpPaceNormSig(s) {
+    const a = String(s || '').split('|');
+    const u = a[0] ? a[0].split(',').map(x => x.split(':')[0]).join(',') : '';
+    return u + '|' + (a[1] || '1');
+  }
+
+  function xpLeagueReg(ch) {
+    if (ch >= 9 && ch <= 13) return 'kanto';
+    if (ch >= 25 && ch <= 29) return 'johto';
+    if (ch >= 43 && ch <= 47) return 'hoenn';
+    if (ch >= 60 && ch <= 64) return 'sinnoh';
+    if (ch >= 77 && ch <= 82) return 'unova';
+    if (ch >= 96 && ch <= 100) return 'kalos';
+    return null;
+  }
+
+  function xpLeagueLoop(o, reg) {
+    const loops = (o && o.adv && Array.isArray(o.adv.loops)) ? o.adv.loops : [];
+    return loops.indexOf(reg === 'kanto' ? 'L' : 'L:' + reg) >= 0;
+  }
+
+  function xpPacePick(sig) {
+    try {
+      const all = JSON.parse(localStorage.getItem(XP_PACE_KEY) || '{}') || {};
+      let best = null;
+      Object.keys(all).forEach(k => {
+        const x = all[k];
+        if (!x || xpPaceNormSig(x.sig) !== sig) return;
+        const sec = +x.sec;
+        if (!(sec >= 10 && sec <= 900)) return;
+        if (!best || (+x.at || 0) > (+best.at || 0)) best = { key: k, sec: sec, at: +x.at || 0 };
+      });
+      return best;
+    } catch (e) {}
+    return null;
+  }
+
+  function xpPaceStore(reg, sig, sec) {
+    try {
+      const all = JSON.parse(localStorage.getItem(XP_PACE_KEY) || '{}') || {};
+      const old = all[reg], now = Date.now();
+      if (old && xpPaceNormSig(old.sig) === xpPaceNormSig(sig)) {
+        const oldSec = +old.sec, oldAt = +old.at || 0;
+        if (oldSec >= 10 && oldSec <= 900 && now - oldAt < XP_PACE_TTL) {
+          if (old.stable) return;
+          if (Math.abs(sec - oldSec) <= Math.max(2, oldSec * 0.04)) {
+            all[reg] = { sig: sig, sec: Math.round((oldSec + sec) * 5) / 10, at: now, stable: true };
+            localStorage.setItem(XP_PACE_KEY, JSON.stringify(all));
+            return;
+          }
+        }
+      }
+      all[reg] = { sig: sig, sec: Math.round(sec * 10) / 10, at: now, stable: false };
+      localStorage.setItem(XP_PACE_KEY, JSON.stringify(all));
+    } catch (e) {}
+  }
+
+  let xpPaceRaw = null, xpPaceRuns = null, xpPaceT = 0, xpPaceReg = null, xpPaceSig = '', xpPaceEdge = false;
+
+  function xpPaceTick() {
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return; }
+    if (!raw || raw === xpPaceRaw) return;
+    let o = null;
+    try { o = JSON.parse(raw); } catch (e) { return; }
+    xpPaceRaw = raw;
+    const adv = o && o.adv;
+    if (!adv) return;
+    const ch = +adv.chapter, runs = +adv.runs;
+    const reg = Number.isFinite(ch) ? xpLeagueReg(ch) : null;
+    const sig = xpTeamSig(o);
+    const active = !!reg && xpLeagueLoop(o, reg) && Number.isFinite(runs);
+    if (!active) {
+      xpPaceRuns = null; xpPaceT = 0; xpPaceReg = null; xpPaceSig = ''; xpPaceEdge = false;
+      return;
     }
-    return { start, full, miss, rows };
-  }
-
-  function sectionFossil(seed, o) {
-    const fi = fossilInfo(seed, o);
-    const fullTxt = fi.full.map(r => REG[r]).join('、') || '无';
-    const missTxt = fi.miss.map(x => REG[x.reg] + ' ' + x.have + '/' + x.total).join('、');
-    const nx = fi.rows[0];
-    let nextLine;
-    if (!nx) nextLine = '20 万只内没有闪';
-    else if (nx.any) nextLine = '下一只闪：第 ' + (nx.n + 1) + ' 只化石 · 还差 ' + (nx.n - fi.start) + ' 只 · 任意地区的化石都会闪';
-    else nextLine = '下一只闪：第 ' + (nx.n + 1) + ' 只化石 · 还差 ' + (nx.n - fi.start) + ' 只 · 只有' + fullTxt + '的化石才会闪';
-    const rows = fi.rows.map(x => '<div class="lf-row lf-row-t"><span class="lf-wn">第 ' + (x.n + 1) + ' 只</span>' +
-      '<span class="lf-rv">' + (x.any ? '<span class="lf-shiny">★ 会闪 · 不限地区</span>' : '<span class="lf-shiny">★ 限' + fullTxt + '</span>') + '</span></div>').join('');
-    return '<section class="lf-sec" data-sec="fossil"><div class="lf-sh"><h3>化石闪光</h3><span>化石计数 ' + fi.start + '</span>' + CV + '</div>' +
-      '<div class="lf-hint">地下通道远征每得到 1 只化石，计数 +1。单只闪光率 1/2048；该地区图鉴全满 ×2 → 1/1024。图鉴已满：' + fullTxt + (missTxt ? '；未满：' + missTxt : '') + '</div>' +
-      '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + (rows || '<div class="lf-none">20 万只内没有闪</div>') + '</div></section>';
-  }
-
-  function geodeChance(dry) {
-    return Math.min(1, 0.1 + Math.max(0, dry + 2 - GEODE_PITY_FROM) * GEODE_PITY_STEP);
-  }
-
-  function geodeInfo(seed, o) {
-    const op = o.under && Array.isArray(o.under.opened) ? o.under.opened : [];
-    const opened = Math.max(0, Math.floor(+op[4] || 0));
-    const ad = o.adv || {};
-    const kal = { done: (+ad.unlocked || 0) > 100 || (ad.badges || []).some(b => /kalos|卡洛斯/i.test(String(b))), have: 0, total: 0 };
-    const left = GEODE_GEMS.filter(g => !(owned(o, g.key, false) && owned(o, g.key, true)));
-    const out = { opened, kal, left, hit: null, rate: 0 };
-    if (!left.length) return out;
-    if (!kal.done) return out;
-    const u = o.under || {};
-    let dry = Number.isFinite(u.stoneDry) ? Math.max(0, Math.floor(u.stoneDry)) : (GEODE_GEMS.some(g => owned(o, g.key, false) || owned(o, g.key, true)) ? 0 : Math.max(0, opened - 1));
-    out.rate = geodeChance(dry);
-    for (let k = 0; k < 20000; k++) {
-      const n = opened + k;
-      if (F(seed, 'geode4', n, 20) >= geodeChance(dry)) { dry++; continue; }
-      const g = left[Math.min(left.length - 1, Math.floor(F(seed, 'geode4', n, 21) * left.length))];
-      const shiny = owned(o, g.key, false) ? true : owned(o, g.key, true) ? false : F(seed, 'geode4', n, 22) < SHINY_FIRST;
-      out.hit = { n, k, gem: g, shiny };
-      break;
+    const now = Date.now();
+    if (reg !== xpPaceReg || sig !== xpPaceSig || runs < xpPaceRuns) {
+      xpPaceReg = reg; xpPaceSig = sig; xpPaceRuns = runs; xpPaceT = now; xpPaceEdge = false;
+      return;
     }
-    return out;
+    if (runs > xpPaceRuns) {
+      const d = runs - xpPaceRuns, sec = (now - xpPaceT) / 1000 / d;
+      if (xpPaceEdge && sec >= 10 && sec <= 900) xpPaceStore(reg, sig, sec);
+      xpPaceRuns = runs; xpPaceT = now; xpPaceEdge = true;
+    }
   }
 
-  function sectionGeode(seed, o) {
-    const gi = geodeInfo(seed, o);
-    const done = GEODE_GEMS.filter(g => owned(o, g.key, false) && owned(o, g.key, true)).length;
-    const rows = GEODE_GEMS.map(g => {
-      const hn = owned(o, g.key, false), hs = owned(o, g.key, true);
-      const st = hn && hs ? '已集齐' : hn ? '已有普通' : hs ? '已有闪光' : '未拥有';
-      return '<div class="lf-row"><img class="lf-ic" src="' + stoneIcon(g.key) + '" alt="">' +
-        '<div class="lf-rn"><b>' + esc(g.name) + '</b><small>最高级晶洞 · 10%</small></div>' +
-        '<div class="lf-rv"><span class="' + (hn || hs ? 'lf-shiny' : 'lf-no') + '">' + st + '</span></div></div>';
+  let xpPaceTimer = 0;
+
+  function xpPaceWait() {
+    let wait = 15000;
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return wait;
+      const o = JSON.parse(raw), adv = o && o.adv;
+      if (!adv) return wait;
+      const reg = xpLeagueReg(+adv.chapter);
+      if (!reg || !xpLeagueLoop(o, reg) || !Number.isFinite(+adv.runs)) return wait;
+      wait = 3000;
+      const sig = xpTeamSig(o);
+      const all = JSON.parse(localStorage.getItem(XP_PACE_KEY) || '{}') || {};
+      const cur = all[reg];
+      if (cur && xpPaceNormSig(cur.sig) === xpPaceNormSig(sig) && cur.stable) {
+        const sec = +cur.sec, at = +cur.at || 0;
+        if (sec >= 10 && sec <= 900 && Date.now() - at < XP_PACE_TTL) wait = 60000;
+      }
+    } catch (e) {}
+    return wait;
+  }
+
+  function xpPaceLoop() {
+    xpPaceTick();
+    xpPaceTimer = setTimeout(xpPaceLoop, xpPaceWait());
+  }
+
+  function xpFullSec(r, sec) {
+    return sec * r.battles;
+  }
+
+  function xpRate(r, mult, team, fullSec) {
+    return r.total * mult * team.mult * 3600 / fullSec;
+  }
+
+  function xpM(n) {
+    return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+  }
+
+  function xpRoundTxt(sec) {
+    const m = Math.floor(sec / 60), s = Math.round(sec % 60);
+    return m + '分' + (s ? s + '秒' : '');
+  }
+
+  function xpTimeTxt(ms) {
+    if (!ms) return '未测速';
+    const d = new Date(+ms);
+    const p = n => (n < 10 ? '0' : '') + n;
+    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function xpDur(rounds, fullSec) {
+    if (!rounds) return '已满级';
+    const mins = Math.ceil(rounds * fullSec / 60);
+    const h = Math.floor(mins / 60), m = mins % 60;
+    if (h >= 24) return Math.floor(h / 24) + '天' + (h % 24) + '时';
+    if (!h) return m + '分';
+    return h + '时' + m + '分';
+  }
+
+  function sectionXp(o) {
+    if (!o) {
+      const sv = readSave();
+      o = sv ? sv.o : {};
+    }
+    const buff = xpBuff(o);
+    const mult = buff.mult;
+    const target = xpTarget(o);
+    const team = xpTeam(o);
+    const speed = +(o.adv && o.adv.speed) || 1;
+    const sig = xpTeamSig(o);
+    const pace = xpPacePick(sig);
+    const src = pace ? (XP_LEAGUE.filter(x => x.key === pace.key)[0] || null) : null;
+    const list = XP_LEAGUE.map(r => {
+      const total = r.total * mult;
+      const perSec = pace && src
+        ? pace.sec * r.ko * src.battles / (r.battles * src.ko)
+        : XP_FALLBACK_SEC * (speed === 4 ? 1 : 2.5);
+      const fullSec = xpFullSec(r, perSec);
+      const rate = xpRate(r, mult, team, fullSec);
+      const tmul = target && target.buddy ? 1.3 : 1;
+      const rounds = target ? Math.ceil(target.need / (total * tmul)) : 0;
+      return { r: r, total: total, sec: perSec, fullSec: fullSec, rate: rate, rounds: rounds, measured: !!pace };
+    }).sort((a, b) => b.rate - a.rate);
+    const rows = list.map((x, i) => {
+      const r = x.r;
+      return '<div class="lf-xp-row' + (i === 0 ? ' best' : '') + '">' +
+        '<span class="lf-xp-reg">' + r.reg + '</span>' +
+        '<span class="lf-xp-v">' + xpM(x.rate) + '<small>/h</small></span>' +
+        '<span class="lf-xp-v2">' + xpFmt(x.total) + '</span>' +
+        '<span class="lf-xp-rds">' + (target ? x.rounds + '轮' : '已满级') + '</span>' +
+        '<span class="lf-xp-time">' + xpDur(x.rounds, x.fullSec) + '</span></div>';
     }).join('');
-    let nextLine;
-    if (!gi.kal.done) {
-      nextLine = '卡洛斯联盟还没通关（打败冠军 Dianthéa）· 通关前开最高级晶洞不会掉 Mega 石';
-      if (gi.hit) nextLine += '<br>通关后：再开 ' + (gi.hit.k + 1) + ' 个最高级晶洞（第 ' + (gi.hit.k + 1) + ' 次）→ ' + gi.hit.gem.name + ' · ' + (gi.hit.shiny ? '闪光' : '普通');
-    } else if (!gi.left.length) {
-      nextLine = '三颗 Mega 石已全部拿到（普通 + 闪光）';
-    } else if (gi.hit) {
-      const gp = (Math.round(gi.rate * 1000) / 10) + '%';
-      nextLine = '当前掉率 ' + gp + (gi.rate > 0.1 ? '↑' : '') + ' · 下一次掉：再开 ' + (gi.hit.k + 1) + ' 个最高级晶洞（第 ' + (gi.hit.k + 1) + ' 次）→ ' + gi.hit.gem.name + ' · ' + (gi.hit.shiny ? '闪光' : '普通');
-    } else {
-      nextLine = '2 万次内没有 Mega 石';
-    }
-    return '<section class="lf-sec" data-sec="geode"><div class="lf-sh"><h3>晶洞 · Mega 石</h3><span>已开 ' + gi.opened + ' · 已集齐 ' + done + '/' + GEODE_GEMS.length + '</span>' + CV + '</div>' +
-      '<div class="lf-hint">最高级晶洞（Géode suprême）只在远征 150 层起的掉落里出（200 层起权重 ×3）；破开时 10% 掉一颗 Mega 石，三颗里随机（普通 + 闪光都拿到的才移出池子）。保底：第 10 个起每次 +2.5%（第 45 个必出），出了清零。按当前已开次数算。</div>' +
-      '<div class="lf-next">' + nextLine + '</div><div class="lf-list">' + rows + '</div></section>';
+    const pacePerKo = pace && src
+      ? pace.sec * src.battles / src.ko
+      : XP_FALLBACK_SEC * (speed === 4 ? 1 : 2.5) / 16;
+    const wlist = XP_WILD.map(w => {
+      const total = w.total * mult;
+      const fullSec = w.kos * pacePerKo;
+      const rate = total * team.mult * 3600 / fullSec;
+      const tmul = target && target.buddy ? 1.3 : 1;
+      const rounds = target ? Math.ceil(target.need / (total * tmul)) : 0;
+      return { w: w, total: total, avg: total / w.battles, fullSec: fullSec, rate: rate, rounds: rounds };
+    }).sort((a, b) => b.rate - a.rate);
+    const wild = wlist.map(x => {
+      const w = x.w;
+      return '<div class="lf-xw-item"><div class="lf-xw-main"><span>' + w.reg + '·' + esc(w.ch) + ' <small>Lv.' + w.lv + ' · ' + w.wild + '野生+' + w.trainers + '训练家</small></span><b>' + xpM(x.rate) + '<small>/h</small></b></div>' +
+        '<div class="lf-xw-sub"><span>场均 <b class="g">' + xpFmt(x.avg) + '</b></span><span>整轮 <b>' + xpFmt(x.total) + '</b></span><span>满级轮数 <b>' + (target ? x.rounds + '轮' : '已满级') + '</b></span><span>满级时间 <b class="y">' + xpDur(x.rounds, x.fullSec) + '</b></span></div></div>';
+    }).join('');
+    const top = list[0];
+    const stat = target ? '满级约 <b>' + top.rounds + '轮 / ' + xpDur(top.rounds, top.fullSec) + '</b>' : '全队已满级';
+    const buffTxt = buff.active
+      ? '凰梨果 ×1.25 <span class="lf-xp-g">生效中 · 剩 ' + xpLeftTxt(buff.left) + '</span>（全队/h、整轮、整章均已乘入）'
+      : '凰梨果<span class="lf-xp-off">未生效</span>：当前为基数，生效后全队/h、整轮、整章全部 ×1.25';
+    const targetTxt = target ? '满级按最慢队友 Lv.' + target.level + ' · 当前 ' + target.rank + '段 算（还差 ' + (target.need >= 1e8 ? (target.need / 1e8).toFixed(2) + '亿' : Math.round(target.need / 1e4).toLocaleString('en-US') + '万') + ' 经验）；' : '';
+    const teamTxt = team.live
+      ? ('队伍按当前 ' + team.live + ' 只未满级' + (team.buddy ? ' + 队内伙伴×1.3' : '') + (team.lead ? '，首发未满级吃×1.1' : '；首发已满级，吃不到首发×1.1（不计）'))
+      : '全队已满级';
+    const paceTxt = pace && src
+      ? '时间按存档实测：' + src.reg + '联盟每章 ' + (Math.round(pace.sec * 10) / 10) + ' 秒，已按击败只数折算全部地区（底部章节同口径），一轮 ' + xpRoundTxt(top.fullSec) + '（数值稳定后缓存 12 小时，换队或变速后自动重测）。'
+      : '时间还没测到：先按 90 秒/章粗估；任意地区联盟循环跑满 2 章后，自动实测并折算全部地区。';
+    return '<section class="lf-sec lf-sec-xp" data-sec="xp"><div class="lf-sh"><h3>经验平均值</h3><span>' + top.r.reg + '最高 · ' + xpM(top.rate) + '/h</span>' + CV + '</div>' +
+      '<div class="lf-xp-best">推荐刷<b>' + top.r.reg + '联盟</b>：全队战斗 <b>' + xpM(top.rate) + '/h</b>；单只整轮 <b>' + xpFmt(top.total) + '</b>，场均 <b>' + xpFmt(top.total / top.r.battles) + '</b>；' + stat + '。<span class="lf-xp-ts">最后数据时间：' + (pace ? xpTimeTxt(pace.at) : '未测速') + '</span></div>' +
+      '<div class="lf-hint">' + buffTxt + '。</div>' +
+      '<div class="lf-hint">' + targetTxt + paceTxt + '</div>' +
+      '<div class="lf-hint">' + teamTxt + '；只算战斗经验，不含糖果，整轮从第1位连打冠军每只各拿一份。</div>' +
+      '<div class="lf-xp-head"><span>地区</span><span>全队/h</span><span>整轮经验</span><span>满级轮数</span><span>满级时间</span></div>' +
+      '<div class="lf-xp-wrap">' + rows + '</div>' +
+      '<div class="lf-xp-wild"><div class="lf-xp-wt">整章经验 · 推荐章节 <small>从章首打到首领 · 含训练家与野生</small></div>' + wild + '</div></section>';
   }
 
   function foldGet() {
@@ -949,7 +1170,7 @@
       body.innerHTML = '<div class="lf-empty">没有在 localStorage 里找到存档。先进入游戏并保存一次，再关闭重开面板。</div>';
       return;
     }
-    body.innerHTML = sectionMega(s.seed, s.o) + sectionRec(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o) + sectionFossil(s.seed, s.o) + sectionGeode(s.seed, s.o);
+    body.innerHTML = sectionMega(s.seed, s.o) + sectionRec(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o) + sectionXp(s.o);
     applyFold();
     body.scrollTop = sc;
   }
@@ -1071,6 +1292,41 @@
   .lf-row-t .lf-rv{margin-left:auto}
   .lf-shiny{color:#ffd76a;font-weight:800;font-size:12.5px;text-shadow:0 0 10px rgba(255,215,106,.35)}
   .lf-empty{padding:34px 20px;text-align:center;color:#8ea2c0;font-size:13px}
+  .lf-sec-xp{border-color:rgba(243,210,122,.25);box-shadow:0 0 0 1px rgba(243,210,122,.05) inset}
+  .lf-sec-xp .lf-hint{font-size:10px;line-height:1.45;padding:0 14px 4px}
+  .lf-xp-best{margin:4px 12px 6px;padding:8px 10px;border-radius:9px;background:linear-gradient(90deg,rgba(243,210,122,.16),rgba(116,224,163,.05));border:1px solid rgba(243,210,122,.36);font-size:11.5px;line-height:1.6;color:#e9dfc8}
+  .lf-xp-best b{color:#ffd76a;font-weight:800;font-variant-numeric:tabular-nums}
+  .lf-xp-ts{display:inline-block;margin-left:4px;font-size:10px;font-weight:500;color:#8ea2c0;white-space:nowrap}
+  .lf-xp-g{color:#74e0a3;font-weight:800}
+  .lf-xp-off{color:#a9b8d4;font-weight:700}
+  .lf-xp-head{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,1.08fr) 46px 58px;gap:3px;padding:0 18px 4px;font-size:9.5px;color:#6f819e;letter-spacing:.2px}
+  .lf-xp-head span:nth-child(n+2){text-align:right}
+  .lf-xp-wrap{display:flex;flex-direction:column;gap:3px;padding:0 10px 8px}
+  .lf-xp-row{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,1.08fr) 46px 58px;align-items:center;gap:3px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);font-variant-numeric:tabular-nums}
+  .lf-xp-row.best{background:linear-gradient(90deg,rgba(243,210,122,.16),rgba(243,210,122,.03));border-color:rgba(243,210,122,.45)}
+  .lf-xp-reg{font-size:11.5px;font-weight:800;color:#f2f5ff;letter-spacing:.2px;white-space:nowrap}
+  .lf-xp-row.best .lf-xp-reg::after{content:' ★';color:#ffd76a;font-size:9px}
+  .lf-xp-v{text-align:right;font-size:11.5px;font-weight:800;color:#74e0a3;white-space:nowrap}
+  .lf-xp-v small{font-size:9px;font-weight:600;color:#8ea2c0;margin-left:1px}
+  .lf-xp-row.best .lf-xp-v{color:#ffd76a}
+  .lf-xp-v2{text-align:right;font-size:10.5px;color:#b9c7de;font-weight:600;white-space:nowrap}
+  .lf-xp-rds{text-align:right;font-size:9.5px;color:#a9b8d4;font-weight:700;white-space:nowrap}
+  .lf-xp-time{text-align:right;font-size:9.5px;color:#f3d27a;font-weight:700;white-space:nowrap}
+  .lf-xp-wild{margin:0 10px 10px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}
+  .lf-xp-wt{font-size:10.5px;font-weight:700;color:#a9b8d4;letter-spacing:.4px;margin-bottom:3px}
+  .lf-xp-wt small{font-size:9px;font-weight:500;color:#6f819e;letter-spacing:0;margin-left:4px}
+  .lf-xw-item{padding:3px 0;border-top:1px solid rgba(255,255,255,.05)}
+  .lf-xw-item:first-of-type{border-top:0;padding-top:1px}
+  .lf-xw-main{display:flex;align-items:baseline;gap:8px;font-size:11px;color:#a9b8d4}
+  .lf-xw-main span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-xw-main span small{font-size:9.5px;color:#6f819e;margin-left:2px}
+  .lf-xw-main b{flex:none;font-size:11.5px;color:#74e0a3;font-variant-numeric:tabular-nums}
+  .lf-xw-main b small{font-size:9.5px;font-weight:500;color:#8ea2c0;margin-left:1px}
+  .lf-xw-sub{display:flex;flex-wrap:wrap;gap:1px 8px;margin-top:1px;font-size:10px;color:#8ea2c0;font-variant-numeric:tabular-nums;line-height:1.45}
+  .lf-xw-sub span{white-space:nowrap}
+  .lf-xw-sub b{color:#e9dfc8;font-weight:700}
+  .lf-xw-sub b.g{color:#74e0a3}
+  .lf-xw-sub b.y{color:#ffd76a}
   .lf-foot{padding:8px 14px 12px;font-size:10px;color:#667792;text-align:center}
   @media (max-width:520px){.lf-grid{grid-template-columns:1fr}}
   `;
@@ -1234,6 +1490,13 @@
       place();
       if (panel.classList.contains('on')) render();
     });
+    xpPaceLoop();
+    setInterval(() => {
+      if (!panel || !panel.classList.contains('on')) return;
+      const body = panel.querySelector('.lf-body');
+      const xpSec = body && body.querySelector('.lf-sec-xp');
+      if (xpSec && !xpSec.classList.contains('closed')) render();
+    }, 20000);
     render();
   }
 
@@ -1241,7 +1504,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeBuild);
   else safeBuild();
 
-  window.__pcxlf = { render, readSave, uo, F, fossilInfo, geodeInfo };
+  window.__pcxlf = { render, readSave, uo, F, sectionXp, xpPaceTick };
 })();
 
 (function () {
