@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.62
-// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，培育屋监测浮窗（监测 / 预测双标签、蛋序列预测）
+// @version      2.0.64
+// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，培育屋监测浮窗（监测 / 预测双标签、蛋序列预测、下一颗闪光蛋扫描）
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -1465,6 +1465,12 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       ".pcxh-tag{font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:rgba(255,196,80,.16);color:#ffd27a;",
       "border:1px solid rgba(255,196,80,.35);white-space:nowrap;line-height:1.5}",
       ".pcxh-tag.pcxh-tsh{background:rgba(120,220,255,.15);color:#9ee6ff;border-color:rgba(120,220,255,.4)}",
+      ".pcxh-tag.pcxh-trate{background:rgba(176,160,214,.1);color:#b3a4cf;border-color:rgba(176,160,214,.22)}",
+      ".pcxh-row.pcxh-nrow{background:rgba(255,196,80,.11);border-color:rgba(255,196,80,.42)}",
+      ".pcxh-nextline{display:flex;align-items:center;gap:5px;margin:0 1px 6px;padding:5px 8px;border-radius:9px;background:linear-gradient(90deg,rgba(120,220,255,.13),rgba(255,196,80,.07));border:1px solid rgba(120,220,230,.24);font-size:10.5px;color:#cfe8f7;line-height:1.4}",
+      ".pcxh-nextline .pcxh-nl-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pcxh-nextline b{color:#9ee6ff}",
+      ".pcxh-nextline .pcxh-nl-tag{font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:rgba(120,220,255,.14);color:#9ee6ff;border:1px solid rgba(120,220,255,.35);white-space:nowrap}",
       ".pcxh-empty{color:#9b8cb0;font-size:11.5px;padding:10px 4px;line-height:1.6}",
       ".pcxh-stat{margin:7px 1px 2px;color:#cbbcdd;font-size:10.5px;line-height:1.65;display:flex;flex-wrap:wrap;gap:2px 5px;align-items:center}",
       ".pcxh-stat b{color:#ffd9a0}",
@@ -1478,6 +1484,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       ".pcxh-egg{display:flex;align-items:center;gap:5px;padding:4px 0;border-bottom:1px dashed rgba(255,255,255,.08);font-size:11px}",
       ".pcxh-egg:last-child{border-bottom:0}",
       ".pcxh-egg .pcxh-en{font-weight:700;color:#f2ecf8;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pcxh-egg .pcxh-ek{color:#9586a8;font-size:9.5px;white-space:nowrap;flex:0 0 auto}",
       ".pcxh-egg .pcxh-et{color:#c9badf;white-space:nowrap}",
       ".pcxh-egg .pcxh-et.pcxh-rdy{color:#8ff0a4;font-weight:700}",
       ".pcxh-mon{display:flex;align-items:center;gap:5px;padding:3px 0;font-size:11px;color:#ded3ec}",
@@ -1707,6 +1714,9 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     return h + "小时" + String(min % 60).padStart(2, "0") + "分";
   }
   function hmFrac(rate) { return rate >= 0.124 ? "1/8" : "1/16"; }
+  function hmRateTxt(rate) { return "1/" + Math.round(1 / rate); }
+  function hmEggRate(g) { const sp = g && +g.sp; const base = sp ? (sp === 2 ? 1 / 16 : 0.1) : 1 / 512; return base * (g && g.bx ? 2 : 1); }
+  function hmEggShiny(s, g, rate) { if (Number.isInteger(g && g.so)) return g.so === 1; if (g && "shiny" in g) return !!g.shiny; return Number.isInteger(g && g.k) && hroll(s.seed, g.k, 0) < rate; }
 
   function hmObserve(s) {
     if (!s) return null;
@@ -1722,8 +1732,8 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       if (!g || !Number.isInteger(g.k)) return;
       cur[g.k] = 1;
       if (!st.seen[g.k]) {
-        const rate = ((g.sp && +g.sp === 2) ? 1 / 16 : 1 / 512) * (g.bx ? 2 : 1);
-        const sh = ("shiny" in g) ? !!g.shiny : (hroll(s.seed, g.k, 0) < rate);
+        const rate = hmEggRate(g);
+        const sh = hmEggShiny(s, g, rate);
         st.seen[g.k] = { r: rate, s: sh ? 1 : 0 };
         changed = true;
       }
@@ -1762,6 +1772,16 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     return { obs: obs, shiny: shiny, theory: obs ? (sum / obs) * 100 : 0 };
   }
 
+  function hmMakeRow(seed, pick, k, useBx) {
+    const mon = pick.mon, sp = hmSpId(mon.id);
+    let eggId = hmEggBase(mon.id);
+    if (eggId === 172 && (sp === 25 || sp === 26) && hroll(seed, k, 2) < 0.01) eggId = 17201;
+    const shinyParent = !!mon.shiny;
+    const rate = (shinyParent ? 1 / 16 : 1 / 512) * (useBx ? 2 : 1);
+    const shiny = hroll(seed, k, 0) < rate;
+    return { k: k, slot: pick.slot, parentName: hmMonName(mon), eggName: nm(eggId), shinyParent: shinyParent, shiny: shiny, rate: rate, bx: useBx };
+  }
+
   function hmData(s) {
     const o = s.o || {}, p = o.pension || {};
     const raw = Array.isArray(p.mons) ? p.mons : [];
@@ -1773,36 +1793,54 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     });
     const statsH = +((o.stats || {}).hatched) || 0;
     const laid = Number.isFinite(+p.laid) ? Math.floor(+p.laid) : (statsH + (Array.isArray(p.eggs) ? p.eggs.length : 0));
-    let bx = +p.bx || 0;
+    const bx0 = +p.bx || 0;
+    let bx = bx0;
     const rows = [];
     if (cands.length) {
       for (let i = 0; i < 10; i++) {
         const k = laid + i;
         const pick = cands[Math.floor(hroll(s.seed, k, 1) * cands.length)] || cands[0];
-        const mon = pick.mon;
-        const sp = hmSpId(mon.id);
-        let eggId = hmEggBase(mon.id);
-        if (eggId === 172 && (sp === 25 || sp === 26) && hroll(s.seed, k, 2) < 0.01) eggId = 17201;
         let useBx = false;
         if (bx > 0) { useBx = true; bx--; }
-        const shinyParent = !!mon.shiny;
-        const rate = (shinyParent ? Math.max(1 / 16, 1 / 512) : 1 / 512) * (useBx ? 2 : 1);
-        const shiny = hroll(s.seed, k, 0) < rate;
-        rows.push({ k: k, slot: pick.slot, parentName: hmMonName(mon), eggName: nm(eggId), shinyParent: shinyParent, shiny: shiny, rate: rate, bx: useBx });
+        rows.push(hmMakeRow(s.seed, pick, k, useBx));
       }
     }
-    return { raw: raw, cands: cands, laid: laid, rows: rows, hatched: statsH, stats: hmObsStats(s) };
+    let next = null;
+    if (cands.length) {
+      let b2 = bx0;
+      for (let i = 0; i < 20000; i++) {
+        const k = laid + i;
+        const pick = cands[Math.floor(hroll(s.seed, k, 1) * cands.length)] || cands[0];
+        let useBx = false;
+        if (b2 > 0) { useBx = true; b2--; }
+        const rate = (pick.mon.shiny ? 1 / 16 : 1 / 512) * (useBx ? 2 : 1);
+        if (hroll(s.seed, k, 0) < rate) {
+          next = hmMakeRow(s.seed, pick, k, useBx);
+          next.idx = i + 1;
+          break;
+        }
+      }
+    }
+    return { raw: raw, cands: cands, laid: laid, bx: bx0, rows: rows, next: next, hatched: statsH, stats: hmObsStats(s) };
   }
 
   function hmPredHtml(s, d) {
-    let html = '<div class="pcxh-tit">蛋序列预测 · 接下来 10 颗 <small>随亲代自动重算</small></div>';
+    const bxTxt = d.bx > 0 ? '靛莓果 ' + d.bx + '/4 · 前' + d.bx + '颗×2' : '随亲代自动重算';
+    let html = '<div class="pcxh-tit">蛋序列预测 · 接下来 10 颗 <small>' + bxTxt + '</small></div>';
     if (!d.cands.length) {
       html += '<div class="pcxh-empty">培育屋里没有能下蛋的亲代（百变怪、传说、无蛋种都不下蛋）。</div>';
     } else {
+      if (d.next) {
+        html += '<div class="pcxh-nextline" title="沿当前配队和靛莓果余量往后逐颗推算，找到最近一颗必闪的蛋"><span class="pcxh-nl-txt">下一颗闪蛋：第<b>' + d.next.idx + '</b>颗 · k=' + d.next.k + ' · ' + d.next.slot + '号位 ' + hmEsc(d.next.parentName) + '→' + hmEsc(d.next.eggName) + '</span><span class="pcxh-nl-tag">' + hmRateTxt(d.next.rate) + '</span></div>';
+      } else {
+        html += '<div class="pcxh-nextline"><span class="pcxh-nl-txt">接下来 20000 颗蛋里没有闪光</span></div>';
+      }
       html += '<div class="pcxh-seq">';
       d.rows.forEach(r => {
-        html += '<div class="pcxh-row"><span class="pcxh-rk">k=' + r.k + '</span><span class="pcxh-rs">' + r.slot + '号位</span><span class="pcxh-rp">' + hmEsc(r.parentName) + '→' + hmEsc(r.eggName) + '</span><span class="pcxh-tags">';
-        if (r.shinyParent) html += '<span class="pcxh-tag" title="来自闪光亲代，本颗基础闪光率 1/16；有靛莓果加成时翻倍（每颗蛋消耗 1 颗）">闪光亲代 ' + hmFrac(r.rate) + '</span>';
+        const nr = d.next && d.next.k === r.k ? ' pcxh-nrow' : '';
+        html += '<div class="pcxh-row' + nr + '"><span class="pcxh-rk">k=' + r.k + '</span><span class="pcxh-rs">' + r.slot + '号位</span><span class="pcxh-rp">' + hmEsc(r.parentName) + '→' + hmEsc(r.eggName) + '</span><span class="pcxh-tags">';
+        if (r.shinyParent) html += '<span class="pcxh-tag" title="来自闪光亲代，本颗基础异色率 1/16' + (r.bx ? '；靛莓果加成中 ×2' : '') + '">闪光亲代 ' + hmRateTxt(r.rate) + '</span>';
+        else html += '<span class="pcxh-tag pcxh-trate" title="来自普通亲代，本颗基础异色率 1/512' + (r.bx ? '；靛莓果加成中 ×2' : '') + '">异色 ' + hmRateTxt(r.rate) + '</span>';
         if (r.shiny) html += '<span class="pcxh-tag pcxh-tsh" title="按存档种子的固定蛋序列算出，本颗孵出即为闪光">★闪光</span>';
         html += '</span></div>';
       });
@@ -1840,10 +1878,11 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     } else {
       eggs.forEach(g => {
         const k = Number.isInteger(g.k) ? g.k : null;
-        const rate = ((g.sp && +g.sp === 2) ? 1 / 16 : 1 / 512) * (g.bx ? 2 : 1);
-        const sh = ("shiny" in g) ? !!g.shiny : (k != null && hroll(s.seed, k, 0) < rate);
+        const rate = hmEggRate(g);
+        const sh = hmEggShiny(s, g, rate);
         const left = (+g.hatchAt || 0) - Date.now();
-        html += '<div class="pcxh-egg"><span class="pcxh-en">' + hmEsc(nm(+g.id)) + (sh ? ' <span class="pcxh-tag pcxh-tsh">★闪光</span>' : '') + '</span>' +
+        html += '<div class="pcxh-egg" title="' + (g.so === 0 || g.so === 1 ? '已确定结果' : '按存档种子的固定蛋序列推算') + '"><span class="pcxh-en">' + hmEsc(nm(+g.id)) + (sh ? ' <span class="pcxh-tag pcxh-tsh">★闪光</span>' : '') + '</span>' +
+          '<span class="pcxh-ek">' + (k != null ? 'k=' + k : '') + ' · ' + hmRateTxt(rate) + '</span>' +
           '<span class="pcxh-et' + (left <= 0 ? ' pcxh-rdy' : '') + '">' + (left <= 0 ? '可收' : hmDur(left)) + '</span></div>';
       });
     }
@@ -1887,7 +1926,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   function buildHmWin() {
     if (eggWin) return;
     const st = hmState();
-    const w = Math.max(230, +st.w || 322), h = Math.max(180, +st.h || 492);
+    const w = Math.max(230, +st.w || 322), h = Math.max(180, +st.h || 514);
     eggWin = document.createElement("div");
     eggWin.className = "pcx-eggwin";
     eggWin.style.width = w + "px";
