@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.59
-// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，孵蛋浮窗列图鉴缺口与特殊精灵持有数
+// @version      2.0.62
+// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、化石闪光与最高级晶洞 Mega 石的固定序列预测；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，培育屋监测浮窗（监测 / 预测双标签、蛋序列预测）
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -1430,62 +1430,80 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       "outline:1px solid rgba(150,214,255,.95);outline-offset:-1px;border-radius:8px}",
       "#dex-regions .dex-cell.pcx-gap .nm{color:#bfe0ff}",
       "#dex-regions .dex-cell.pcx-gap:hover{outline-color:rgba(170,220,255,.98);background:rgba(122,190,255,.16)!important}",
-      ".pcx-eggwin{position:fixed;z-index:2147483000;display:flex;flex-direction:column;background:rgba(16,20,30,.97);",
-      "border:1px solid #2f4160;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.6);overflow:hidden;",
-      "font:12px/1.5 system-ui,sans-serif;color:#c9d3e3;position:fixed}",
-      ".ew-head{display:flex;align-items:center;gap:6px;padding:6px 8px;background:linear-gradient(180deg,#1c2740,#151d2e);",
-      "border-bottom:1px solid #26344e;cursor:move;touch-action:none;user-select:none}",
-      ".ew-t{font-weight:700;color:#e6ecf6;letter-spacing:.3px}",
-      ".ew-n{font-weight:800;color:#ffcb05}",
-      ".ew-close{margin-left:auto;font-size:.9em;color:#8fa2c4;padding:2px 6px;border:1px solid #33456b;border-radius:5px;cursor:pointer}",
-      ".ew-close:hover{color:#fff;border-color:#5a7bb0}",
-      ".ew-body{flex:1;overflow:auto;padding:6px 8px}",".pcx-eggwin{scrollbar-width:thin;scrollbar-color:rgba(110,135,180,.45) transparent}",
+      ".pcx-eggwin{position:fixed;z-index:2147483000;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(36,28,49,.97),rgba(22,18,34,.97));",
+      "border:1px solid rgba(228,156,86,.42);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.55);overflow:hidden;",
+      "font:12px/1.5 system-ui,sans-serif;color:#e9e1f2;backdrop-filter:blur(6px)}",
+      ".pcx-eggwin.pcxh-collapsed{height:auto!important;min-height:0!important}",
+      ".pcx-eggwin.pcxh-collapsed .pcxh-body{display:none}",
+      ".pcxh-head{display:flex;align-items:center;gap:6px;padding:7px 8px 6px 11px;flex:0 0 auto;",
+      "background:linear-gradient(180deg,rgba(64,44,64,.96),rgba(40,29,50,.9));border-bottom:1px solid rgba(255,190,120,.14);",
+      "cursor:move;touch-action:none;user-select:none}",
+      ".pcxh-title{font-weight:800;color:#fff3e0;font-size:14px;letter-spacing:.3px;white-space:nowrap}",
+      ".pcxh-tabs{display:flex;gap:4px;margin-left:4px}",
+      ".pcxh-tab{border:0;border-radius:999px;padding:2px 10px;font:700 11px/1.7 system-ui,sans-serif;color:#c9bedc;background:rgba(255,255,255,.07);cursor:pointer}",
+      ".pcxh-tab.pcxh-on{background:linear-gradient(180deg,#f0a85a,#d9853a);color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}",
+      ".pcxh-hbtns{margin-left:auto;display:flex;gap:4px}",
+      ".pcxh-hbtn{width:20px;height:20px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#d8cfe6;",
+      "font:700 13px/20px system-ui,sans-serif;text-align:center;cursor:pointer;padding:0}",
+      ".pcxh-hbtn:hover{background:rgba(255,255,255,.18);color:#fff}",
+      ".pcxh-body{flex:1;overflow:auto;padding:8px 9px 4px;min-height:0}",
+      ".pcx-eggwin{scrollbar-width:thin;scrollbar-color:rgba(215,165,115,.42) transparent}",
       ".pcx-eggwin ::-webkit-scrollbar{width:8px;height:8px}",
       ".pcx-eggwin ::-webkit-scrollbar-track{background:transparent}",
-      ".pcx-eggwin ::-webkit-scrollbar-thumb{background:rgba(110,135,180,.38);border-radius:4px}",
-      ".pcx-eggwin ::-webkit-scrollbar-thumb:hover{background:rgba(130,160,205,.58)}",
+      ".pcx-eggwin ::-webkit-scrollbar-thumb{background:rgba(215,165,115,.36);border-radius:4px}",
+      ".pcx-eggwin ::-webkit-scrollbar-thumb:hover{background:rgba(235,185,130,.56)}",
       ".pcx-eggwin ::-webkit-scrollbar-corner{background:transparent}",
-      ".ew-empty{color:#6f7d96;padding:10px 2px;line-height:1.6}",
-      ".ew-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:baseline;column-gap:6px;row-gap:1px;padding:6px 9px;margin-bottom:5px;border-radius:6px;background:rgba(24,33,49,.78);border-left:2px solid #4f9bd0}",
-      ".ew-no{font-size:10.5px;color:#5f7391;font-variant-numeric:tabular-nums}",
-      ".ew-tgt{font-size:13.5px;font-weight:800;color:#dce9f8;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".ew-lv{font-size:11px;font-weight:700;color:#d9b95f;text-align:right}",
-      ".ew-sp{display:block}",
-      ".ew-src{font-size:11.5px;color:#96a8c2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".ew-idx{font-size:10.5px;color:#61748f;text-align:right;white-space:nowrap}",
-      ".ew-sh{color:#ffd76a;font-size:.85em;margin-left:2px}",
-      ".ew-gap-hint{display:flex;justify-content:space-between;gap:8px;color:#6f819b;font-size:11.5px;line-height:1.5;padding:0 1px 6px}",
-      ".ew-gap-hint b{color:#9ddcff;font-weight:800}",
-      ".ew-sec{margin-top:8px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.16)}",
-      ".ew-sec-t{font-weight:700;color:#9fb4d0;font-size:.95em;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px}",
-      ".ew-sp{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;padding:3px 5px;margin-bottom:2px;",
-      "border-radius:5px;font:600 1em/1.55 system-ui,sans-serif}",
-      ".ew-sp-name{color:#dfe7f5;flex:0 1 auto;max-width:70%;white-space:normal;overflow-wrap:anywhere}",
-      ".ew-sp-cond{color:#8496b0;font-size:.86em;flex:1 1 100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4}",
-      ".ew-sp-n{font-weight:800;color:#8fe3a3;flex:0 0 auto;margin-left:auto}",
-      ".ew-sp.pcx-sp-warn{background:rgba(80,12,12,.55);border-left:3px solid #ff4040}",
-      ".ew-sp.pcx-sp-none{opacity:.6}",
-      ".ew-sec-t{flex-wrap:wrap}",
-      ".ew-q{flex:1 1 90px;min-width:64px;box-sizing:border-box;padding:2px 6px;border-radius:5px;",
-      "border:1px solid #33456b;background:rgba(12,18,30,.9);color:#dbe4f3;font:600 .9em/1.4 system-ui,sans-serif;outline:none}",
-      ".ew-q::placeholder{color:#6f7d96;font-weight:500}",
-      ".ew-q:focus{border-color:#5a7bb0;box-shadow:0 0 0 1px rgba(90,123,176,.5)}",
-      ".ew-filter{display:inline-flex;align-items:center;gap:3px;font-weight:600;font-size:.85em;color:#93a6c4;cursor:pointer}",
-      ".ew-filter input{accent-color:#5a7bb0;width:1em;height:1em;margin:0;cursor:pointer}",
-      ".ew-sp.pcx-sp-warn .ew-sp-name{color:#ffd0d0}",
-      ".ew-sp.pcx-sp-warn .ew-sp-n{color:#ff6060}",
-      ".ew-sp-tip{color:#ff8a8a;font-size:.9em;font-weight:800;flex:0 0 auto}",
-      ".ew-sp-tag{font-size:.86em}",
-      ".ew-warn-n{font-weight:800;color:#ff5252}",
-      ".pcx-eggwin{font-size:13px}",
-      ".ew-sp-tag{flex:0 0 auto;font-weight:700;color:#8b9cb5;letter-spacing:.2px}",
-      ".ew-grip{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;",
-      "background:linear-gradient(135deg,transparent 46%,#5a7bb0 46%,#5a7bb0 54%,transparent 54%);touch-action:none}",
+      ".pcxh-tit{font-weight:800;color:#f2d9b6;font-size:12px;margin:1px 1px 6px;display:flex;align-items:baseline;gap:6px}",
+      ".pcxh-tit small{font-weight:500;color:#9586a8;font-size:10px}",
+      ".pcxh-seq{display:flex;flex-direction:column;gap:3px}",
+      ".pcxh-row{display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;background:rgba(255,255,255,.055);",
+      "border:1px solid rgba(255,255,255,.04);font-size:11.5px;line-height:1.35}",
+      ".pcxh-row .pcxh-rk{color:#9c8ab5;font-variant-numeric:tabular-nums;font-size:10.5px;min-width:41px;white-space:nowrap}",
+      ".pcxh-row .pcxh-rs{color:#f0c27a;font-weight:700;white-space:nowrap}",
+      ".pcxh-row .pcxh-rp{color:#f2ecf8;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pcxh-tags{display:flex;gap:3px;flex:0 0 auto;align-items:center}",
+      ".pcxh-tag{font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:rgba(255,196,80,.16);color:#ffd27a;",
+      "border:1px solid rgba(255,196,80,.35);white-space:nowrap;line-height:1.5}",
+      ".pcxh-tag.pcxh-tsh{background:rgba(120,220,255,.15);color:#9ee6ff;border-color:rgba(120,220,255,.4)}",
+      ".pcxh-empty{color:#9b8cb0;font-size:11.5px;padding:10px 4px;line-height:1.6}",
+      ".pcxh-stat{margin:7px 1px 2px;color:#cbbcdd;font-size:10.5px;line-height:1.65;display:flex;flex-wrap:wrap;gap:2px 5px;align-items:center}",
+      ".pcxh-stat b{color:#ffd9a0}",
+      ".pcxh-stat .pcxh-sep{color:#6f6184;margin:0 1px}",
+      ".pcxh-card{margin-bottom:6px;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.05)}",
+      ".pcxh-card h4{margin:0 0 5px;font-size:11.5px;color:#f2d9b6;font-weight:800;display:flex;justify-content:space-between;gap:6px}",
+      ".pcxh-card h4 span{font-weight:500;color:#a495b8;font-size:10px}",
+      ".pcxh-prog{height:6px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden}",
+      ".pcxh-prog i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#e9924a,#ffd27a)}",
+      ".pcxh-sub{display:flex;justify-content:space-between;color:#a99abc;font-size:10px;margin-top:3px}",
+      ".pcxh-egg{display:flex;align-items:center;gap:5px;padding:4px 0;border-bottom:1px dashed rgba(255,255,255,.08);font-size:11px}",
+      ".pcxh-egg:last-child{border-bottom:0}",
+      ".pcxh-egg .pcxh-en{font-weight:700;color:#f2ecf8;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pcxh-egg .pcxh-et{color:#c9badf;white-space:nowrap}",
+      ".pcxh-egg .pcxh-et.pcxh-rdy{color:#8ff0a4;font-weight:700}",
+      ".pcxh-mon{display:flex;align-items:center;gap:5px;padding:3px 0;font-size:11px;color:#ded3ec}",
+      ".pcxh-mon .pcxh-idx{color:#f0c27a;font-weight:700;min-width:34px;white-space:nowrap}",
+      ".pcxh-mon .pcxh-mn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pcxh-mon .pcxh-lv{color:#9c8ab5;font-size:10px;white-space:nowrap}",
+      ".pcxh-mon .pcxh-st{font-size:10px;color:#93d8a3;white-space:nowrap}",
+      ".pcxh-mon .pcxh-st.pcxh-no{color:#8d7f9f}",
+      ".pcxh-switch{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.1)}",
+      ".pcxh-switch label{color:#e7dcf2;font-weight:600;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:5px}",
+      ".pcxh-switch input{accent-color:#e0954a;width:14px;height:14px;margin:0;cursor:pointer}",
+      ".pcxh-foot{flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:6px 8px;background:rgba(15,12,24,.92);border-top:1px solid rgba(255,190,120,.14)}",
+      ".pcxh-dot{width:7px;height:7px;border-radius:50%;background:#8b7d9e;flex:0 0 auto}",
+      ".pcxh-dot.pcxh-run{background:#62e37e;box-shadow:0 0 6px rgba(98,227,126,.8)}",
+      ".pcxh-dot.pcxh-pause{background:#ff5c4d;box-shadow:0 0 6px rgba(255,92,77,.7)}",
+      ".pcxh-dot.pcxh-wait{background:#e8b45a;box-shadow:0 0 6px rgba(232,180,90,.6)}",
+      ".pcxh-status{font-size:10.5px;color:#cdbfe0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".pcxh-btn{border:1px solid rgba(255,190,120,.32);border-radius:6px;background:rgba(255,255,255,.07);color:#f3e5d2;",
+      "font:700 10.5px/1.5 system-ui,sans-serif;padding:2px 8px;cursor:pointer;white-space:nowrap}",
+      ".pcxh-btn:hover{background:rgba(240,168,90,.25)}",
+      ".pcxh-grip{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;",
+      "background:linear-gradient(135deg,transparent 46%,rgba(230,170,110,.55) 46%,rgba(230,170,110,.55) 54%,transparent 54%);touch-action:none}",
       ".pcx-ew-open{position:fixed;right:14px;bottom:152px;z-index:2147482000;width:40px;height:40px;border-radius:50%;",
       "display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;",
-      "background:rgba(22,30,46,.92);border:1px solid #3a4e72;box-shadow:0 4px 12px rgba(0,0,0,.5);",
+      "background:rgba(30,24,42,.94);border:1px solid rgba(228,156,86,.5);box-shadow:0 4px 12px rgba(0,0,0,.5);",
       "touch-action:none;user-select:none}",
-
     ].join("");
     document.head.appendChild(st);
   }
@@ -1623,10 +1641,11 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   }
 
   const MON_NAMES = "妙蛙种子,妙蛙草,妙蛙花,小火龙,火恐龙,喷火龙,杰尼龟,卡咪龟,水箭龟,绿毛虫,铁甲蛹,巴大蝶,独角虫,铁壳蛹,大针蜂,波波,比比鸟,大比鸟,小拉达,拉达,烈雀,大嘴雀,阿柏蛇,阿柏怪,皮卡丘,雷丘,穿山鼠,穿山王,尼多兰,尼多娜,尼多后,尼多朗,尼多力诺,尼多王,皮皮,皮可西,六尾,九尾,胖丁,胖可丁,超音蝠,大嘴蝠,走路草,臭臭花,霸王花,派拉斯,派拉斯特,毛球,摩鲁蛾,地鼠,三地鼠,喵喵,猫老大,可达鸭,哥达鸭,猴怪,火暴猴,卡蒂狗,风速狗,蚊香蝌蚪,蚊香君,蚊香泳士,凯西,勇基拉,胡地,腕力,豪力,怪力,喇叭芽,口呆花,大食花,玛瑙水母,毒刺水母,小拳石,隆隆石,隆隆岩,小火马,烈焰马,呆呆兽,呆壳兽,小磁怪,三合一磁怪,大葱鸭,嘟嘟,嘟嘟利,小海狮,白海狮,臭泥,臭臭泥,大舌贝,刺甲贝,鬼斯,鬼斯通,耿鬼,大岩蛇,催眠貘,引梦貘人,大钳蟹,巨钳蟹,霹雳电球,顽皮雷弹,蛋蛋,椰蛋树,卡拉卡拉,嘎啦嘎啦,飞腿郎,快拳郎,大舌头,瓦斯弹,双弹瓦斯,独角犀牛,钻角犀兽,吉利蛋,蔓藤怪,袋兽,墨海马,海刺龙,角金鱼,金鱼王,海星星,宝石海星,魔墙人偶,飞天螳螂,迷唇姐,电击兽,鸭嘴火兽,凯罗斯,肯泰罗,鲤鱼王,暴鲤龙,拉普拉斯,百变怪,伊布,水伊布,雷伊布,火伊布,多边兽,菊石兽,多刺菊石兽,化石盔,镰刀盔,化石翼龙,卡比兽,急冻鸟,闪电鸟,火焰鸟,迷你龙,哈克龙,快龙,超梦,梦幻,菊草叶,月桂叶,大竺葵,火球鼠,火岩鼠,火暴兽,小锯鳄,蓝鳄,大力鳄,尾立,大尾立,咕咕,猫头夜鹰,芭瓢虫,安瓢虫,圆丝蛛,阿利多斯,叉字蝠,灯笼鱼,电灯怪,皮丘,皮宝宝,宝宝丁,波克比,波克基古,天然雀,天然鸟,咩利羊,茸茸羊,电龙,美丽花,玛力露,玛力露丽,树才怪,蚊香蛙皇,毽子草,毽子花,毽子棉,长尾怪手,向日种子,向日花怪,蜻蜻蜓,乌波,沼王,太阳伊布,月亮伊布,黑暗鸦,呆呆王,梦妖,未知图腾,果然翁,麒麟奇,榛果球,佛烈托斯,土龙弟弟,天蝎,大钢蛇,布鲁,布鲁皇,千针鱼,巨钳螳螂,壶壶,赫拉克罗斯,狃拉,熊宝宝,圈圈熊,熔岩虫,熔岩蜗牛,小山猪,长毛猪,太阳珊瑚,铁炮鱼,章鱼桶,信使鸟,巨翅飞鱼,盔甲鸟,戴鲁比,黑鲁加,刺龙王,小小象,顿甲,多边兽２型,惊角鹿,图图犬,无畏小子,战舞郎,迷唇娃,电击怪,鸭嘴宝宝,大奶罐,幸福蛋,雷公,炎帝,水君,幼基拉斯,沙基拉斯,班基拉斯,洛奇亚,凤王,时拉比,木守宫,森林蜥蜴,蜥蜴王,火稚鸡,力壮鸡,火焰鸡,水跃鱼,沼跃鱼,巨沼怪,土狼犬,大狼犬,蛇纹熊,直冲熊,刺尾虫,甲壳茧,狩猎凤蝶,盾甲茧,毒粉蛾,莲叶童子,莲帽小童,乐天河童,橡实果,长鼻叶,狡猾天狗,傲骨燕,大王燕,长翅鸥,大嘴鸥,拉鲁拉丝,奇鲁莉安,沙奈朵,溜溜糖球,雨翅蛾,蘑蘑菇,斗笠菇,懒人獭,过动猿,请假王,土居忍士,铁面忍者,脱壳忍者,咕妞妞,吼爆弹,爆音怪,幕下力士,铁掌力士,露力丽,朝北鼻,向尾喵,优雅猫,勾魂眼,大嘴娃,可可多拉,可多拉,波士可多拉,玛沙那,恰雷姆,落雷兽,雷电兽,正电拍拍,負电拍拍,电萤虫,甜甜萤,毒蔷薇,溶食兽,吞食兽,利牙鱼,巨牙鲨,吼吼鲸,吼鲸王,呆火驼,喷火驼,煤炭龟,跳跳猪,噗噗猪,晃晃斑,大颚蚁,超音波幼虫,沙漠蜻蜓,刺球仙人掌,梦歌仙人掌,青绵鸟,七夕青鸟,猫鼬斩,饭匙蛇,月石,太阳岩,泥泥鳅,鲶鱼王,龙虾小兵,铁螯龙虾,天秤偶,念力土偶,触手百合,摇篮百合,太古羽虫,太古盔甲,丑丑鱼,美纳斯,飘浮泡泡,变隐龙,怨影娃娃,诅咒娃娃,夜巡灵,彷徨夜灵,热带龙,风铃铃,阿勃梭鲁,小果然,雪童子,冰鬼护,海豹球,海魔狮,帝牙海狮,珍珠贝,猎斑鱼,樱花鱼,古空棘鱼,爱心鱼,宝贝龙,甲壳龙,暴飞龙,铁哑铃,金属怪,巨金怪,雷吉洛克,雷吉艾斯,雷吉斯奇鲁,拉帝亚斯,拉帝欧斯,盖欧卡,固拉多,烈空坐,基拉祈,代欧奇希斯,草苗龟,树林龟,土台龟,小火焰猴,猛火猴,烈焰猴,波加曼,波皇子,帝王拿波,姆克儿,姆克鸟,姆克鹰,大牙狸,大尾狸,圆法师,音箱蟀,小猫怪,勒克猫,伦琴猫,含羞苞,罗丝雷朵,头盖龙,战槌龙,盾甲龙,护城龙,结草儿,结草贵妇,绅士蛾,三蜜蜂,蜂女王,帕奇利兹,泳圈鼬,浮潜鼬,樱花宝,樱花儿,无壳海兔,海兔兽,双尾怪手,飘飘球,随风球,卷卷耳,长耳兔,梦妖魔,乌鸦头头,魅力喵,东施喵,铃铛响,臭鼬噗,坦克臭鼬,铜镜怪,青铜钟,盆才怪,魔尼尼,小福蛋,聒噪鸟,花岩怪,圆陆鲨,尖牙陆鲨,烈咬陆鲨,小卡比兽,利欧路,路卡利欧,沙河马,河马兽,钳尾蝎,龙王蝎,不良蛙,毒骷蛙,尖牙笼,荧光鱼,霓虹鱼,小球飞鱼,雪笠怪,暴雪王,玛狃拉,自爆磁怪,大舌舔,超甲狂犀,巨蔓藤,电击魔兽,鸭嘴炎兽,波克基斯,远古巨蜓,叶伊布,冰伊布,天蝎王,象牙猪,多边兽乙型,艾路雷朵,大朝北鼻,黑夜魔灵,雪妖女,洛托姆,由克希,艾姆利多,亚克诺姆,帝牙卢卡,帕路奇亚,席多蓝恩,雷吉奇卡斯,骑拉帝纳,克雷色利亚,霏欧纳,玛纳霏,达克莱伊,谢米,阿尔宙斯,比克提尼,藤藤蛇,青藤蛇,君主蛇,暖暖猪,炒炒猪,炎武王,水水獭,双刃丸,大剑鬼,探探鼠,步哨鼠,小约克,哈约克,长毛狗,扒手猫,酷豹,花椰猴,花椰猿,爆香猴,爆香猿,冷水猴,冷水猿,食梦梦,梦梦蚀,豆豆鸽,咕咕鸽,高傲雉鸡,斑斑马,雷电斑马,石丸子,地幔岩,庞岩怪,滚滚蝙蝠,心蝙蝠,螺钉地鼠,龙头地鼠,差不多娃娃,搬运小匠,铁骨土人,修建老匠,圆蝌蚪,蓝蟾蜍,蟾蜍王,投摔鬼,打击鬼,虫宝包,宝包茧,保姆虫,百足蜈蚣,车轮球,蜈蚣王,木棉球,风妖精,百合根娃娃,裙儿小姐,野蛮鲈鱼,黑眼鳄,混混鳄,流氓鳄,火红不倒翁,达摩狒狒,沙铃仙人掌,石居蟹,岩殿居蟹,滑滑小子,头巾混混,象征鸟,哭哭面具,迭失棺,原盖海龟,肋骨海龟,始祖小鸟,始祖大鸟,破破袋,灰尘山,索罗亚,索罗亚克,泡沫栗鼠,奇诺栗鼠,哥德宝宝,哥德小童,哥德小姐,单卵细胞球,双卵细胞球,人造细胞卵,鸭宝宝,舞天鹅,迷你冰,多多冰,双倍多多冰,四季鹿,萌芽鹿,电飞鼠,盖盖虫,骑士蜗牛,哎呀球菇,败露球菇,轻飘飘,胖嘟嘟,保姆曼波,电电虫,电蜘蛛,种子铁球,坚果哑铃,齿轮儿,齿轮组,齿轮怪,麻麻小鱼,麻麻鳗,麻麻鳗鱼王,小灰怪,大宇怪,烛光灵,灯火幽灵,水晶灯火灵,牙牙,斧牙龙,双斧战龙,喷嚏熊,冻原熊,几何雪花,小嘴蜗,敏捷虫,泥巴鱼,功夫鼬,师父鼬,赤面龙,泥偶小人,泥偶巨人,驹刀小兵,劈斩司令,爆炸头水牛,毛头小鹰,勇士雄鹰,秃鹰丫头,秃鹰娜,熔蚁兽,铁蚁,单首龙,双首暴龙,三首恶龙,燃烧虫,火神蛾,勾帕路翁,代拉基翁,毕力吉翁,龙卷云,雷电云,莱希拉姆,捷克罗姆,土地云,酋雷姆,凯路迪欧,美洛耶塔,盖诺赛克特".split(",");
-  const LEGEND_B = [144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,638,639,640,641,642,643,644,645,646,647,648,649];
-  const NO_EGG_B = [137, 442, 479, 47901, 47902, 47903, 47904, 47905, 556];
+  const LEGEND_B = [144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,638,639,640,641,642,643,644,645,646,647,648,649,716,717,718,719,720,721];
+  const NO_EGG_B = [137, 442, 479, 47901, 47902, 47903, 47904, 47905, 556, 707];
   const LAYS_B = { 490: 489, 489: 489 };
-  const EGGWIN_KEY = "pcx.eggwin";
+  const HM_KEY = "pcx.hatchmon";
+  const HM_OBS_KEY = "pcx.hatchobs";
 
   const FORM_N = {
     47901: "洛托姆(加热)", 47902: "洛托姆(洗衣机)", 47903: "洛托姆(冰霜)",
@@ -1636,305 +1655,300 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     42201: "无壳海兔(东海)", 42301: "海兔兽(东海)",
     35101: "飘浮泡泡(晴)", 35102: "飘浮泡泡(雨)", 35103: "飘浮泡泡(雪)",
     58501: "四季鹿(春)", 58502: "四季鹿(夏)", 58503: "四季鹿(秋)", 58504: "四季鹿(冬)",
-    58601: "萌芽鹿(春)", 58602: "萌芽鹿(夏)", 58603: "萌芽鹿(秋)", 58604: "萌芽鹿(冬)"
+    58601: "萌芽鹿(春)", 58602: "萌芽鹿(夏)", 58603: "萌芽鹿(秋)", 58604: "萌芽鹿(冬)",
+    17201: "尖刺皮丘"
   };
 
   const mname = (id) => MON_NAMES[+id - 1] || ("#" + id);
   const nm = (id) => FORM_N[id] || mname(id);
-  const mpad = (id) => String(id).padStart(3, "0");
 
   let eggWin = null, eggBtn = null, ewOpen = false, ewSig = "";
+  let hmTab = "pred", hmCollapsed = false;
 
-  const QUEST_B = [442, 479, 47901, 47902, 47903, 47904, 47905, 636, 637, 610, 611, 612];
-  const uniqueB = [90025];
-
-  function tradeOk(id) {
-    if (QUEST_B.indexOf(id) >= 0 || uniqueB.indexOf(id) >= 0) return false;
-    return LEGEND_B.indexOf(famOf(id)) < 0;
+  function hmState() {
+    try { return JSON.parse(localStorage.getItem(HM_KEY) || "{}") || {}; } catch (e) { return {}; }
   }
-
-  function eggOk(id) {
-    const base = famOf(id);
-    if (id === 132) return false;
-    if (NO_EGG_B.indexOf(base) >= 0) return false;
-    if (LEGEND_B.indexOf(base) >= 0) return false;
-    if (LAYS_B[id] != null || LAYS_B[base] != null) return true;
-    return uniqueB.indexOf(base) < 0;
-  }
-
-  const SPECIAL = [
-    { id: 104, c: "幽灵塔 · 富士老人赠（仅一次）" },
-    { id: 143, c: "12 号路 · 挡路（仅一次）" },
-    { id: 185, c: "36 号路 · 假树（仅一次）" },
-    { id: 130, c: "愤怒湖 · 红色 · 暴风雨（仅一次）" },
-    { id: 101, c: "火箭队基地（仅一次）" },
-    { id: 610, c: "10 颗断牙 · 巢穴（仅一次）" },
-    { id: 442, c: "夜晚 · 108 魂（仅一次）" },
-    { id: 479, c: "夜晚 · 旧城堡电视" },
-    { id: 47905, n: "洛托姆·割草", c: "白天 · 观赏花园 25%" },
-    { id: 47902, n: "洛托姆·洗衣机", c: "雨 · 213 号路 25%" },
-    { id: 47904, n: "洛托姆·风扇", c: "雷雨 · 风车群 25%" },
-    { id: 47901, n: "洛托姆·加热", c: "晴/火山灰 · 227 号路 25%" },
-    { id: 47903, n: "洛托姆·冰霜", c: "暴风雪 · 夜晚 · 217 号路 25%" },
-    { id: 585, ids: [58501, 58502, 58503, 58504], c: "季节限定 · 合众 春夏秋冬各一形态" },
-    { id: 586, ids: [58601, 58602, 58603, 58604], c: "季节限定 · 四季鹿相应形态进化" },
-    { id: 636, c: "任务 · 沙漠日光下的蛋线索" },
-    { id: 637, c: "任务 · 由燃烧虫进化" },
-    { id: 1, c: "野外 0.5%" },
-    { id: 4, c: "野外 0.5%" },
-    { id: 6, c: "野外 0.5%" },
-    { id: 7, c: "野外 0.5%；1 号路 雨天 5%" },
-    { id: 9, c: "野外 0.5%" },
-    { id: 152, c: "野外 0.5%" },
-    { id: 154, c: "野外 0.5%" },
-    { id: 155, c: "野外 0.5%" },
-    { id: 157, c: "野外 0.5%" },
-    { id: 158, c: "野外 0.5%" },
-    { id: 160, c: "野外 0.5%" },
-    { id: 349, c: "每日定点 · 119/120/118/117/114 号水路与天冠山 1%" },
-    { id: 412, ids: [412, 41201, 41202], c: "结草儿 · 三斗篷（草木/沙土/垃圾）；蜜树定点" },
-    { id: 413, ids: [413, 41301, 41302], c: "结草贵妇 · 三斗篷" },
-    { id: 414, c: "绅士蛾 · 结草儿雄性进化" },
-    { id: 422, ids: [422, 42201], c: "无壳海兔 · 西海/东海" },
-    { id: 423, ids: [423, 42301], c: "海兔兽 · 西海/东海" },
-    { id: 351, ids: [351, 35101, 35102, 35103], n: "飘浮泡泡", c: "天气形态 · 晴/雨/雪" },
-    { id: 165, c: "草原 · 清晨 6%" },
-    { id: 187, c: "草原 · 清晨 6%" },
-    { id: 128, c: "草原 · 白天 3%" },
-    { id: 203, c: "草原 · 白天 5%" },
-    { id: 163, c: "草原 · 夜晚 7%" },
-    { id: 43, c: "草原 · 夜晚 6%" },
-    { id: 228, c: "草原 · 夜晚 5%" },
-    { id: 10, c: "森林 · 清晨 6%" },
-    { id: 13, c: "森林 · 清晨 6%" },
-    { id: 191, c: "森林 · 清晨 5%" },
-    { id: 123, c: "森林 · 白天 3%" },
-    { id: 127, c: "森林 · 白天 3%" },
-    { id: 92, c: "森林 · 夜晚 8%" },
-    { id: 167, c: "森林 · 夜晚 6%" },
-    { id: 164, c: "森林 · 夜晚 4%" },
-    { id: 198, c: "森林/城镇 · 夜晚 3–5%" },
-    { id: 52, c: "城镇 · 夜晚 6%" },
-    { id: 200, c: "城镇/山地 · 夜晚 3%" },
-    { id: 170, c: "湖泊/港口/沙滩 · 夜晚 5–6%" },
-    { id: 211, c: "湖泊/港口 · 夜晚 5%" },
-    { id: 90, c: "沙滩 · 白天 6%" },
-    { id: 120, c: "沙滩 · 夜晚 6%" },
-    { id: 74, c: "山地 · 白天 6%" },
-    { id: 35, c: "山地 · 夜晚 5%" },
-    { id: 229, c: "山地 · 夜晚 3%" },
-    { id: 133, c: "玉虹市 · 白天 0.5%" },
-    { id: 415, c: "蜜树定点 · 每日 15% 分摊" },
-    { id: 420, c: "蜜树定点 · 每日 15% 分摊" },
-    { id: 265, c: "蜜树定点 · 每日 15% 分摊" },
-    { id: 190, c: "蜜树定点 · 每日 15% 分摊（偏稀有）" },
-    { id: 214, c: "蜜树定点 · 每日 15% 分摊（偏稀有）" },
-    { id: 446, c: "蜜树定点 · 每日 15% 分摊（极稀有）" },
-    { id: 25, c: "奖杯花园 · 轮转（约 1%）" },
-    { id: 35, c: "奖杯花园 · 轮转（约 1%）" },
-    { id: 39, c: "奖杯花园 · 轮转（约 1%）" },
-    { id: 52, c: "奖杯花园 · 轮转（约 1%）" },
-    { id: 77, c: "奖杯花园 · 轮转（约 1%）" },
-    { id: 183, c: "奖杯花园 · 轮转（约 1%）" },
-    { id: 113, c: "奖杯花园 · 轮转（约 0.5%）" },
-    { id: 352, c: "奖杯花园 · 轮转（约 1%）" },
-    { id: 311, c: "奖杯花园 · 轮转（约 1%）" },
-    { id: 312, c: "奖杯花园 · 轮转（约 1%）" },
-    { id: 531, c: "合众现象 · 草丛（稀有）" },
-    { id: 587, c: "合众现象 · 草丛（稀有）" },
-    { id: 529, c: "合众现象 · 沙尘（稀有）" },
-    { id: 530, c: "合众现象 · 沙尘（极稀有）" },
-    { id: 580, c: "合众现象 · 水面倒影（稀有）" },
-    { id: 581, c: "合众现象 · 水面倒影（极稀有）" },
-    { id: 594, c: "合众现象 · 涟漪（稀有）" }
-  ].concat([187, 191, 270, 285, 315, 43, 427, 114, 39, 183, 300, 333]
-    .map(id => ({ id: id, c: "白天限定 · 白森林" })));
-
-  const spName = (e) => e.n || mname(e.id);
-
-  function tradeWhy(id) {
-    if (QUEST_B.indexOf(id) >= 0) return "任务宠，不能交换";
-    if (LEGEND_B.indexOf(famOf(id)) >= 0) return "传说/幻兽，不能交换";
-    if (uniqueB.indexOf(famOf(id)) >= 0) return "唯一活动宠，不能交换";
-    return "可交换：稀有度要相同，异色换异色";
-  }
-
-  function eggWhy(id) {
-    if (id === 132) return "百变怪自己不下蛋";
-    if (NO_EGG_B.indexOf(famOf(id)) >= 0) return "这一类不会下蛋（无蛋种）";
-    if (LEGEND_B.indexOf(famOf(id)) >= 0) return "传说/幻兽不能孵";
-    return "可孵：蛋出最初形态，斗篷/海域形态不一定保留";
-  }
-
-  function eggGap() {
-    const s = readSave();
-    if (!s) return null;
-    const o = s.o || {};
-    const dex = o.dex || {};
-    const mons = (o.mons || []).filter(Boolean);
-    const map = {};
-    mons.forEach((m, i) => {
-      const e = Array.isArray(m) ? { id: m[1], level: m[2], shiny: !!(m[7] && m[7].shiny) } : m;
-      const id = +e.id;
-      if (!id || id === 132 || e.noEgg) return;
-      const base = famOf(id);
-      if (NO_EGG_B.indexOf(id) >= 0 || NO_EGG_B.indexOf(base) >= 0) return;
-      const tgt = LAYS_B[id] != null ? LAYS_B[id] : base;
-      if (LAYS_B[id] == null && LEGEND_B.indexOf(base) >= 0) return;
-      if (dex[tgt]) return;
-      const lv = e.level != null ? +e.level : (e.lv != null ? +e.lv : null);
-      (map[tgt] = map[tgt] || []).push({ i: i + 1, id, lv: lv, shiny: !!e.shiny });
-    });
-    return Object.keys(map).map(k => {
-      const pool = map[k];
-      const sh = pool.filter(x => x.shiny);
-      const cand = sh.length ? sh : pool;
-      const minLv = Math.min.apply(null, cand.map(x => (x.lv == null ? 999 : x.lv)));
-      const tied = cand.filter(x => (x.lv == null ? 999 : x.lv) === minLv);
-      const pick = tied[Math.floor(uo(s.seed + "|eggparent|" + k + "|" + tied.length) * tied.length)] || tied[0];
-      return { tgt: +k, one: pick };
-    }).sort((a, b) => a.tgt - b.tgt);
-  }
-
-  function specialRows() {
-    const s = readSave();
-    if (!s) return null;
-    const o = s.o || {};
-    const cnt = {};
-    const bump = (m) => {
-      if (!m) return;
-      const id = +((Array.isArray(m) ? m[1] : m.id) || 0);
-      if (id) cnt[id] = (cnt[id] || 0) + 1;
-    };
-    (o.mons || []).forEach(bump);
-    (((o.pension || {}).mons) || []).forEach(x => x && bump(x.mon));
-
-    const seen = {};
-    const fam = {};
-    SPECIAL.forEach(e => {
-      const id = e.id;
-      const fk = id <= 649 ? "f" + famOf(id) : "i" + id;
-      const ids = e.ids || [id];
-      const g = fam[fk] || (fam[fk] = {
-        key: fk, root: id <= 649 ? famOf(id) : id, ids: [], cs: [], cnt: 0, n: ""
-      });
-      ids.forEach(x => {
-        if (g.ids.indexOf(x) < 0) g.ids.push(x);
-        if (!seen[x]) { seen[x] = 1; g.cnt += cnt[x] || 0; }
-      });
-      if (!g.eids) g.eids = [];
-      if (g.eids.indexOf(e.id) < 0) g.eids.push(e.id);
-      if (e.n && !g.n) g.n = e.n;
-      if (e.c && g.cs.indexOf(e.c) < 0) g.cs.push(e.c);
-    });
-
-    const rows = Object.keys(fam).map(k => {
-      const g = fam[k];
-      const line = g.eids.length > 1;
-      const label = g.n || (line ? mname(g.root) + " 系" : nm(g.eids[0]));
-      return {
-        key: g.key, id: g.root, n: label, c: g.cs.join("；"), cnt: g.cnt,
-        egg: eggOk(g.root), trade: tradeOk(g.root),
-        ewhy: eggWhy(g.root), twhy: tradeWhy(g.root),
-        names: g.ids.map(x => nm(x)).join(" ")
-      };
-    });
-    const rank = r => (r.cnt === 1 ? 0 : r.cnt > 0 ? 1 : 2);
-    return rows.sort((a, b) => (rank(a) - rank(b)) || (a.cnt - b.cnt) || (a.id - b.id));
-  }
-
-  function ewState() {
-    try { return JSON.parse(localStorage.getItem(EGGWIN_KEY) || "{}") || {}; } catch (e) { return {}; }
-  }
-  function ewSave(o) {
-    const st = ewState();
+  function hmSave(o) {
+    const st = hmState();
     Object.keys(o).forEach(k => { st[k] = o[k]; });
-    try { localStorage.setItem(EGGWIN_KEY, JSON.stringify(st)); } catch (e) {}
+    try { localStorage.setItem(HM_KEY, JSON.stringify(st)); } catch (e) {}
   }
-  function ewClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function hmClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function hmSpId(id) { id = +id || 0; return id > 10000 ? Math.floor(id / 100) : id; }
+  function hmEsc(v) { return String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+  function hroll(seed, k, salt) { return uo(seed + "|egg|" + k + "|" + salt); }
 
-  function ewFit() {
+  function hmBreedable(mon) {
+    const id = +mon.id || 0, sp = hmSpId(id), base = famOf(sp);
+    if (!id || sp === 132) return false;
+    if (mon.noEgg) return false;
+    if (id === 17201 || sp === 17201) return false;
+    if (NO_EGG_B.indexOf(id) >= 0 || NO_EGG_B.indexOf(sp) >= 0 || NO_EGG_B.indexOf(base) >= 0) return false;
+    if (LAYS_B[id] == null && LAYS_B[sp] == null && LEGEND_B.indexOf(base) >= 0) return false;
+    return true;
+  }
+  function hmEggBase(id) {
+    const sid = +id || 0, sp = hmSpId(sid);
+    if (LAYS_B[sid] != null) return LAYS_B[sid];
+    if (LAYS_B[sp] != null) return LAYS_B[sp];
+    return famOf(sp);
+  }
+  function hmMonName(mon) {
+    const id = +mon.id || 0;
+    return FORM_N[id] || mname(hmSpId(id));
+  }
+  function hmDur(ms) {
+    ms = Math.max(0, ms);
+    const sec = Math.floor(ms / 1000);
+    if (sec < 60) return sec + "秒";
+    const min = Math.floor(sec / 60);
+    if (min < 60) return min + "分";
+    const h = Math.floor(min / 60);
+    return h + "小时" + String(min % 60).padStart(2, "0") + "分";
+  }
+  function hmFrac(rate) { return rate >= 0.124 ? "1/8" : "1/16"; }
+
+  function hmObserve(s) {
+    if (!s) return null;
+    let all;
+    try { all = JSON.parse(localStorage.getItem(HM_OBS_KEY) || "{}") || {}; } catch (e) { all = {}; }
+    let st = all[s.seed] || { seen: {}, done: {} };
+    if (!st.seen) st.seen = {};
+    if (!st.done) st.done = {};
+    const eggs = (s.o && s.o.pension && Array.isArray(s.o.pension.eggs)) ? s.o.pension.eggs : [];
+    const cur = {};
+    let changed = false;
+    eggs.forEach(g => {
+      if (!g || !Number.isInteger(g.k)) return;
+      cur[g.k] = 1;
+      if (!st.seen[g.k]) {
+        const rate = ((g.sp && +g.sp === 2) ? 1 / 16 : 1 / 512) * (g.bx ? 2 : 1);
+        const sh = ("shiny" in g) ? !!g.shiny : (hroll(s.seed, g.k, 0) < rate);
+        st.seen[g.k] = { r: rate, s: sh ? 1 : 0 };
+        changed = true;
+      }
+    });
+    Object.keys(st.seen).forEach(k => {
+      if (!st.done[k] && !cur[k]) { st.done[k] = 1; changed = true; }
+    });
+    if (changed) {
+      const ks = Object.keys(st.seen);
+      if (ks.length > 3000) {
+        ks.sort((a, b) => (+a) - (+b));
+        const keep = ks.slice(-1200), seen2 = {}, done2 = {};
+        keep.forEach(k => { seen2[k] = st.seen[k]; if (st.done[k]) done2[k] = 1; });
+        st = { seen: seen2, done: done2 };
+      }
+      all[s.seed] = st;
+      const allKeys = Object.keys(all);
+      while (allKeys.length > 6) { const k0 = allKeys.shift(); delete all[k0]; }
+      try { localStorage.setItem(HM_OBS_KEY, JSON.stringify(all)); } catch (e) {}
+    }
+    return st;
+  }
+
+  function hmObsStats(s) {
+    const st = hmObserve(s);
+    let obs = 0, shiny = 0, sum = 0;
+    if (st) {
+      Object.keys(st.done).forEach(k => {
+        const e = st.seen[k];
+        if (!e) return;
+        obs++;
+        if (e.s) shiny++;
+        sum += +e.r || 0;
+      });
+    }
+    return { obs: obs, shiny: shiny, theory: obs ? (sum / obs) * 100 : 0 };
+  }
+
+  function hmData(s) {
+    const o = s.o || {}, p = o.pension || {};
+    const raw = Array.isArray(p.mons) ? p.mons : [];
+    const cands = [];
+    raw.forEach((it, i) => {
+      const mon = it && it.mon ? it.mon : it;
+      if (!mon || !hmBreedable(mon)) return;
+      cands.push({ mon: mon, slot: i + 1 });
+    });
+    const statsH = +((o.stats || {}).hatched) || 0;
+    const laid = Number.isFinite(+p.laid) ? Math.floor(+p.laid) : (statsH + (Array.isArray(p.eggs) ? p.eggs.length : 0));
+    let bx = +p.bx || 0;
+    const rows = [];
+    if (cands.length) {
+      for (let i = 0; i < 10; i++) {
+        const k = laid + i;
+        const pick = cands[Math.floor(hroll(s.seed, k, 1) * cands.length)] || cands[0];
+        const mon = pick.mon;
+        const sp = hmSpId(mon.id);
+        let eggId = hmEggBase(mon.id);
+        if (eggId === 172 && (sp === 25 || sp === 26) && hroll(s.seed, k, 2) < 0.01) eggId = 17201;
+        let useBx = false;
+        if (bx > 0) { useBx = true; bx--; }
+        const shinyParent = !!mon.shiny;
+        const rate = (shinyParent ? Math.max(1 / 16, 1 / 512) : 1 / 512) * (useBx ? 2 : 1);
+        const shiny = hroll(s.seed, k, 0) < rate;
+        rows.push({ k: k, slot: pick.slot, parentName: hmMonName(mon), eggName: nm(eggId), shinyParent: shinyParent, shiny: shiny, rate: rate, bx: useBx });
+      }
+    }
+    return { raw: raw, cands: cands, laid: laid, rows: rows, hatched: statsH, stats: hmObsStats(s) };
+  }
+
+  function hmPredHtml(s, d) {
+    let html = '<div class="pcxh-tit">蛋序列预测 · 接下来 10 颗 <small>随亲代自动重算</small></div>';
+    if (!d.cands.length) {
+      html += '<div class="pcxh-empty">培育屋里没有能下蛋的亲代（百变怪、传说、无蛋种都不下蛋）。</div>';
+    } else {
+      html += '<div class="pcxh-seq">';
+      d.rows.forEach(r => {
+        html += '<div class="pcxh-row"><span class="pcxh-rk">k=' + r.k + '</span><span class="pcxh-rs">' + r.slot + '号位</span><span class="pcxh-rp">' + hmEsc(r.parentName) + '→' + hmEsc(r.eggName) + '</span><span class="pcxh-tags">';
+        if (r.shinyParent) html += '<span class="pcxh-tag" title="来自闪光亲代，本颗基础闪光率 1/16；有靛莓果加成时翻倍（每颗蛋消耗 1 颗）">闪光亲代 ' + hmFrac(r.rate) + '</span>';
+        if (r.shiny) html += '<span class="pcxh-tag pcxh-tsh" title="按存档种子的固定蛋序列算出，本颗孵出即为闪光">★闪光</span>';
+        html += '</span></div>';
+      });
+      html += '</div>';
+    }
+    const st = d.stats;
+    html += '<div class="pcxh-stat"><span>累计孵化 <b>' + d.hatched + '</b></span><span class="pcxh-sep">·</span>' +
+      '<span>观测 <b>' + st.obs + '</b> 颗蛋 / 闪光 <b>' + st.shiny + '</b></span><span class="pcxh-sep">·</span>' +
+      '<span>理论 <b>' + st.theory.toFixed(1) + '%</b></span></div>';
+    return html;
+  }
+
+  function hmMonHtml(s, d) {
+    const o = s.o || {}, p = o.pension || {}, eggs = Array.isArray(p.eggs) ? p.eggs : [];
+    const st = d.stats;
+    let html = '<div class="pcxh-stat" style="margin:0 1px 7px"><span>累计孵化 <b>' + d.hatched + '</b></span><span class="pcxh-sep">·</span>' +
+      '<span>观测 <b>' + st.obs + '</b> 颗蛋 / 闪光 <b>' + st.shiny + '</b></span><span class="pcxh-sep">·</span>' +
+      '<span>理论 <b>' + st.theory.toFixed(1) + '%</b></span></div>';
+    const goal = +p.eggGoal || (d.cands.length ? 240 * 60000 : 0);
+    const eggMs = Math.max(0, +p.egg || 0);
+    const pct = goal ? Math.max(0, Math.min(100, (eggMs / goal) * 100)) : 0;
+    const capEggs = Math.max(Math.min(4, Math.max(+((p.open || {}).eggs) || 1, eggs.length, 1)), eggs.length);
+    const full = goal > 0 && eggs.length >= capEggs;
+    html += '<div class="pcxh-card"><h4>产蛋进度 <span>' + d.cands.length + ' 只可下蛋亲代</span></h4>';
+    if (!d.cands.length) {
+      html += '<div class="pcxh-empty" style="padding:2px 0">没有能下蛋的亲代</div>';
+    } else {
+      html += '<div class="pcxh-prog"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
+      html += '<div class="pcxh-sub"><span>' + (full ? '孵化槽已满，产蛋暂停' : '下一颗蛋约 ' + hmDur(Math.max(0, goal - eggMs))) + '</span><span>' + Math.round(pct) + '%</span></div>';
+    }
+    html += '</div>';
+    html += '<div class="pcxh-card"><h4>孵化槽 <span>' + eggs.length + ' / ' + capEggs + '</span></h4>';
+    if (!eggs.length) {
+      html += '<div class="pcxh-empty" style="padding:2px 0">暂无蛋</div>';
+    } else {
+      eggs.forEach(g => {
+        const k = Number.isInteger(g.k) ? g.k : null;
+        const rate = ((g.sp && +g.sp === 2) ? 1 / 16 : 1 / 512) * (g.bx ? 2 : 1);
+        const sh = ("shiny" in g) ? !!g.shiny : (k != null && hroll(s.seed, k, 0) < rate);
+        const left = (+g.hatchAt || 0) - Date.now();
+        html += '<div class="pcxh-egg"><span class="pcxh-en">' + hmEsc(nm(+g.id)) + (sh ? ' <span class="pcxh-tag pcxh-tsh">★闪光</span>' : '') + '</span>' +
+          '<span class="pcxh-et' + (left <= 0 ? ' pcxh-rdy' : '') + '">' + (left <= 0 ? '可收' : hmDur(left)) + '</span></div>';
+      });
+    }
+    html += '</div>';
+    html += '<div class="pcxh-card"><h4>寄养中亲代 <span>' + d.raw.length + ' / 4</span></h4>';
+    if (!d.raw.length) {
+      html += '<div class="pcxh-empty" style="padding:2px 0">培育屋是空的</div>';
+    } else {
+      d.raw.forEach((it, i) => {
+        const mon = it && it.mon ? it.mon : it;
+        if (!mon) return;
+        const ok = hmBreedable(mon);
+        const right = ok ? '<span class="pcxh-st">→' + hmEsc(nm(hmEggBase(mon.id))) + '</span>'
+          : '<span class="pcxh-st pcxh-no">' + (hmSpId(mon.id) === 132 ? '百变怪' : '不下蛋') + '</span>';
+        html += '<div class="pcxh-mon"><span class="pcxh-idx">' + (i + 1) + '号位</span><span class="pcxh-mn">' + hmEsc(hmMonName(mon)) + (mon.shiny ? ' <span style="color:#ffd76a">★</span>' : '') + '</span>' +
+          '<span class="pcxh-lv">Lv.' + (mon.level != null ? mon.level : '?') + '</span>' + right + '</div>';
+      });
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function hmStatus() {
+    if (!eggPageOn()) return { cls: "pcxh-wait", txt: "等待进入培育屋" };
+    return { cls: "pcxh-run", txt: "培育屋监测中" };
+  }
+
+  function hmUpdateFoot() {
     if (!eggWin) return;
-    const w = eggWin.clientWidth || 306;
-    const f = Math.max(12, Math.min(17, Math.round(w / 22)));
-    if (eggWin.style.fontSize !== f + "px") eggWin.style.fontSize = f + "px";
+    eggWin.classList.toggle("pcxh-collapsed", hmCollapsed);
+    const dot = eggWin.querySelector(".pcxh-dot");
+    const status = eggWin.querySelector(".pcxh-status");
+    if (dot) dot.className = "pcxh-dot " + hmStatus().cls;
+    if (status) setTxt(status, hmStatus().txt);
+    const eb = eggWin.querySelector(".pcxh-btn-exp");
+    if (eb) setTxt(eb, hmCollapsed ? "展开" : "收起");
+    const tabs = eggWin.querySelectorAll(".pcxh-tab");
+    for (let i = 0; i < tabs.length; i++) tabs[i].classList.toggle("pcxh-on", tabs[i].getAttribute("data-tab") === hmTab);
   }
 
-  function buildEggWin() {
+  function buildHmWin() {
     if (eggWin) return;
-    const st = ewState();
-    const w = st.w || 306, h = st.h || 236;
+    const st = hmState();
+    const w = Math.max(230, +st.w || 322), h = Math.max(180, +st.h || 492);
     eggWin = document.createElement("div");
     eggWin.className = "pcx-eggwin";
     eggWin.style.width = w + "px";
     eggWin.style.height = h + "px";
-    eggWin.style.left = (st.x != null ? st.x : ewClamp(innerWidth - w - 12, 8, innerWidth - w - 8)) + "px";
-    eggWin.style.top = (st.y != null ? st.y : 96) + "px";
-    if (st.open === false) eggWin.style.display = "none";
+    eggWin.style.left = (st.x != null ? st.x : hmClamp(innerWidth - w - 12, 8, innerWidth - w - 8)) + "px";
+    eggWin.style.top = (st.y != null ? st.y : 88) + "px";
     eggWin.innerHTML =
-      '<div class="ew-head"><span class="ew-t">孵蛋补图鉴</span><span class="ew-n"></span><span class="ew-warn-n"></span>' +
-      '<span class="ew-close">收起</span></div>' +
-      '<div class="ew-body"></div><div class="ew-grip"></div>';
+      '<div class="pcxh-head"><span class="pcxh-title">🥚 培育屋监测</span>' +
+      '<div class="pcxh-tabs"><button class="pcxh-tab" data-tab="mon">监测</button><button class="pcxh-tab" data-tab="pred">预测</button></div>' +
+      '<div class="pcxh-hbtns"><button class="pcxh-hbtn pcxh-min" title="最小化">−</button><button class="pcxh-hbtn pcxh-close" title="关闭">×</button></div></div>' +
+      '<div class="pcxh-body"></div>' +
+      '<div class="pcxh-foot"><span class="pcxh-dot"></span><span class="pcxh-status"></span>' +
+      '<button class="pcxh-btn pcxh-btn-exp">收起</button></div>' +
+      '<div class="pcxh-grip"></div>';
     document.body.appendChild(eggWin);
-    ewFit();
 
-    eggWin.addEventListener("input", ev => {
-      const inp = ev.target && ev.target.closest && ev.target.closest(".ew-q");
-      if (!inp) return;
-      ewSave({ q: inp.value });
-      ewFilter();
+    eggWin.addEventListener("click", ev => {
+      const t = ev.target;
+      const tabEl = t.closest(".pcxh-tab");
+      if (tabEl) { hmTab = tabEl.getAttribute("data-tab") || "pred"; hmSave({ tab: hmTab }); ewSig = ""; renderEggWin(); return; }
+      if (t.closest(".pcxh-close")) { toggleEggWin(false); return; }
+      if (t.closest(".pcxh-min")) { hmCollapsed = !hmCollapsed; hmSave({ collapsed: hmCollapsed }); hmUpdateFoot(); return; }
+      if (t.closest(".pcxh-btn-exp")) { hmCollapsed = !hmCollapsed; hmSave({ collapsed: hmCollapsed }); hmUpdateFoot(); return; }
     });
 
-    eggWin.addEventListener("change", ev => {
-      const cb = ev.target && ev.target.closest && ev.target.closest(".ew-own");
-      if (!cb) return;
-      ewSave({ onlyOwn: cb.checked });
-      ewSig = "";
-      renderEggWin();
-    });
-
-    const head = eggWin.querySelector(".ew-head");
-    const grip = eggWin.querySelector(".ew-grip");
-    eggWin.querySelector(".ew-close").addEventListener("pointerdown", ev => {
-      ev.preventDefault(); ev.stopPropagation(); toggleEggWin(false);
-    });
-
+    const head = eggWin.querySelector(".pcxh-head");
+    const grip = eggWin.querySelector(".pcxh-grip");
     head.addEventListener("pointerdown", ev => {
-      if (ev.target.closest(".ew-close")) return;
+      if (ev.target.closest("button")) return;
       ev.preventDefault();
       head.setPointerCapture(ev.pointerId);
       const sx = ev.clientX, sy = ev.clientY;
       const x0 = eggWin.offsetLeft, y0 = eggWin.offsetTop;
       const mv = e => {
-        eggWin.style.left = ewClamp(x0 + e.clientX - sx, 4, innerWidth - eggWin.offsetWidth - 4) + "px";
-        eggWin.style.top = ewClamp(y0 + e.clientY - sy, 4, innerHeight - 40) + "px";
+        eggWin.style.left = hmClamp(x0 + e.clientX - sx, 4, innerWidth - eggWin.offsetWidth - 4) + "px";
+        eggWin.style.top = hmClamp(y0 + e.clientY - sy, 4, innerHeight - 40) + "px";
       };
       const up = () => {
         head.removeEventListener("pointermove", mv);
         head.removeEventListener("pointerup", up);
         head.removeEventListener("pointercancel", up);
-        ewSave({ x: eggWin.offsetLeft, y: eggWin.offsetTop });
+        hmSave({ x: eggWin.offsetLeft, y: eggWin.offsetTop });
       };
       head.addEventListener("pointermove", mv);
       head.addEventListener("pointerup", up);
       head.addEventListener("pointercancel", up);
     });
-
     grip.addEventListener("pointerdown", ev => {
       ev.preventDefault(); ev.stopPropagation();
       grip.setPointerCapture(ev.pointerId);
       const sx = ev.clientX, sy = ev.clientY;
       const w0 = eggWin.offsetWidth, h0 = eggWin.offsetHeight;
       const mv = e => {
-        eggWin.style.width = Math.max(200, w0 + e.clientX - sx) + "px";
-        eggWin.style.height = Math.max(140, h0 + e.clientY - sy) + "px";
-        ewFit();
+        eggWin.style.width = Math.max(230, w0 + e.clientX - sx) + "px";
+        eggWin.style.height = Math.max(180, h0 + e.clientY - sy) + "px";
       };
       const up = () => {
         grip.removeEventListener("pointermove", mv);
         grip.removeEventListener("pointerup", up);
         grip.removeEventListener("pointercancel", up);
-        ewSave({ w: eggWin.offsetWidth, h: eggWin.offsetHeight });
+        hmSave({ w: eggWin.offsetWidth, h: eggWin.offsetHeight });
       };
       grip.addEventListener("pointermove", mv);
       grip.addEventListener("pointerup", up);
@@ -1943,12 +1957,12 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   }
 
   function buildEggBtn() {
-    if (eggBtn) return;
-    const st = ewState();
+    if (eggBtn || !document.body) return;
+    const st = hmState();
     eggBtn = document.createElement("div");
     eggBtn.className = "pcx-ew-open";
     eggBtn.textContent = "🥚";
-    eggBtn.title = "孵蛋补图鉴（拖动可挪位置，点一下打开）";
+    eggBtn.title = "培育屋监测（拖动可挪位置，点一下打开）";
     if (st.bx != null && st.by != null) {
       eggBtn.style.left = st.bx + "px";
       eggBtn.style.top = st.by + "px";
@@ -1958,8 +1972,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     let moved = false, sx = 0, sy = 0, x0 = 0, y0 = 0;
     eggBtn.addEventListener("pointerdown", ev => {
       ev.preventDefault(); ev.stopPropagation();
-      moved = false;
-      sx = ev.clientX; sy = ev.clientY;
+      moved = false; sx = ev.clientX; sy = ev.clientY;
       const r = eggBtn.getBoundingClientRect();
       x0 = r.left; y0 = r.top;
       eggBtn.style.left = x0 + "px";
@@ -1973,11 +1986,11 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       const dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
       if (!moved) return;
-      eggBtn.style.left = ewClamp(x0 + dx, 2, innerWidth - eggBtn.offsetWidth - 2) + "px";
-      eggBtn.style.top = ewClamp(y0 + dy, 2, innerHeight - eggBtn.offsetHeight - 2) + "px";
+      eggBtn.style.left = hmClamp(x0 + dx, 2, innerWidth - eggBtn.offsetWidth - 2) + "px";
+      eggBtn.style.top = hmClamp(y0 + dy, 2, innerHeight - eggBtn.offsetHeight - 2) + "px";
     });
     const done = () => {
-      if (moved) ewSave({ bx: eggBtn.offsetLeft, by: eggBtn.offsetTop });
+      if (moved) hmSave({ bx: eggBtn.offsetLeft, by: eggBtn.offsetTop });
       else toggleEggWin(true);
     };
     eggBtn.addEventListener("pointerup", done);
@@ -1987,10 +2000,11 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
 
   function toggleEggWin(on) {
     ewOpen = on;
-    buildEggWin();
+    buildHmWin();
     eggWin.style.display = on ? "" : "none";
     if (eggBtn) eggBtn.style.display = on ? "none" : "";
-    ewSave({ open: on });
+    hmSave({ open: on });
+    if (on) { ewSig = ""; renderEggWin(); }
   }
 
   function eggPageOn() {
@@ -2007,87 +2021,42 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
 
   function renderEggWin() {
     if (!eggWin) return;
-    ewFit();
-    const rows = eggGap();
-    const sps = specialRows();
-    const body = eggWin.querySelector(".ew-body");
-    const num = eggWin.querySelector(".ew-n");
-    const wnum = eggWin.querySelector(".ew-warn-n");
-    if (!rows) { setTxt(body, "读不到存档"); if (num) setTxt(num, ""); if (wnum) setTxt(wnum, ""); return; }
-    const onlyOwn = !!ewState().onlyOwn;
-    const showRows = onlyOwn ? (sps || []).filter(r => r.cnt > 0) : (sps || []);
-    const sig = rows.map(r => r.tgt + ":" + r.one.i + "/" + r.one.lv + "/" + (r.one.shiny ? 1 : 0)).join("|")
-      + "#" + showRows.map(r => r.id + ":" + r.cnt).join(",") + "|" + (onlyOwn ? 1 : 0);
-    if (num) setTxt(num, rows.length ? String(rows.length) : "");
-    const lows = (sps || []).filter(r => r.cnt === 1);
-    if (wnum) setTxt(wnum, lows.length ? "⚠" + lows.length : "");
-    if (sig === ewSig) return;
-    ewSig = sig;
-
-    let html = "";
-    if (!rows.length) {
-      html += '<div class="ew-empty">图鉴里能靠孵蛋补的缺口都补完了，或者背包里没有能下这种蛋的</div>';
+    hmUpdateFoot();
+    const body = eggWin.querySelector(".pcxh-body");
+    const s = readSave();
+    let html;
+    if (!s) {
+      html = '<div class="pcxh-empty">读不到存档。进入游戏并保存一次后再打开面板。</div>';
     } else {
-      html += '<div class="ew-gap-hint"><span>还差 <b>' + rows.length + '</b> 个缺口</span><span>放对亲代就能孵</span></div>';
-      html += rows.map(r => {
-        const f = r.one;
-        return '<div class="ew-row">' +
-          '<span class="ew-no">#' + mpad(r.tgt) + '</span>' +
-          '<span class="ew-tgt">' + nm(r.tgt) + '</span>' +
-          '<span class="ew-lv">' + (f.lv == null ? "Lv.?" : "Lv." + f.lv) + '</span>' +
-          '<span class="ew-sp"></span>' +
-          '<span class="ew-src">' + nm(f.id) + (f.shiny ? '<span class="ew-sh">★</span>' : '') + '</span>' +
-          '<span class="ew-idx">第 ' + f.i + ' 只</span></div>';
-      }).join("");
+      const d = hmData(s);
+      html = hmTab === "mon" ? hmMonHtml(s, d) : hmPredHtml(s, d);
     }
-
-    if (sps && sps.length) {
-      const qv = String(ewState().q || "").replace(/"/g, "&quot;");
-      html += '<div class="ew-sec"><div class="ew-sec-t"><span>特殊获取 · 留底提醒</span>' +
-        '<input class="ew-q" type="search" placeholder="搜索 名字 / 编号 / 出处" value="' + qv + '">' +
-        '<label class="ew-filter"><input type="checkbox" class="ew-own"' +
-        (onlyOwn ? " checked" : "") + ">只看已有</label></div>" +
-        (showRows.length ? showRows : [{ id: 0, n: "（没有符合条件的）", c: "", cnt: 0, egg: true, trade: true, ph: true }]).map(r => {
-          if (r.ph) return '<div class="ew-sp pcx-sp-none"><span class="ew-sp-name">（没有符合条件的特殊精灵）</span></div>';
-          const warn = r.cnt === 1;
-          const tag = (r.egg ? "孵✓" : "孵✗") + " " + (r.trade ? "换✓" : "换✗");
-          const tip = r.egg ? "该孵蛋留底" : "孵不了·别再放走";
-          const none = r.cnt === 0;
-          const k = (r.n + " " + r.names + " #" + mpad(r.id) + " " + r.c).toLowerCase();
-          return '<div class="ew-sp' + (warn ? " pcx-sp-warn" : none ? " pcx-sp-none" : "") + '" data-k="' +
-            k.replace(/"/g, "") + '">' +
-            '<span class="ew-sp-name">' + r.n + "</span>" +
-            '<span class="ew-sp-n">' + (warn ? "只剩 1 只" : none ? "未持有" : "持有 " + r.cnt) + "</span>" +
-            '<span class="ew-sp-cond">' + r.c + "</span>" +
-            '<span class="ew-sp-tag" title="孵：' + r.ewhy + "\n换：" + r.twhy + '">' + tag + "</span>" +
-            (warn ? '<span class="ew-sp-tip">' + tip + "</span>" : "") +
-            "</div>";
-        }).join("") + "</div>";
-    }
+    if (html === ewSig) return;
+    ewSig = html;
+    const top = body.scrollTop;
     body.innerHTML = html;
-    ewFilter();
-  }
-
-  function ewFilter() {
-    if (!eggWin) return;
-    const q = String(ewState().q || "").trim().toLowerCase();
-    const list = eggWin.querySelectorAll(".ew-sp");
-    for (let i = 0; i < list.length; i++) {
-      const k = list[i].getAttribute("data-k") || "";
-      list[i].style.display = (!q || k.indexOf(q) >= 0) ? "" : "none";
-    }
+    body.scrollTop = top;
   }
 
   function eggWinTick() {
     buildEggBtn();
+    const s = readSave();
+    if (s) hmObserve(s);
     const on = eggPageOn();
     if (eggBtn) eggBtn.style.display = (on && !ewOpen) ? "" : "none";
     if (eggWin && !on && ewOpen) eggWin.style.display = "none";
     if (eggWin && on && ewOpen && eggWin.style.display === "none") eggWin.style.display = "";
     if (on && ewOpen && eggWin) renderEggWin();
+    else if (eggWin) hmUpdateFoot();
   }
 
-  window.addEventListener("resize", () => { if (ewOpen) renderEggWin(); });
+  const hmInit = hmState();
+  if ("auto" in hmInit) { delete hmInit.auto; try { localStorage.setItem(HM_KEY, JSON.stringify(hmInit)); } catch (e) {} }
+  if (hmInit.tab === "mon" || hmInit.tab === "pred") hmTab = hmInit.tab;
+  hmCollapsed = !!hmInit.collapsed;
+
+  window.addEventListener("resize", () => { if (eggWin && ewOpen) renderEggWin(); });
+
 
   tick();
   setInterval(tick, 700);
