@@ -1,8 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.81
-// @description  只读面板：Mega 团战石、野外掉石、推荐刷取（章节聚合+条件实时标色）、特殊点位、野生闪光、经验平均值（按当前队伍口径：联盟全队战斗经验/h、单只整轮、实时凰梨果×1.25、当前段位满级轮数、任意地区联盟实测耗时并按击败只数折算全部地区的真实满级时间、最后数据时间（数值稳定后降频采样，同队同速 12 小时缓存）、整章含训练家场均/整轮/满级轮数时间）；冒险页显示还差几场出闪并标注出闪格与出没概率，标出现象 / 特别相遇格，分区可折叠并记忆，培育屋监测浮窗（监测 / 预测双标签、蛋序列预测、不吃果/吃果闪蛋对比、4 颗内省果喂法）
+// @version      2.0.89
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -1152,6 +1151,582 @@
       '<div class="lf-xp-wild"><div class="lf-xp-wt">整章经验 · 推荐章节 <small>从章首打到首领 · 含训练家与野生</small></div>' + wild + '</div></section>';
   }
 
+
+  const EX_POKE = [[1,"妙蛙种子",2,"kanto","grass",0],[2,"妙蛙草",2,"kanto","grass",0],[3,"妙蛙花",2,"kanto","grass",0],[4,"小火龙",2,"kanto","fire",0],[5,"火恐龙",2,"kanto","fire",0],[6,"喷火龙",2,"kanto","fire",0],[7,"杰尼龟",2,"kanto","water",0],[8,"卡咪龟",2,"kanto","water",0],[9,"水箭龟",2,"kanto","water",0],[10,"绿毛虫",0,"kanto","bug",0],[11,"铁甲蛹",1,"kanto","bug",0],[12,"巴大蝶",1,"kanto","bug",0],[13,"独角虫",0,"kanto","bug",0],[14,"铁壳蛹",1,"kanto","bug",0],[15,"大针蜂",1,"kanto","bug",0],[16,"波波",0,"kanto","normal",0],[17,"比比鸟",1,"kanto","normal",0],[18,"大比鸟",1,"kanto","normal",0],[19,"小拉达",0,"kanto","normal",0],[20,"拉达",1,"kanto","normal",0],[21,"烈雀",0,"kanto","normal",0],[22,"大嘴雀",1,"kanto","normal",0],[23,"阿柏蛇",0,"kanto","poison",0],[24,"阿柏怪",1,"kanto","poison",0],[25,"皮卡丘",0,"kanto","electric",0],[26,"雷丘",1,"kanto","electric",0],[27,"穿山鼠",0,"kanto","ground",0],[28,"穿山王",1,"kanto","ground",0],[29,"尼多兰",0,"kanto","poison",0],[30,"尼多娜",1,"kanto","poison",0],[31,"尼多后",1,"kanto","poison",0],[32,"尼多朗",0,"kanto","poison",0],[33,"尼多力诺",1,"kanto","poison",0],[34,"尼多王",1,"kanto","poison",0],[35,"皮皮",0,"kanto","fairy",0],[36,"皮可西",1,"kanto","fairy",0],[37,"六尾",0,"kanto","fire",0],[38,"九尾",1,"kanto","fire",0],[39,"胖丁",0,"kanto","normal",0],[40,"胖可丁",1,"kanto","normal",0],[41,"超音蝠",0,"kanto","poison",0],[42,"大嘴蝠",1,"kanto","poison",0],[43,"走路草",0,"kanto","grass",0],[44,"臭臭花",1,"kanto","grass",0],[45,"霸王花",1,"kanto","grass",0],[46,"派拉斯",0,"kanto","bug",0],[47,"派拉斯特",1,"kanto","bug",0],[48,"毛球",0,"kanto","bug",0],[49,"摩鲁蛾",1,"kanto","bug",0],[50,"地鼠",0,"kanto","ground",0],[51,"三地鼠",1,"kanto","ground",0],[52,"喵喵",0,"kanto","normal",0],[53,"猫老大",1,"kanto","normal",0],[54,"可达鸭",0,"kanto","water",0],[55,"哥达鸭",1,"kanto","water",0],[56,"猴怪",0,"kanto","fighting",0],[57,"火暴猴",1,"kanto","fighting",0],[58,"卡蒂狗",0,"kanto","fire",0],[59,"风速狗",1,"kanto","fire",0],[60,"蚊香蝌蚪",0,"kanto","water",0],[61,"蚊香君",1,"kanto","water",0],[62,"蚊香泳士",1,"kanto","water",0],[63,"凯西",0,"kanto","psychic",0],[64,"勇基拉",1,"kanto","psychic",0],[65,"胡地",2,"kanto","psychic",0],[66,"腕力",0,"kanto","fighting",0],[67,"豪力",1,"kanto","fighting",0],[68,"怪力",1,"kanto","fighting",0],[69,"喇叭芽",0,"kanto","grass",0],[70,"口呆花",1,"kanto","grass",0],[71,"大食花",1,"kanto","grass",0],[72,"玛瑙水母",0,"kanto","water",0],[73,"毒刺水母",1,"kanto","water",0],[74,"小拳石",0,"kanto","rock",0],[75,"隆隆石",1,"kanto","rock",0],[76,"隆隆岩",1,"kanto","rock",0],[77,"小火马",0,"kanto","fire",0],[78,"烈焰马",1,"kanto","fire",0],[79,"呆呆兽",0,"kanto","water",0],[80,"呆壳兽",1,"kanto","water",0],[81,"小磁怪",0,"kanto","electric",0],[82,"三合一磁怪",1,"kanto","electric",0],[83,"大葱鸭",0,"kanto","normal",0],[84,"嘟嘟",0,"kanto","normal",0],[85,"嘟嘟利",1,"kanto","normal",0],[86,"小海狮",0,"kanto","water",0],[87,"白海狮",1,"kanto","water",0],[88,"臭泥",0,"kanto","poison",0],[89,"臭臭泥",1,"kanto","poison",0],[90,"大舌贝",1,"kanto","water",0],[91,"刺甲贝",2,"kanto","water",0],[92,"鬼斯",0,"kanto","ghost",0],[93,"鬼斯通",1,"kanto","ghost",0],[94,"耿鬼",2,"kanto","ghost",0],[95,"大岩蛇",0,"kanto","rock",0],[96,"催眠貘",0,"kanto","psychic",0],[97,"引梦貘人",1,"kanto","psychic",0],[98,"大钳蟹",0,"kanto","water",0],[99,"巨钳蟹",1,"kanto","water",0],[100,"霹雳电球",0,"kanto","electric",0],[101,"顽皮雷弹",1,"kanto","electric",0],[102,"蛋蛋",0,"kanto","grass",0],[103,"椰蛋树",1,"kanto","grass",0],[104,"卡拉卡拉",0,"kanto","ground",0],[105,"嘎啦嘎啦",1,"kanto","ground",0],[106,"飞腿郎",2,"kanto","fighting",0],[107,"快拳郎",2,"kanto","fighting",0],[108,"大舌头",1,"kanto","normal",0],[109,"瓦斯弹",0,"kanto","poison",0],[110,"双弹瓦斯",1,"kanto","poison",0],[111,"独角犀牛",1,"kanto","ground",0],[112,"钻角犀兽",1,"kanto","ground",0],[113,"吉利蛋",2,"kanto","normal",0],[114,"蔓藤怪",0,"kanto","grass",0],[115,"袋兽",1,"kanto","normal",0],[116,"墨海马",0,"kanto","water",0],[117,"海刺龙",1,"kanto","water",0],[118,"角金鱼",0,"kanto","water",0],[119,"金鱼王",1,"kanto","water",0],[120,"海星星",0,"kanto","water",0],[121,"宝石海星",1,"kanto","water",0],[122,"魔墙人偶",1,"kanto","psychic",0],[123,"飞天螳螂",2,"kanto","bug",0],[124,"迷唇姐",2,"kanto","ice",0],[125,"电击兽",2,"kanto","electric",0],[126,"鸭嘴火兽",2,"kanto","fire",0],[127,"凯罗斯",2,"kanto","bug",0],[128,"肯泰罗",1,"kanto","normal",0],[129,"鲤鱼王",0,"kanto","water",0],[130,"暴鲤龙",2,"kanto","water",0],[131,"拉普拉斯",2,"kanto","water",0],[132,"百变怪",2,"kanto","normal",0],[133,"伊布",1,"kanto","normal",0],[134,"水伊布",2,"kanto","water",0],[135,"雷伊布",2,"kanto","electric",0],[136,"火伊布",2,"kanto","fire",0],[137,"多边兽",2,"kanto","normal",0],[138,"菊石兽",2,"kanto","rock",0],[139,"多刺菊石兽",2,"kanto","rock",0],[140,"化石盔",2,"kanto","rock",0],[141,"镰刀盔",2,"kanto","rock",0],[142,"化石翼龙",2,"kanto","rock",0],[143,"卡比兽",2,"kanto","normal",0],[144,"急冻鸟",3,"kanto","ice",1],[145,"闪电鸟",3,"kanto","electric",1],[146,"火焰鸟",3,"kanto","fire",1],[147,"迷你龙",2,"kanto","dragon",0],[148,"哈克龙",2,"kanto","dragon",0],[149,"快龙",2,"kanto","dragon",0],[150,"超梦",3,"kanto","psychic",1],[151,"梦幻",3,"kanto","psychic",1],[152,"菊草叶",2,"johto","grass",0],[153,"月桂叶",2,"johto","grass",0],[154,"大竺葵",2,"johto","grass",0],[155,"火球鼠",2,"johto","fire",0],[156,"火岩鼠",2,"johto","fire",0],[157,"火暴兽",2,"johto","fire",0],[158,"小锯鳄",2,"johto","water",0],[159,"蓝鳄",2,"johto","water",0],[160,"大力鳄",2,"johto","water",0],[161,"尾立",0,"johto","normal",0],[162,"大尾立",1,"johto","normal",0],[163,"咕咕",0,"johto","normal",0],[164,"猫头夜鹰",1,"johto","normal",0],[165,"芭瓢虫",0,"johto","bug",0],[166,"安瓢虫",1,"johto","bug",0],[167,"圆丝蛛",0,"johto","bug",0],[168,"阿利多斯",1,"johto","bug",0],[169,"叉字蝠",1,"johto","poison",0],[170,"灯笼鱼",0,"johto","water",0],[171,"电灯怪",1,"johto","water",0],[172,"皮丘",0,"johto","electric",0],[173,"皮宝宝",0,"johto","fairy",0],[174,"宝宝丁",0,"johto","normal",0],[175,"波克比",0,"johto","fairy",0],[176,"波克基古",2,"johto","fairy",0],[177,"天然雀",0,"johto","psychic",0],[178,"天然鸟",1,"johto","psychic",0],[179,"咩利羊",0,"johto","electric",0],[180,"茸茸羊",1,"johto","electric",0],[181,"电龙",2,"johto","electric",0],[182,"美丽花",1,"johto","grass",0],[183,"玛力露",0,"johto","water",0],[184,"玛力露丽",1,"johto","water",0],[185,"树才怪",1,"johto","rock",0],[186,"蚊香蛙皇",1,"johto","water",0],[187,"毽子草",0,"johto","grass",0],[188,"毽子花",1,"johto","grass",0],[189,"毽子棉",1,"johto","grass",0],[190,"长尾怪手",0,"johto","normal",0],[191,"向日种子",0,"johto","grass",0],[192,"向日花怪",1,"johto","grass",0],[193,"蜻蜻蜓",0,"johto","bug",0],[194,"乌波",0,"johto","water",0],[195,"沼王",1,"johto","water",0],[196,"太阳伊布",2,"johto","psychic",0],[197,"月亮伊布",2,"johto","dark",0],[198,"黑暗鸦",0,"johto","dark",0],[199,"呆呆王",1,"johto","water",0],[200,"梦妖",0,"johto","ghost",0],[201,"未知图腾",0,"johto","psychic",0],[202,"果然翁",1,"johto","psychic",0],[203,"麒麟奇",0,"johto","normal",0],[204,"榛果球",0,"johto","bug",0],[205,"佛烈托斯",1,"johto","bug",0],[206,"土龙弟弟",2,"johto","normal",0],[207,"天蝎",0,"johto","ground",0],[208,"大钢蛇",2,"johto","steel",0],[209,"布鲁",0,"johto","fairy",0],[210,"布鲁皇",1,"johto","fairy",0],[211,"千针鱼",1,"johto","water",0],[212,"巨钳螳螂",2,"johto","bug",0],[213,"壶壶",2,"johto","bug",0],[214,"赫拉克罗斯",2,"johto","bug",0],[215,"狃拉",0,"johto","dark",0],[216,"熊宝宝",0,"johto","normal",0],[217,"圈圈熊",1,"johto","normal",0],[218,"熔岩虫",0,"johto","fire",0],[219,"熔岩蜗牛",1,"johto","fire",0],[220,"小山猪",0,"johto","ice",0],[221,"长毛猪",1,"johto","ice",0],[222,"太阳珊瑚",1,"johto","water",0],[223,"铁炮鱼",0,"johto","water",0],[224,"章鱼桶",1,"johto","water",0],[225,"信使鸟",0,"johto","ice",0],[226,"巨翅飞鱼",2,"johto","water",0],[227,"盔甲鸟",1,"johto","steel",0],[228,"戴鲁比",0,"johto","dark",0],[229,"黑鲁加",2,"johto","dark",0],[230,"刺龙王",1,"johto","water",0],[231,"小小象",0,"johto","ground",0],[232,"顿甲",1,"johto","ground",0],[233,"多边兽２型",2,"johto","normal",0],[234,"惊角鹿",0,"johto","normal",0],[235,"图图犬",0,"johto","normal",0],[236,"无畏小子",1,"johto","fighting",0],[237,"战舞郎",2,"johto","fighting",0],[238,"迷唇娃",2,"johto","ice",0],[239,"电击怪",2,"johto","electric",0],[240,"鸭嘴宝宝",2,"johto","fire",0],[241,"大奶罐",0,"johto","normal",0],[242,"幸福蛋",2,"johto","normal",0],[243,"雷公",3,"johto","electric",1],[244,"炎帝",3,"johto","fire",1],[245,"水君",3,"johto","water",1],[246,"幼基拉斯",2,"johto","rock",0],[247,"沙基拉斯",2,"johto","rock",0],[248,"班基拉斯",2,"johto","rock",0],[249,"洛奇亚",3,"johto","psychic",1],[250,"凤王",3,"johto","fire",1],[251,"时拉比",3,"johto","psychic",1],[252,"木守宫",2,"hoenn","grass",0],[253,"森林蜥蜴",2,"hoenn","grass",0],[254,"蜥蜴王",2,"hoenn","grass",0],[255,"火稚鸡",2,"hoenn","fire",0],[256,"力壮鸡",2,"hoenn","fire",0],[257,"火焰鸡",2,"hoenn","fire",0],[258,"水跃鱼",2,"hoenn","water",0],[259,"沼跃鱼",2,"hoenn","water",0],[260,"巨沼怪",2,"hoenn","water",0],[261,"土狼犬",0,"hoenn","dark",0],[262,"大狼犬",1,"hoenn","dark",0],[263,"蛇纹熊",0,"hoenn","normal",0],[264,"直冲熊",1,"hoenn","normal",0],[265,"刺尾虫",0,"hoenn","bug",0],[266,"甲壳茧",1,"hoenn","bug",0],[267,"狩猎凤蝶",1,"hoenn","bug",0],[268,"盾甲茧",1,"hoenn","bug",0],[269,"毒粉蛾",1,"hoenn","bug",0],[270,"莲叶童子",0,"hoenn","water",0],[271,"莲帽小童",1,"hoenn","water",0],[272,"乐天河童",1,"hoenn","water",0],[273,"橡实果",0,"hoenn","grass",0],[274,"长鼻叶",1,"hoenn","grass",0],[275,"狡猾天狗",1,"hoenn","grass",0],[276,"傲骨燕",0,"hoenn","normal",0],[277,"大王燕",1,"hoenn","normal",0],[278,"长翅鸥",0,"hoenn","water",0],[279,"大嘴鸥",1,"hoenn","water",0],[280,"拉鲁拉丝",1,"hoenn","psychic",0],[281,"奇鲁莉安",1,"hoenn","psychic",0],[282,"沙奈朵",2,"hoenn","psychic",0],[283,"溜溜糖球",1,"hoenn","bug",0],[284,"雨翅蛾",1,"hoenn","bug",0],[285,"蘑蘑菇",0,"hoenn","grass",0],[286,"斗笠菇",1,"hoenn","grass",0],[287,"懒人獭",2,"hoenn","normal",0],[288,"过动猿",2,"hoenn","normal",0],[289,"请假王",2,"hoenn","normal",0],[290,"土居忍士",0,"hoenn","bug",0],[291,"铁面忍者",1,"hoenn","bug",0],[292,"脱壳忍者",1,"hoenn","bug",0],[293,"咕妞妞",0,"hoenn","normal",0],[294,"吼爆弹",1,"hoenn","normal",0],[295,"爆音怪",1,"hoenn","normal",0],[296,"幕下力士",0,"hoenn","fighting",0],[297,"铁掌力士",1,"hoenn","fighting",0],[298,"露力丽",0,"hoenn","normal",0],[299,"朝北鼻",0,"hoenn","rock",0],[300,"向尾喵",0,"hoenn","normal",0],[301,"优雅猫",1,"hoenn","normal",0],[302,"勾魂眼",1,"hoenn","dark",0],[303,"大嘴娃",1,"hoenn","steel",0],[304,"可可多拉",0,"hoenn","steel",0],[305,"可多拉",1,"hoenn","steel",0],[306,"波士可多拉",2,"hoenn","steel",0],[307,"玛沙那",0,"hoenn","fighting",0],[308,"恰雷姆",1,"hoenn","fighting",0],[309,"落雷兽",0,"hoenn","electric",0],[310,"雷电兽",1,"hoenn","electric",0],[311,"正电拍拍",1,"hoenn","electric",0],[312,"負电拍拍",1,"hoenn","electric",0],[313,"电萤虫",1,"hoenn","bug",0],[314,"甜甜萤",1,"hoenn","bug",0],[315,"毒蔷薇",0,"hoenn","grass",0],[316,"溶食兽",0,"hoenn","poison",0],[317,"吞食兽",1,"hoenn","poison",0],[318,"利牙鱼",0,"hoenn","water",0],[319,"巨牙鲨",1,"hoenn","water",0],[320,"吼吼鲸",0,"hoenn","water",0],[321,"吼鲸王",1,"hoenn","water",0],[322,"呆火驼",0,"hoenn","fire",0],[323,"喷火驼",1,"hoenn","fire",0],[324,"煤炭龟",0,"hoenn","fire",0],[325,"跳跳猪",0,"hoenn","psychic",0],[326,"噗噗猪",1,"hoenn","psychic",0],[327,"晃晃斑",0,"hoenn","normal",0],[328,"大颚蚁",0,"hoenn","ground",0],[329,"超音波幼虫",1,"hoenn","ground",0],[330,"沙漠蜻蜓",1,"hoenn","ground",0],[331,"刺球仙人掌",0,"hoenn","grass",0],[332,"梦歌仙人掌",1,"hoenn","grass",0],[333,"青绵鸟",0,"hoenn","normal",0],[334,"七夕青鸟",1,"hoenn","dragon",0],[335,"猫鼬斩",0,"hoenn","normal",0],[336,"饭匙蛇",0,"hoenn","poison",0],[337,"月石",1,"hoenn","rock",0],[338,"太阳岩",1,"hoenn","rock",0],[339,"泥泥鳅",0,"hoenn","water",0],[340,"鲶鱼王",1,"hoenn","water",0],[341,"龙虾小兵",0,"hoenn","water",0],[342,"铁螯龙虾",1,"hoenn","water",0],[343,"天秤偶",0,"hoenn","ground",0],[344,"念力土偶",1,"hoenn","ground",0],[345,"触手百合",2,"hoenn","rock",0],[346,"摇篮百合",2,"hoenn","rock",0],[347,"太古羽虫",2,"hoenn","rock",0],[348,"太古盔甲",2,"hoenn","rock",0],[349,"丑丑鱼",2,"hoenn","water",0],[350,"美纳斯",2,"hoenn","water",0],[351,"飘浮泡泡",2,"hoenn","normal",0],[352,"变隐龙",1,"hoenn","normal",0],[353,"怨影娃娃",0,"hoenn","ghost",0],[354,"诅咒娃娃",1,"hoenn","ghost",0],[355,"夜巡灵",0,"hoenn","ghost",0],[356,"彷徨夜灵",1,"hoenn","ghost",0],[357,"热带龙",1,"hoenn","grass",0],[358,"风铃铃",1,"hoenn","psychic",0],[359,"阿勃梭鲁",1,"hoenn","dark",0],[360,"小果然",0,"hoenn","psychic",0],[361,"雪童子",0,"hoenn","ice",0],[362,"冰鬼护",1,"hoenn","ice",0],[363,"海豹球",0,"hoenn","ice",0],[364,"海魔狮",1,"hoenn","ice",0],[365,"帝牙海狮",1,"hoenn","ice",0],[366,"珍珠贝",0,"hoenn","water",0],[367,"猎斑鱼",1,"hoenn","water",0],[368,"樱花鱼",1,"hoenn","water",0],[369,"古空棘鱼",1,"hoenn","water",0],[370,"爱心鱼",0,"hoenn","water",0],[371,"宝贝龙",2,"hoenn","dragon",0],[372,"甲壳龙",2,"hoenn","dragon",0],[373,"暴飞龙",2,"hoenn","dragon",0],[374,"铁哑铃",2,"hoenn","steel",0],[375,"金属怪",2,"hoenn","steel",0],[376,"巨金怪",2,"hoenn","steel",0],[377,"雷吉洛克",3,"hoenn","rock",1],[378,"雷吉艾斯",3,"hoenn","ice",1],[379,"雷吉斯奇鲁",3,"hoenn","steel",1],[380,"拉帝亚斯",3,"hoenn","dragon",1],[381,"拉帝欧斯",3,"hoenn","dragon",1],[382,"盖欧卡",3,"hoenn","water",1],[383,"固拉多",3,"hoenn","ground",1],[384,"烈空坐",3,"hoenn","dragon",1],[385,"基拉祈",3,"hoenn","steel",1],[386,"代欧奇希斯",3,"hoenn","psychic",1],[387,"草苗龟",2,"sinnoh","grass",0],[388,"树林龟",2,"sinnoh","grass",0],[389,"土台龟",2,"sinnoh","grass",0],[390,"小火焰猴",2,"sinnoh","fire",0],[391,"猛火猴",2,"sinnoh","fire",0],[392,"烈焰猴",2,"sinnoh","fire",0],[393,"波加曼",2,"sinnoh","water",0],[394,"波皇子",2,"sinnoh","water",0],[395,"帝王拿波",2,"sinnoh","water",0],[396,"姆克儿",0,"sinnoh","normal",0],[397,"姆克鸟",1,"sinnoh","normal",0],[398,"姆克鹰",1,"sinnoh","normal",0],[399,"大牙狸",0,"sinnoh","normal",0],[400,"大尾狸",1,"sinnoh","normal",0],[401,"圆法师",0,"sinnoh","bug",0],[402,"音箱蟀",1,"sinnoh","bug",0],[403,"小猫怪",0,"sinnoh","electric",0],[404,"勒克猫",1,"sinnoh","electric",0],[405,"伦琴猫",1,"sinnoh","electric",0],[406,"含羞苞",0,"sinnoh","grass",0],[407,"罗丝雷朵",1,"sinnoh","grass",0],[408,"头盖龙",2,"sinnoh","rock",0],[409,"战槌龙",2,"sinnoh","rock",0],[410,"盾甲龙",2,"sinnoh","rock",0],[411,"护城龙",2,"sinnoh","rock",0],[412,"结草儿",0,"sinnoh","bug",0],[413,"结草贵妇",1,"sinnoh","bug",0],[414,"绅士蛾",1,"sinnoh","bug",0],[415,"三蜜蜂",0,"sinnoh","bug",0],[416,"蜂女王",1,"sinnoh","bug",0],[417,"帕奇利兹",0,"sinnoh","electric",0],[418,"泳圈鼬",0,"sinnoh","water",0],[419,"浮潜鼬",1,"sinnoh","water",0],[420,"樱花宝",1,"sinnoh","grass",0],[421,"樱花儿",1,"sinnoh","grass",0],[422,"无壳海兔",0,"sinnoh","water",0],[423,"海兔兽",1,"sinnoh","water",0],[424,"双尾怪手",1,"sinnoh","normal",0],[425,"飘飘球",0,"sinnoh","ghost",0],[426,"随风球",1,"sinnoh","ghost",0],[427,"卷卷耳",0,"sinnoh","normal",0],[428,"长耳兔",1,"sinnoh","normal",0],[429,"梦妖魔",1,"sinnoh","ghost",0],[430,"乌鸦头头",1,"sinnoh","dark",0],[431,"魅力喵",0,"sinnoh","normal",0],[432,"东施喵",1,"sinnoh","normal",0],[433,"铃铛响",1,"sinnoh","psychic",0],[434,"臭鼬噗",0,"sinnoh","poison",0],[435,"坦克臭鼬",1,"sinnoh","poison",0],[436,"铜镜怪",0,"sinnoh","steel",0],[437,"青铜钟",1,"sinnoh","steel",0],[438,"盆才怪",0,"sinnoh","rock",0],[439,"魔尼尼",0,"sinnoh","psychic",0],[440,"小福蛋",0,"sinnoh","normal",0],[441,"聒噪鸟",1,"sinnoh","normal",0],[442,"花岩怪",2,"sinnoh","ghost",0],[443,"圆陆鲨",2,"sinnoh","dragon",0],[444,"尖牙陆鲨",2,"sinnoh","dragon",0],[445,"烈咬陆鲨",2,"sinnoh","dragon",0],[446,"小卡比兽",1,"sinnoh","normal",0],[447,"利欧路",1,"sinnoh","fighting",0],[448,"路卡利欧",2,"sinnoh","fighting",0],[449,"沙河马",0,"sinnoh","ground",0],[450,"河马兽",1,"sinnoh","ground",0],[451,"钳尾蝎",0,"sinnoh","poison",0],[452,"龙王蝎",1,"sinnoh","poison",0],[453,"不良蛙",0,"sinnoh","poison",0],[454,"毒骷蛙",1,"sinnoh","poison",0],[455,"尖牙笼",1,"sinnoh","grass",0],[456,"荧光鱼",0,"sinnoh","water",0],[457,"霓虹鱼",1,"sinnoh","water",0],[458,"小球飞鱼",2,"sinnoh","water",0],[459,"雪笠怪",0,"sinnoh","grass",0],[460,"暴雪王",1,"sinnoh","grass",0],[461,"玛狃拉",1,"sinnoh","dark",0],[462,"自爆磁怪",1,"sinnoh","electric",0],[463,"大舌舔",2,"sinnoh","normal",0],[464,"超甲狂犀",1,"sinnoh","ground",0],[465,"巨蔓藤",1,"sinnoh","grass",0],[466,"电击魔兽",2,"sinnoh","electric",0],[467,"鸭嘴炎兽",2,"sinnoh","fire",0],[468,"波克基斯",2,"sinnoh","fairy",0],[469,"远古巨蜓",1,"sinnoh","bug",0],[470,"叶伊布",2,"sinnoh","grass",0],[471,"冰伊布",2,"sinnoh","ice",0],[472,"天蝎王",1,"sinnoh","ground",0],[473,"象牙猪",1,"sinnoh","ice",0],[474,"多边兽乙型",2,"sinnoh","normal",0],[475,"艾路雷朵",2,"sinnoh","psychic",0],[476,"大朝北鼻",1,"sinnoh","rock",0],[477,"黑夜魔灵",1,"sinnoh","ghost",0],[478,"雪妖女",1,"sinnoh","ice",0],[479,"洛托姆",2,"sinnoh","electric",0],[480,"由克希",3,"sinnoh","psychic",1],[481,"艾姆利多",3,"sinnoh","psychic",1],[482,"亚克诺姆",3,"sinnoh","psychic",1],[483,"帝牙卢卡",3,"sinnoh","steel",1],[484,"帕路奇亚",3,"sinnoh","water",1],[485,"席多蓝恩",3,"sinnoh","fire",1],[486,"雷吉奇卡斯",3,"sinnoh","normal",1],[487,"骑拉帝纳",3,"sinnoh","ghost",1],[488,"克雷色利亚",3,"sinnoh","psychic",1],[489,"霏欧纳",3,"sinnoh","water",1],[490,"玛纳霏",3,"sinnoh","water",1],[491,"达克莱伊",3,"sinnoh","dark",1],[492,"谢米",3,"sinnoh","grass",1],[493,"阿尔宙斯",3,"sinnoh","normal",1],[494,"比克提尼",3,"unova","psychic",1],[495,"藤藤蛇",2,"unova","grass",0],[496,"青藤蛇",2,"unova","grass",0],[497,"君主蛇",2,"unova","grass",0],[498,"暖暖猪",2,"unova","fire",0],[499,"炒炒猪",2,"unova","fire",0],[500,"炎武王",2,"unova","fire",0],[501,"水水獭",2,"unova","water",0],[502,"双刃丸",2,"unova","water",0],[503,"大剑鬼",2,"unova","water",0],[504,"探探鼠",0,"unova","normal",0],[505,"步哨鼠",1,"unova","normal",0],[506,"小约克",0,"unova","normal",0],[507,"哈约克",1,"unova","normal",0],[508,"长毛狗",1,"unova","normal",0],[509,"扒手猫",0,"unova","dark",0],[510,"酷豹",1,"unova","dark",0],[511,"花椰猴",1,"unova","grass",0],[512,"花椰猿",2,"unova","grass",0],[513,"爆香猴",1,"unova","fire",0],[514,"爆香猿",2,"unova","fire",0],[515,"冷水猴",1,"unova","water",0],[516,"冷水猿",2,"unova","water",0],[517,"食梦梦",0,"unova","psychic",0],[518,"梦梦蚀",1,"unova","psychic",0],[519,"豆豆鸽",0,"unova","normal",0],[520,"咕咕鸽",1,"unova","normal",0],[521,"高傲雉鸡",1,"unova","normal",0],[522,"斑斑马",0,"unova","electric",0],[523,"雷电斑马",1,"unova","electric",0],[524,"石丸子",0,"unova","rock",0],[525,"地幔岩",1,"unova","rock",0],[526,"庞岩怪",1,"unova","rock",0],[527,"滚滚蝙蝠",0,"unova","psychic",0],[528,"心蝙蝠",1,"unova","psychic",0],[529,"螺钉地鼠",2,"unova","ground",0],[530,"龙头地鼠",2,"unova","ground",0],[531,"差不多娃娃",2,"unova","normal",0],[532,"搬运小匠",0,"unova","fighting",0],[533,"铁骨土人",1,"unova","fighting",0],[534,"修建老匠",1,"unova","fighting",0],[535,"圆蝌蚪",1,"unova","water",0],[536,"蓝蟾蜍",1,"unova","water",0],[537,"蟾蜍王",1,"unova","water",0],[538,"投摔鬼",1,"unova","fighting",0],[539,"打击鬼",1,"unova","fighting",0],[540,"虫宝包",1,"unova","bug",0],[541,"宝包茧",1,"unova","bug",0],[542,"保姆虫",1,"unova","bug",0],[543,"百足蜈蚣",0,"unova","bug",0],[544,"车轮球",1,"unova","bug",0],[545,"蜈蚣王",1,"unova","bug",0],[546,"木棉球",0,"unova","grass",0],[547,"风妖精",1,"unova","grass",0],[548,"百合根娃娃",0,"unova","grass",0],[549,"裙儿小姐",1,"unova","grass",0],[550,"野蛮鲈鱼",0,"unova","water",0],[551,"黑眼鳄",0,"unova","ground",0],[552,"混混鳄",1,"unova","ground",0],[553,"流氓鳄",1,"unova","ground",0],[554,"火红不倒翁",0,"unova","fire",0],[555,"达摩狒狒",1,"unova","fire",0],[556,"沙铃仙人掌",2,"unova","grass",0],[557,"石居蟹",0,"unova","bug",0],[558,"岩殿居蟹",1,"unova","bug",0],[559,"滑滑小子",0,"unova","dark",0],[560,"头巾混混",1,"unova","dark",0],[561,"象征鸟",0,"unova","psychic",0],[562,"哭哭面具",0,"unova","ghost",0],[563,"迭失棺",1,"unova","ghost",0],[564,"原盖海龟",2,"unova","water",0],[565,"肋骨海龟",2,"unova","water",0],[566,"始祖小鸟",2,"unova","rock",0],[567,"始祖大鸟",2,"unova","rock",0],[568,"破破袋",0,"unova","poison",0],[569,"灰尘山",1,"unova","poison",0],[570,"索罗亚",2,"unova","dark",0],[571,"索罗亚克",2,"unova","dark",0],[572,"泡沫栗鼠",0,"unova","normal",0],[573,"奇诺栗鼠",1,"unova","normal",0],[574,"哥德宝宝",0,"unova","psychic",0],[575,"哥德小童",1,"unova","psychic",0],[576,"哥德小姐",1,"unova","psychic",0],[577,"单卵细胞球",0,"unova","psychic",0],[578,"双卵细胞球",1,"unova","psychic",0],[579,"人造细胞卵",1,"unova","psychic",0],[580,"鸭宝宝",2,"unova","water",0],[581,"舞天鹅",2,"unova","water",0],[582,"迷你冰",0,"unova","ice",0],[583,"多多冰",1,"unova","ice",0],[584,"双倍多多冰",1,"unova","ice",0],[585,"四季鹿",0,"unova","normal",0],[586,"萌芽鹿",1,"unova","normal",0],[587,"电飞鼠",2,"unova","electric",0],[588,"盖盖虫",0,"unova","bug",0],[589,"骑士蜗牛",1,"unova","bug",0],[590,"哎呀球菇",0,"unova","grass",0],[591,"败露球菇",1,"unova","grass",0],[592,"轻飘飘",0,"unova","water",0],[593,"胖嘟嘟",1,"unova","water",0],[594,"保姆曼波",2,"unova","water",0],[595,"电电虫",0,"unova","bug",0],[596,"电蜘蛛",1,"unova","bug",0],[597,"种子铁球",0,"unova","grass",0],[598,"坚果哑铃",1,"unova","grass",0],[599,"齿轮儿",0,"unova","steel",0],[600,"齿轮组",1,"unova","steel",0],[601,"齿轮怪",1,"unova","steel",0],[602,"麻麻小鱼",1,"unova","electric",0],[603,"麻麻鳗",1,"unova","electric",0],[604,"麻麻鳗鱼王",2,"unova","electric",0],[605,"小灰怪",0,"unova","psychic",0],[606,"大宇怪",1,"unova","psychic",0],[607,"烛光灵",0,"unova","ghost",0],[608,"灯火幽灵",1,"unova","ghost",0],[609,"水晶灯火灵",1,"unova","ghost",0],[610,"牙牙",2,"unova","dragon",0],[611,"斧牙龙",2,"unova","dragon",0],[612,"双斧战龙",2,"unova","dragon",0],[613,"喷嚏熊",0,"unova","ice",0],[614,"冻原熊",1,"unova","ice",0],[615,"几何雪花",2,"unova","ice",0],[616,"小嘴蜗",0,"unova","bug",0],[617,"敏捷虫",1,"unova","bug",0],[618,"泥巴鱼",0,"unova","ground",0],[619,"功夫鼬",1,"unova","fighting",0],[620,"师父鼬",2,"unova","fighting",0],[621,"赤面龙",1,"unova","dragon",0],[622,"泥偶小人",0,"unova","ground",0],[623,"泥偶巨人",1,"unova","ground",0],[624,"驹刀小兵",0,"unova","dark",0],[625,"劈斩司令",1,"unova","dark",0],[626,"爆炸头水牛",2,"unova","normal",0],[627,"毛头小鹰",1,"unova","normal",0],[628,"勇士雄鹰",2,"unova","normal",0],[629,"秃鹰丫头",1,"unova","dark",0],[630,"秃鹰娜",2,"unova","dark",0],[631,"熔蚁兽",1,"unova","fire",0],[632,"铁蚁",0,"unova","bug",0],[633,"单首龙",2,"unova","dark",0],[634,"双首暴龙",2,"unova","dark",0],[635,"三首恶龙",2,"unova","dark",0],[636,"燃烧虫",2,"unova","bug",0],[637,"火神蛾",2,"unova","bug",0],[638,"勾帕路翁",3,"unova","steel",1],[639,"代拉基翁",3,"unova","rock",1],[640,"毕力吉翁",3,"unova","grass",1],[641,"龙卷云",3,"unova","flying",1],[642,"雷电云",3,"unova","electric",1],[643,"莱希拉姆",3,"unova","dragon",1],[644,"捷克罗姆",3,"unova","dragon",1],[645,"土地云",3,"unova","ground",1],[646,"酋雷姆",3,"unova","dragon",1],[647,"凯路迪欧",3,"unova","water",1],[648,"美洛耶塔",3,"unova","normal",1],[649,"盖诺赛克特",3,"unova","bug",1],[650,"哈力栗",2,"kalos","grass",0],[651,"胖胖哈力",2,"kalos","grass",0],[652,"布里卡隆",2,"kalos","grass",0],[653,"火狐狸",2,"kalos","fire",0],[654,"长尾火狐",2,"kalos","fire",0],[655,"妖火红狐",2,"kalos","fire",0],[656,"呱呱泡蛙",2,"kalos","water",0],[657,"呱头蛙",2,"kalos","water",0],[658,"甲贺忍蛙",2,"kalos","water",0],[659,"掘掘兔",0,"kalos","normal",0],[660,"掘地兔",1,"kalos","normal",0],[661,"小箭雀",0,"kalos","normal",0],[662,"火箭雀",1,"kalos","fire",0],[663,"烈箭鹰",1,"kalos","fire",0],[664,"粉蝶虫",0,"kalos","bug",0],[665,"粉蝶蛹",1,"kalos","bug",0],[666,"彩粉蝶",1,"kalos","bug",0],[667,"小狮狮",1,"kalos","fire",0],[668,"火炎狮",2,"kalos","fire",0],[669,"花蓓蓓",1,"kalos","fairy",0],[670,"花叶蒂",1,"kalos","fairy",0],[671,"花洁夫人",2,"kalos","fairy",0],[672,"坐骑小羊",1,"kalos","grass",0],[673,"坐骑山羊",2,"kalos","grass",0],[674,"顽皮熊猫",0,"kalos","fighting",0],[675,"霸道熊猫",1,"kalos","fighting",0],[676,"多丽米亚",1,"kalos","normal",0],[677,"妙喵",0,"kalos","psychic",0],[678,"超能妙喵",1,"kalos","psychic",0],[679,"独剑鞘",1,"kalos","steel",0],[680,"双剑鞘",1,"kalos","steel",0],[681,"坚盾剑怪",2,"kalos","steel",0],[682,"粉香香",2,"kalos","fairy",0],[683,"芳香精",2,"kalos","fairy",0],[684,"绵绵泡芙",2,"kalos","fairy",0],[685,"胖甜妮",2,"kalos","fairy",0],[686,"好啦鱿",1,"kalos","dark",0],[687,"乌贼王",2,"kalos","dark",0],[688,"龟脚脚",1,"kalos","rock",0],[689,"龟足巨铠",2,"kalos","rock",0],[690,"垃垃藻",0,"kalos","poison",0],[691,"毒藻龙",1,"kalos","poison",0],[692,"铁臂枪虾",1,"kalos","water",0],[693,"钢炮臂虾",2,"kalos","water",0],[694,"伞电蜥",0,"kalos","electric",0],[695,"光电伞蜥",1,"kalos","electric",0],[696,"宝宝暴龙",2,"kalos","rock",0],[697,"怪颚龙",2,"kalos","rock",0],[698,"冰雪龙",2,"kalos","rock",0],[699,"冰雪巨龙",2,"kalos","rock",0],[700,"仙子伊布",2,"kalos","fairy",0],[701,"摔角鹰人",2,"kalos","fighting",0],[702,"咚咚鼠",2,"kalos","electric",0],[703,"小碎钻",2,"kalos","rock",0],[704,"黏黏宝",2,"kalos","dragon",0],[705,"黏美儿",2,"kalos","dragon",0],[706,"黏美龙",2,"kalos","dragon",0],[707,"钥圈儿",2,"kalos","steel",0],[708,"小木灵",0,"kalos","ghost",0],[709,"朽木妖",1,"kalos","ghost",0],[710,"南瓜精",1,"kalos","ghost",0],[711,"南瓜怪人",2,"kalos","ghost",0],[712,"冰宝",1,"kalos","ice",0],[713,"冰岩怪",2,"kalos","ice",0],[714,"嗡蝠",1,"kalos","flying",0],[715,"音波龙",2,"kalos","flying",0],[716,"哲尔尼亚斯",3,"kalos","fairy",1],[717,"伊裴尔塔尔",3,"kalos","dark",1],[718,"基格尔德",3,"kalos","dragon",1],[719,"蒂安希",3,"kalos","rock",1],[720,"胡帕",3,"kalos","psychic",1],[721,"波尔凯尼恩",3,"kalos","fire",1]];
+  const EX_FORM_BASE = {"35101":351,"35102":351,"35103":351,"38601":386,"38602":386,"38603":386,"41201":412,"41202":412,"41301":413,"41302":413,"42201":422,"42301":423,"47901":479,"47902":479,"47903":479,"47904":479,"47905":479,"48701":487,"49201":492,"49301":493,"49302":493,"49303":493,"49304":493,"49305":493,"49306":493,"49307":493,"49308":493,"49309":493,"49310":493,"49311":493,"49312":493,"49313":493,"49314":493,"49315":493,"49316":493,"49317":493,"64601":646,"64602":646,"64101":641,"64201":642,"64501":645,"64801":648,"58501":585,"58601":586,"58502":585,"58602":586,"58503":585,"58603":586,"64901":649,"64902":649,"64903":649,"64904":649,"72001":720,"52101":521,"59201":592,"59301":593,"66801":668,"67801":678,"66901":669,"67001":670,"67101":671,"66902":669,"67002":670,"67102":671,"66903":669,"67003":670,"67103":671,"66904":669,"67004":670,"67104":671,"71001":710,"71101":711,"71002":710,"71102":711,"71003":710,"71103":711,"66601":666,"66602":666,"66603":666,"66604":666,"66605":666,"66606":666,"66607":666,"66608":666,"66609":666,"66610":666,"66611":666,"66612":666,"66613":666,"66614":666,"66615":666,"66616":666,"66617":666,"66618":666,"66619":666,"67601":676,"67602":676,"67603":676,"67604":676,"67605":676,"67606":676,"67607":676,"67608":676,"67609":676,"17201":172,"42101":421,"55001":550,"55501":555,"68101":681,"70031":3,"70061":6,"70062":6,"70091":9,"70151":15,"70181":18,"70651":65,"70801":80,"70941":94,"71151":115,"71271":127,"71301":130,"71421":142,"71501":150,"71502":150,"71811":181,"72081":208,"72121":212,"72141":214,"72291":229,"72481":248,"72541":254,"72571":257,"72601":260,"72821":282,"73021":302,"73031":303,"73061":306,"73081":308,"73101":310,"73191":319,"73231":323,"73341":334,"73541":354,"73591":359,"73621":362,"73731":373,"73761":376,"73801":380,"73811":381,"73821":382,"73831":383,"73841":384,"74281":428,"74451":445,"74481":448,"74601":460,"74751":475,"75311":531,"77191":719};
+  const EX_EVO_CHILDREN = {"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"13":[14],"14":[15],"16":[17],"17":[18],"19":[20],"21":[22],"23":[24],"25":[26],"27":[28],"29":[30],"30":[31],"32":[33],"33":[34],"35":[36],"37":[38],"39":[40],"41":[42],"42":[169],"43":[44],"44":[45,182],"46":[47],"48":[49],"50":[51],"52":[53],"54":[55],"56":[57],"58":[59],"60":[61],"61":[62,186],"63":[64],"64":[65],"66":[67],"67":[68],"69":[70],"70":[71],"72":[73],"74":[75],"75":[76],"77":[78],"79":[80,199],"81":[82],"82":[462],"84":[85],"86":[87],"88":[89],"90":[91],"92":[93],"93":[94],"95":[208],"96":[97],"98":[99],"100":[101],"102":[103],"104":[105],"108":[463],"109":[110],"111":[112],"112":[464],"113":[242],"114":[465],"116":[117],"117":[230],"118":[119],"120":[121],"123":[212],"125":[466],"126":[467],"129":[130],"133":[134,135,136,196,197,470,471,700],"137":[233],"138":[139],"140":[141],"147":[148],"148":[149],"152":[153],"153":[154],"155":[156],"156":[157],"158":[159],"159":[160],"161":[162],"163":[164],"165":[166],"167":[168],"170":[171],"172":[25],"173":[35],"174":[39],"175":[176],"176":[468],"177":[178],"179":[180],"180":[181],"183":[184],"187":[188],"188":[189],"190":[424],"191":[192],"193":[469],"194":[195],"198":[430],"200":[429],"204":[205],"207":[472],"209":[210],"215":[461],"216":[217],"218":[219],"220":[221],"221":[473],"223":[224],"228":[229],"231":[232],"236":[106,107,237],"238":[124],"239":[125],"240":[126],"246":[247],"247":[248],"252":[253],"253":[254],"255":[256],"256":[257],"258":[259],"259":[260],"261":[262],"263":[264],"265":[266,268],"266":[267],"268":[269],"270":[271],"271":[272],"273":[274],"274":[275],"276":[277],"278":[279],"280":[281],"281":[282,475],"283":[284],"285":[286],"287":[288],"288":[289],"290":[291,292],"293":[294],"294":[295],"296":[297],"298":[183],"299":[476],"300":[301],"304":[305],"305":[306],"307":[308],"309":[310],"315":[407],"316":[317],"318":[319],"320":[321],"322":[323],"325":[326],"328":[329],"329":[330],"331":[332],"333":[334],"339":[340],"341":[342],"343":[344],"345":[346],"347":[348],"349":[350],"353":[354],"355":[356],"356":[477],"360":[202],"361":[362,478],"363":[364],"364":[365],"366":[367,368],"371":[372],"372":[373],"374":[375],"375":[376],"387":[388],"388":[389],"390":[391],"391":[392],"393":[394],"394":[395],"396":[397],"397":[398],"399":[400],"401":[402],"403":[404],"404":[405],"406":[315],"408":[409],"410":[411],"412":[413,414],"415":[416],"418":[419],"420":[421],"422":[423],"425":[426],"427":[428],"431":[432],"433":[358],"434":[435],"436":[437],"438":[185],"439":[122],"440":[113],"443":[444],"444":[445],"446":[143],"447":[448],"449":[450],"451":[452],"453":[454],"456":[457],"458":[226],"459":[460],"495":[496],"496":[497],"498":[499],"499":[500],"501":[502],"502":[503],"504":[505],"506":[507],"507":[508],"509":[510],"511":[512],"513":[514],"515":[516],"517":[518],"519":[520],"520":[521],"522":[523],"524":[525],"525":[526],"527":[528],"529":[530],"532":[533],"533":[534],"535":[536],"536":[537],"540":[541],"541":[542],"543":[544],"544":[545],"546":[547],"548":[549],"551":[552],"552":[553],"554":[555],"557":[558],"559":[560],"562":[563],"564":[565],"566":[567],"568":[569],"570":[571],"572":[573],"574":[575],"575":[576],"577":[578],"578":[579],"580":[581],"582":[583],"583":[584],"585":[586],"588":[589],"590":[591],"592":[593],"595":[596],"597":[598],"599":[600],"600":[601],"602":[603],"603":[604],"605":[606],"607":[608],"608":[609],"610":[611],"611":[612],"613":[614],"616":[617],"619":[620],"622":[623],"624":[625],"627":[628],"629":[630],"633":[634],"634":[635],"636":[637],"650":[651],"651":[652],"653":[654],"654":[655],"656":[657],"657":[658],"659":[660],"661":[662],"662":[663],"664":[665],"665":[666],"667":[668],"669":[670],"670":[671],"672":[673],"674":[675],"677":[678],"679":[680],"680":[681],"682":[683],"684":[685],"686":[687],"688":[689],"690":[691],"692":[693],"694":[695],"696":[697],"698":[699],"704":[705],"705":[706],"708":[709],"710":[711],"712":[713],"714":[715]};
+  const EX_MEGA_IDS = new Set(["70031","70061","70062","70091","70151","70181","70651","70801","70941","71151","71271","71301","71421","71501","71502","71811","72081","72121","72141","72291","72481","72541","72571","72601","72821","73021","73031","73061","73081","73101","73191","73231","73341","73541","73591","73621","73731","73761","73801","73811","73821","73831","73841","74281","74451","74481","74601","74751","75311","77191"]);
+  const EX_REGIONS = [
+    { key: 'kanto', name: '关都', color: '#e4ac54' },
+    { key: 'johto', name: '城都', color: '#a98af4' },
+    { key: 'hoenn', name: '丰缘', color: '#f07b61' },
+    { key: 'sinnoh', name: '神奥', color: '#61b5f5' },
+    { key: 'unova', name: '合众', color: '#62d3a0' },
+    { key: 'kalos', name: '卡洛斯', color: '#e58fd3' }
+  ];
+  const EX_TIERS = [
+    { name: '常见', color: '#9da8b9', fee: 1.5, shinyFee: 7.5 },
+    { name: '少见', color: '#5f9ff5', fee: 6, shinyFee: 30 },
+    { name: '稀有', color: '#b38bff', fee: 22.5, shinyFee: 112.5 }
+  ];
+  const EX_QUEST_BASE = new Set([442, 479, 636, 637, 610, 611, 612]);
+  const EX_POPULAR = ['拉鲁拉丝', '宝贝龙', '圆陆鲨', '姆克鸟', '哈力栗', '大嘴娃', '甲贺忍蛙', '木守宫', '勾魂眼', '斗笠菇', '大王燕', '雨翅蛾', '大尾狸', '小猫怪', '波克比', '迷你龙', '幼基拉斯', '呱呱泡蛙', '火狐狸', '火稚鸡', '水跃鱼', '草苗龟', '小火焰猴', '波加曼', '藤藤蛇', '暖暖猪', '水水獭', '彩粉蝶', '大狼犬'];
+  const EX_POKEMAP = {};
+  const EX_FORMS_BY_BASE = {};
+  EX_POKE.forEach(p => { EX_POKEMAP[p[0]] = { id: p[0], name: p[1], tier: p[2], region: p[3], lm: !!p[5] }; });
+  Object.keys(EX_FORM_BASE).forEach(k => { const b = EX_FORM_BASE[k]; (EX_FORMS_BY_BASE[b] = EX_FORMS_BY_BASE[b] || []).push(Number(k)); });
+  const EX_REGION_TOTAL = {};
+  EX_POKE.forEach(p => { if (p[3] && p[2] <= 2 && !p[5] && !EX_QUEST_BASE.has(p[0])) EX_REGION_TOTAL[p[3]] = (EX_REGION_TOTAL[p[3]] || 0) + 1; });
+
+
+  function exBaseOf(id) {
+    id = Number(id);
+    return id >= 1 && id <= 721 ? id : (EX_FORM_BASE[id] || id);
+  }
+
+  function exTierOf(id) {
+    const p = EX_POKEMAP[exBaseOf(id)];
+    return p ? p.tier : 0;
+  }
+
+  function exPopRank(name) {
+    const i = EX_POPULAR.indexOf(name);
+    return i < 0 ? 999 : i;
+  }
+
+  function exParisDay() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+
+  function exTimeText() {
+    const parts = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+    const m = {};
+    parts.forEach(p => { m[p.type] = p.value; });
+    return m.month + '-' + m.day + ' ' + m.hour + ':' + m.minute;
+  }
+
+  function exNormalGot(dex, base) {
+    const e = dex[String(base)];
+    if (e && (Number(e.n) > 0 || Number(e.caught) > 0 || (e.regs && Object.keys(e.regs).length))) return true;
+    return (EX_FORMS_BY_BASE[base] || []).some(fid => {
+      const x = dex[String(fid)];
+      return x && (Number(x.n) > 0 || Number(x.caught) > 0 || (x.regs && Object.keys(x.regs).length));
+    });
+  }
+
+  function exShinyGot(dex, base) {
+    const e = dex[String(base)];
+    if (e && e.shiny) return true;
+    return (EX_FORMS_BY_BASE[base] || []).some(fid => !!dex[String(fid)]?.shiny);
+  }
+
+  function exIsDexSpecies(id) {
+    const p = EX_POKEMAP[id];
+    return !!(p && p.region && p.tier <= 2 && !p.lm && !EX_QUEST_BASE.has(id));
+  }
+
+  function exRegionStep(got, total) {
+    return total ? Math.min(10, Math.floor(got * 10 / total)) : 10;
+  }
+
+  function exNextThresholdFor(key, got) {
+    const r = EX_REGION_TOTAL[key];
+    const st = exRegionStep(got, r);
+    return st >= 10 ? 100 : (st + 1) * 10;
+  }
+
+  function exRegionNeedFor(key, got) {
+    const total = EX_REGION_TOTAL[key];
+    const st = exRegionStep(got, total);
+    if (st >= 10) return 0;
+    return Math.max(0, Math.ceil((st + 1) * total / 10) - got);
+  }
+
+  function exEvoPath(id, missing) {
+    const memo = {};
+    function rec(x) {
+      if (memo[x]) return memo[x];
+      const self = missing.has(x) && exIsDexSpecies(x) ? 1 : 0;
+      let best = { gain: 0, ids: [], chain: [] };
+      const kids = EX_EVO_CHILDREN[x] || [];
+      for (let i = 0; i < kids.length; i++) {
+        const sub = rec(kids[i]);
+        if (sub.gain > best.gain || (sub.gain === best.gain && sub.gain > 0 && best.chain.length && kids[i] < best.chain[0])) best = sub;
+      }
+      const res = { gain: self + best.gain, ids: (self ? [x] : []).concat(best.ids), chain: [x].concat(best.chain) };
+      memo[x] = res;
+      return res;
+    }
+    return rec(id);
+  }
+
+  const EX_NO_EGG = new Set([137, 442, 479, 47901, 47902, 47903, 47904, 47905, 556, 707]);
+  const EX_CASINO_REWARD = new Set([137, 233, 474, 556, 707]);
+  const EX_LAYS_B = { 490: 489, 489: 489 };
+  const EX_EVO_PARENT = {};
+  Object.keys(EX_EVO_CHILDREN).forEach(k => {
+    (EX_EVO_CHILDREN[k] || []).forEach(c => {
+      if (EX_EVO_PARENT[c] == null) EX_EVO_PARENT[c] = +k;
+    });
+  });
+  const EX_FAM_CACHE = {};
+
+  function exSpId(id) {
+    id = +id || 0;
+    if (EX_FORM_BASE[id] != null) return EX_FORM_BASE[id];
+    return id > 10000 ? Math.floor(id / 100) : id;
+  }
+
+  function exFamOf(id) {
+    id = +id || 0;
+    if (EX_FAM_CACHE[id] != null) return EX_FAM_CACHE[id];
+    let v = id, n = 0;
+    while (EX_EVO_PARENT[v] != null && n++ < 20) v = EX_EVO_PARENT[v];
+    EX_FAM_CACHE[id] = v;
+    return v;
+  }
+
+  function exEggBase(id) {
+    const sid = +id || 0, sp = exSpId(sid);
+    if (EX_LAYS_B[sid] != null) return EX_LAYS_B[sid];
+    if (EX_LAYS_B[sp] != null) return EX_LAYS_B[sp];
+    return exFamOf(sp);
+  }
+
+  function exBreedable(m) {
+    const id = +m.id || 0, sp = exSpId(id), base = exFamOf(sp);
+    if (!id || sp === 132 || m.noEgg) return false;
+    if (id === 17201 || sp === 17201) return false;
+    if (EX_NO_EGG.has(id) || EX_NO_EGG.has(sp) || EX_NO_EGG.has(base)) return false;
+    const p = EX_POKEMAP[base];
+    if (EX_LAYS_B[id] == null && EX_LAYS_B[sp] == null && p && p.lm) return false;
+    return true;
+  }
+
+  function exMonName(mon) {
+    const id = +mon.id || 0;
+    const base = exSpId(id);
+    const p = EX_POKEMAP[base];
+    const name = p ? p.name : ('#' + base);
+    if (EX_MEGA_IDS.has(String(id))) return '超级' + name;
+    return name;
+  }
+
+  function exAnalyze(save) {
+    const dex = save.dex || {};
+    const badges = save.adv && Array.isArray(save.adv.badges) ? save.adv.badges : [];
+    const bonus = ['Maître Johto', 'Maître Sinnoh', 'Maître Kalos'].filter(b => badges.includes(b)).length;
+    const caps = [2 + bonus, 2, 1];
+    const today = exParisDay();
+    let used = [0, 0, 0];
+    if (save.worldDay && save.worldDay.d === today && Array.isArray(save.worldDay.ns)) used = save.worldDay.ns.slice(0, 3).map(n => Number(n) || 0);
+    const dayOffers = Array.isArray(save.worldOuts) ? save.worldOuts : [];
+    dayOffers.forEach(o => {
+      if (o && o.mon && o.mon.shiny && (o.day || today) === today) {
+        const t = exTierOf(o.mon.id);
+        if (t < 3) used[t]++;
+      }
+    });
+    const remaining = caps.map((c, i) => Math.max(0, c - used[i]));
+    const nowTs = Date.now();
+    const activeOffers = [];
+    const listedUids = new Set();
+    function addOffer(o) {
+      if (!o || !o.mon || o.done) return;
+      if (o.expires && +o.expires > 0 && +o.expires <= nowTs) return;
+      activeOffers.push(o);
+      if (o.mon.uid != null) listedUids.add(o.mon.uid);
+    }
+    if (Array.isArray(save.worldOuts)) save.worldOuts.forEach(addOffer);
+    if (save.tradeOut) addOffer(save.tradeOut);
+    (Array.isArray(save.mktOut) ? save.mktOut : []).forEach(o => {
+      if (!o || !o.mon || o.done) return;
+      if (o.expires && +o.expires > 0 && +o.expires <= nowTs) return;
+      if (o.mon.uid != null) listedUids.add(o.mon.uid);
+    });
+    const regions = EX_REGIONS.map(r => {
+      const ids = EX_POKE.filter(p => p[3] === r.key && p[2] <= 2 && !p[5] && !EX_QUEST_BASE.has(p[0])).map(p => p[0]);
+      const got = ids.filter(id => exShinyGot(dex, id)).length;
+      const total = ids.length;
+      const pct = total ? got / total * 100 : 0;
+      const step = exRegionStep(got, total);
+      const nextThreshold = step >= 10 ? 100 : (step + 1) * 10;
+      const nextTarget = step >= 10 ? total : Math.ceil((step + 1) * total / 10);
+      return { key: r.key, name: r.name, color: r.color, got, total, pct, need: step >= 10 ? 0 : Math.max(0, nextTarget - got), nextThreshold, step };
+    });
+    const regionMap = {};
+    regions.forEach(r => { regionMap[r.key] = r; });
+    const planGot = {};
+    regions.forEach(r => { planGot[r.key] = r.got; });
+    const planMissing = new Set();
+    EX_POKE.forEach(p => {
+      if (exIsDexSpecies(p[0]) && !exShinyGot(dex, p[0])) planMissing.add(p[0]);
+    });
+    const origMissing = new Set(planMissing);
+    const postedUnlock = [];
+    const postedSeen = new Set();
+    activeOffers.forEach(o => {
+      const raw = Number(o.want) || 0;
+      if (!raw) return;
+      const wantId = exSpId(raw);
+      if (!wantId || postedSeen.has(wantId)) return;
+      postedSeen.add(wantId);
+      if (!exIsDexSpecies(wantId) || !origMissing.has(wantId)) return;
+      const path = exEvoPath(wantId, planMissing);
+      const ids = path.gain > 0 ? path.ids.slice() : [];
+      const names = ids.map(id => EX_POKEMAP[id] ? EX_POKEMAP[id].name : ('#' + id));
+      if (path.gain > 0) ids.forEach(id => { planMissing.delete(id); planGot[EX_POKEMAP[id].region]++; });
+      postedUnlock.push({
+        wantId: wantId, name: EX_POKEMAP[wantId] ? EX_POKEMAP[wantId].name : ('#' + wantId),
+        gain: path.gain, names: names,
+        offerUid: o.mon && o.mon.uid != null ? o.mon.uid : null,
+        offerId: o.mon ? o.mon.id : null,
+        offerName: o.mon ? exMonName(o.mon) : '',
+        offerShiny: !!(o.mon && o.mon.shiny)
+      });
+    });
+    const team = Array.isArray(save.team) ? save.team : [];
+    const pensionUids = new Set(((save.pension && save.pension.mons) || []).map(x => x && x.mon && x.mon.uid).filter(Boolean));
+    const freeEvolve = [];
+    const reservedUids = new Set();
+    const seenUid = new Set();
+    const owned = [...(save.mons || [])];
+    ((save.pension && save.pension.mons) || []).forEach(x => { if (x && x.mon) owned.push(x.mon); });
+    owned.forEach(m => {
+      if (!m || !m.shiny) return;
+      if (m.uid != null && listedUids.has(m.uid)) return;
+      if (m.uid != null) {
+        if (seenUid.has(m.uid)) return;
+        seenUid.add(m.uid);
+      }
+      if (EX_MEGA_IDS.has(String(m.id)) || Number(m.id) === 17201) return;
+      const base = exBaseOf(m.id);
+      const sp = EX_POKEMAP[base];
+      const kids = EX_EVO_CHILDREN[base];
+      if (!sp || !kids || !kids.length) return;
+      let best = null;
+      kids.forEach(c => {
+        const sub = exEvoPath(c, planMissing);
+        if (sub.gain > 0 && (!best || sub.gain > best.gain || (sub.gain === best.gain && c < best.first))) best = { gain: sub.gain, ids: sub.ids, first: c };
+      });
+      if (!best) return;
+      best.ids.forEach(x => { planMissing.delete(x); planGot[EX_POKEMAP[x].region]++; });
+      if (m.uid != null) reservedUids.add(m.uid);
+      freeEvolve.push({ uid: m.uid, base, name: sp.name, gain: best.gain, names: best.ids.map(x => EX_POKEMAP[x].name) });
+    });
+    const breedUnlock = [];
+    const breedSeen = new Set();
+    const breedParents = [];
+    owned.forEach(m => {
+      if (!m || !m.shiny) return;
+      if (m.uid != null && listedUids.has(m.uid)) return;
+      if (m.uid != null) {
+        if (reservedUids.has(m.uid) || breedSeen.has(m.uid)) return;
+        breedSeen.add(m.uid);
+      }
+      if (!exBreedable(m)) return;
+      const inTeam = m.uid != null && team.includes(m.uid);
+      const inPension = m.uid != null && pensionUids.has(m.uid);
+      breedParents.push({ m: m, inTeam: inTeam, inPension: inPension });
+    });
+    breedParents.sort((a, b) => (Number(a.inTeam) - Number(b.inTeam)) || (Number(b.inPension) - Number(a.inPension)) || ((Number(a.m.level) || 1) - (Number(b.m.level) || 1)));
+    breedParents.forEach(x => {
+      const m = x.m;
+      if (m.uid != null && reservedUids.has(m.uid)) return;
+      const eggId = exEggBase(m.id);
+      const path = exEvoPath(eggId, planMissing);
+      if (path.gain <= 0) return;
+      const base = exBaseOf(m.id);
+      const eggSp = EX_POKEMAP[eggId];
+      const names = path.ids.map(id => EX_POKEMAP[id] ? EX_POKEMAP[id].name : ('#' + id));
+      const ids = path.ids.slice();
+      ids.forEach(id => { planMissing.delete(id); planGot[EX_POKEMAP[id].region]++; });
+      if (m.uid != null) reservedUids.add(m.uid);
+      breedUnlock.push({
+        uid: m.uid, parentId: m.id, parentName: exMonName(m), parentBase: base,
+        eggId: eggId, eggName: eggSp ? eggSp.name : ('#' + eggId),
+        gain: path.gain, ids: ids, names: names, level: Number(m.level) || 1,
+        rate: '1/16', bxRate: '1/8', inPension: x.inPension, inTeam: x.inTeam
+      });
+    });
+    const stock = [];
+    (save.mons || []).forEach(m => {
+      if (!m || !m.shiny || m.fav) return;
+      if (m.uid != null && listedUids.has(m.uid)) return;
+      if (Number(m.rank) > 0) return;
+      if (reservedUids.has(m.uid)) return;
+      if (team.length <= 1 && team.includes(m.uid)) return;
+      if (pensionUids.has(m.uid)) return;
+      if (EX_MEGA_IDS.has(String(m.id)) || Number(m.id) === 17201) return;
+      const base = exBaseOf(m.id);
+      const sp = EX_POKEMAP[base];
+      if (!sp || sp.tier > 2 || sp.lm) return;
+      stock.push({ uid: m.uid, id: m.id, base, name: sp.name, tier: sp.tier, region: sp.region, level: Number(m.level) || 1, rank: Number(m.rank) || 0, quest: EX_QUEST_BASE.has(base) });
+    });
+    stock.sort((a, b) => (Number(b.quest) - Number(a.quest)) || (b.level - a.level) || (a.base - b.base));
+    const stockCounts = [0, 1, 2].map(t => stock.filter(x => x.tier === t).length);
+    const missing = [];
+    planMissing.forEach(id => {
+      const p = EX_POKEMAP[id];
+      const r = regionMap[p.region];
+      missing.push({ id, name: p.name, tier: p.tier, region: p.region, regionName: r.name, regionColor: r.color, normal: exNormalGot(dex, id), need: exRegionNeedFor(p.region, planGot[p.region]), pct: r.pct, nextThreshold: r.nextThreshold });
+    });
+    const normalLocked = missing.filter(m => !m.normal).length;
+    const regionsSorted = [...regions].sort((a, b) => (a.need - b.need) || (b.pct - a.pct));
+
+    function candidates(missingSet, gotState) {
+      const rows = [];
+      missingSet.forEach(id => {
+        if (!exNormalGot(dex, id)) return;
+        const p = EX_POKEMAP[id];
+        const ev = exEvoPath(id, missingSet);
+        if (ev.gain <= 0) return;
+        const gainByRegion = {};
+        ev.ids.forEach(x => { const reg = EX_POKEMAP[x].region; gainByRegion[reg] = (gainByRegion[reg] || 0) + 1; });
+        const crosses = [];
+        Object.keys(gainByRegion).forEach(key => {
+          const reg = regionMap[key];
+          const before = exRegionStep(gotState[key], reg.total);
+          const after = exRegionStep(gotState[key] + gainByRegion[key], reg.total);
+          if (after > before) crosses.push({ key, name: reg.name, pct: Math.min(10, after) * 10, bonus: (after - before) * 2 });
+        });
+        const r = regionMap[p.region];
+        const crossBonus = crosses.reduce((s, c) => s + c.bonus, 0);
+        const casino = ev.ids.some(x => EX_CASINO_REWARD.has(x));
+        rows.push({
+          id, name: p.name, tier: p.tier, region: p.region, regionName: r.name, regionColor: r.color,
+          gain: ev.gain, gainIds: ev.ids, gainNames: ev.ids.map(x => EX_POKEMAP[x].name),
+          evoChain: ev.chain.map(x => EX_POKEMAP[x] ? EX_POKEMAP[x].name : '').filter(Boolean),
+          gainByRegion, crosses, crossBonus, casino, prio: ev.gain - (casino ? 1 : 0), needNow: exRegionNeedFor(p.region, gotState[p.region])
+        });
+      });
+      rows.sort((a, b) => (b.prio - a.prio) || (b.gain - a.gain) || (Number(a.casino) - Number(b.casino)) || (b.crossBonus - a.crossBonus) || (a.needNow - b.needNow) || (exPopRank(a.name) - exPopRank(b.name)) || (a.id - b.id));
+      return rows;
+    }
+
+    const slots = [0, 0, 0];
+    const availTiers = [0, 1, 2].filter(t => stockCounts[t] > 0 && remaining[t] > 0);
+    if (availTiers.length) {
+      const totRem = availTiers.reduce((s, t) => s + remaining[t], 0);
+      let assigned = 0;
+      availTiers.forEach(t => { slots[t] = Math.floor(5 * remaining[t] / totRem); assigned += slots[t]; });
+      const order = availTiers.slice().sort((a, b) => {
+        const fa = 5 * remaining[a] / totRem - Math.floor(5 * remaining[a] / totRem);
+        const fb = 5 * remaining[b] / totRem - Math.floor(5 * remaining[b] / totRem);
+        return (fb - fa) || (a - b);
+      });
+      let left = 5 - assigned;
+      for (let i = 0; left > 0 && i < order.length; i++, left--) slots[order[i]]++;
+    }
+    const wishMissing = new Set(planMissing);
+    const wishGot = Object.assign({}, planGot);
+    const wishes = [];
+    while (wishes.length < 5) {
+      const rows = candidates(wishMissing, wishGot).filter(w => slots[w.tier] > 0);
+      if (!rows.length) break;
+      const w = rows[0];
+      wishes.push({ ...w, wish: true });
+      slots[w.tier]--;
+      w.gainIds.forEach(x => wishMissing.delete(x));
+      Object.keys(w.gainByRegion).forEach(k => { wishGot[k] += w.gainByRegion[k]; });
+    }
+
+    const rem = remaining.slice();
+    const stockLeft = stockCounts.slice();
+    const activeWishes = [];
+    const soonWishes = [];
+    wishes.forEach(w => {
+      const tier = w.tier;
+      if (rem[tier] > 0 && stockLeft[tier] > 0) {
+        const note = '今日剩 ' + rem[tier] + ' 次';
+        rem[tier]--;
+        stockLeft[tier]--;
+        activeWishes.push({ ...w, active: true, action: '心愿挂单', note, cls: '' });
+      } else {
+        let action = '明日优先', note = EX_TIERS[tier].name + '额满', cls = 'soon';
+        if (stockCounts[tier] === 0) { note = '缺' + EX_TIERS[tier].name + '筹码'; if (remaining[tier] > 0) { action = '先补筹码'; cls = 'off'; } }
+        else if (stockLeft[tier] <= 0) { note = '筹码已排'; }
+        soonWishes.push({ ...w, active: false, action, note, cls });
+      }
+    });
+    const cardGot = Object.assign({}, planGot);
+    const usedCurrency = new Set();
+    const swaps = activeWishes.concat(soonWishes).slice(0, 4).map((w, i) => {
+      const tier = w.tier;
+      const nextNow = exNextThresholdFor(w.region, cardGot[w.region]);
+      const needNow = exRegionNeedFor(w.region, cardGot[w.region]);
+      const cardCrosses = [];
+      Object.keys(w.gainByRegion).forEach(key => {
+        const reg = regionMap[key];
+        const before = exRegionStep(cardGot[key], reg.total);
+        const after = exRegionStep(cardGot[key] + w.gainByRegion[key], reg.total);
+        if (after > before) cardCrosses.push({ key, name: reg.name, pct: Math.min(10, after) * 10, bonus: (after - before) * 2 });
+        cardGot[key] += w.gainByRegion[key];
+      });
+      const cur = stock.find(s => s.tier === tier && !usedCurrency.has(s.uid)) || null;
+      if (cur) usedCurrency.add(cur.uid);
+      return { ...w, rank: i + 1, cardCrosses, nextNow, needNow, currency: cur || null, fee: EX_TIERS[tier].shinyFee };
+    });
+    const got = regions.reduce((s, r) => s + r.got, 0);
+    const total = regions.reduce((s, r) => s + r.total, 0);
+    const activeRegions = [...new Set(swaps.filter(w => w.active).map(w => w.regionName))];
+    const backup = swaps.find(w => !w.active && !activeRegions.includes(w.regionName));
+    let tipOrder = activeRegions.length ? ('今日先清 ' + activeRegions.join(' / ') + (backup ? '；明日补 ' + backup.regionName : '')) : '今日先补可交易筹码';
+    if (!swaps.length) {
+      if (breedUnlock.length) { tipOrder = ''; }
+      else if (postedUnlock.length) tipOrder = '已挂单的缺口等待训练家接单';
+    }
+    const evoGain = freeEvolve.reduce((s, x) => s + x.gain, 0);
+    let tipNote = (stockCounts[0] === 0 && remaining[0] > 0) ? ('常见筹码补上后，每天可多换 ' + remaining[0] + ' 个常见缺口') : (evoGain > 0 ? ('已先把库存可进化 +' + evoGain + ' 图鉴算入') : '已按进化链最大解锁数排序');
+    if (!swaps.length && breedUnlock.length) tipNote = '';
+    else if (postedUnlock.length) tipNote = '已挂单 ' + postedUnlock.length + ' 个缺口，等待训练家接单';
+    return {
+      trainer: (save.trainer && save.trainer.name) || '未命名',
+      caps, used, remaining, stock, stockCounts, regions, regionsSorted, missing, normalLocked, wishes, swaps, freeEvolve, breedUnlock, postedUnlock,
+      overall: { got, total, pct: total ? got / total * 100 : 0 },
+      commonAlert: stockCounts[0] === 0 && remaining[0] > 0,
+      normalAlert: normalLocked > 0,
+      tipOrder, tipNote
+    };
+  }
+
+  function exMonBox(id, name, cls) {
+    return '<span class="lf-ex-mb ' + (cls || '') + '"><i>' + esc(String(name || '').slice(0, 1)) + '</i><img class="lf-ex-mi" src="' + monIcon(id) + '" alt="" onerror="this.style.display=\'none\'"></span>';
+  }
+
+  function exBadge(text, cls) {
+    return '<span class="lf-ex-tag ' + (cls || '') + '">' + esc(text) + '</span>';
+  }
+
+  function exRenderHero(a) {
+    const quota = a.caps.map((c, i) => {
+      const pips = Array.from({ length: c }, (_, k) => '<span class="lf-ex-pip' + (k < a.used[i] ? ' used' : '') + '"></span>').join('');
+      return '<div class="lf-ex-q" style="--tier:' + EX_TIERS[i].color + '"><div class="lf-ex-qh"><span>' + EX_TIERS[i].name + '</span><b>' + a.remaining[i] + '<small>/' + c + '</small></b></div><div class="lf-ex-qpips">' + pips + '</div></div>';
+    }).join('');
+    const stockLine = a.stockCounts.map((n, i) => '<b style="color:' + (n === 0 ? '#ff7f75' : EX_TIERS[i].color) + '">' + EX_TIERS[i].name + ' ' + n + '</b>').join(' · ');
+    return '<div class="lf-ex-hero">' +
+      '<div class="lf-ex-hero-top"><span class="lf-ex-hlab">异色图鉴进度</span><b>' + a.overall.pct.toFixed(1) + '%</b><span class="lf-ex-hnum">' + a.overall.got + ' / ' + a.overall.total + '</span></div>' +
+      '<div class="lf-ex-hbar"><i style="width:' + Math.min(100, a.overall.pct).toFixed(1) + '%"></i></div>' +
+      '<div class="lf-ex-qgrid">' + quota + '</div>' +
+      '<div class="lf-ex-stockline"><span>可交易异色</span>' + stockLine + '</div>' +
+    '</div>';
+  }
+
+  function exRenderBreed(a) {
+    const list = a.breedUnlock || [];
+    if (!list.length) {
+      return '<div class="lf-ex-breed none"><div class="lf-ex-breed-head"><span>仓库生蛋检测</span><b>暂无可生蛋解锁的异色图鉴</b></div></div>';
+    }
+    const rows = list.slice(0, 2).map(x => {
+      const loc = x.inPension ? '已在培育屋' : (x.inTeam ? '队伍中' : '仓库');
+      return '<div class="lf-ex-breed-row">' + exMonBox(x.parentId, x.parentName, 'mini') +
+        '<span class="lf-ex-breed-p">' + esc(x.parentName) + '<small> · ' + loc + '</small></span>' +
+        '<span class="lf-ex-breed-x">→</span><span class="lf-ex-breed-e">孵 <b>' + esc(x.eggName) + '</b></span>' +
+        '<span class="lf-ex-breed-rate">' + esc(x.rate) + ' 闪</span><span class="lf-ex-breed-gain">图鉴 +' + x.gain + '</span></div>' +
+        (x.gain > 1 ? '<div class="lf-ex-breed-sub">解锁 ' + esc(x.names.join(' → ')) + '</div>' : '');
+    }).join('');
+    const more = list.length > 2 ? '<div class="lf-ex-breed-more">等 ' + list.length + ' 只可生蛋亲代</div>' : '';
+    return '<div class="lf-ex-breed">' +
+      '<div class="lf-ex-breed-head"><span>仓库可生蛋解锁异色图鉴</span><b class="lf-ex-breed-go">去培育屋生蛋 →</b></div>' +
+      rows + more +
+      '<div class="lf-ex-breed-note">已保留亲代并从交换推荐移出 · 闪蛋 1/16，靛莓果 1/8</div>' +
+    '</div>';
+  }
+
+  function exRenderSwaps(a) {
+    let html = '';
+    const posted = a.postedUnlock || [];
+    if (posted.length) {
+      const list = posted.slice(0, 3).map(p => esc(p.name) + ' <b>+' + p.gain + '</b>').join('、') + (posted.length > 3 ? ' 等 ' + posted.length + ' 个' : '');
+      html += '<div class="lf-ex-posted"><b>已挂单等待中</b><span>' + list + '</span><i>不重复推荐</i></div>';
+    }
+    if (a.commonAlert) {
+      html += '<div class="lf-ex-alert"><b>常见筹码为 0</b><span>先补 1 只常见异色，再循环 ' + a.remaining[0] + ' 个名额</span></div>';
+    } else if (a.normalAlert) {
+      html += '<div class="lf-ex-alert"><b>有 ' + a.normalLocked + ' 种缺口未登记普通版</b><span>先补普通图鉴，才能接对应异色</span></div>';
+    }
+    if (a.freeEvolve.length) {
+      const list = a.freeEvolve.slice(0, 2).map(f => esc(f.name) + '→' + esc(f.names.join('→')) + ' <b>+' + f.gain + '</b>').join('；');
+      html += '<div class="lf-ex-alert evo"><b>先免费进化</b><span>' + list + (a.freeEvolve.length > 2 ? ' 等' : '') + '</span></div>';
+    }
+    if (!a.swaps.length && !(a.breedUnlock && a.breedUnlock.length)) html += '<div class="lf-ex-none">' + (posted.length ? '已挂单的缺口等待训练家接单' : '当前没有可执行的交换建议') + '</div>';
+    html += a.swaps.map(w => {
+      const cur = w.currency;
+      let reason = '';
+      const cross = w.cardCrosses || [];
+      if (w.gain > 1) {
+        const evo = w.gainNames.slice(1).join(' → ');
+        reason = '进化 <b>' + esc(evo) + '</b>';
+        if (cross.length) {
+          const c = cross[0];
+          reason += ' · ' + esc(c.name) + ' <b>' + c.pct + '%</b><i> +' + c.bonus + '%</i>';
+        }
+      } else if (cross.length) {
+        const c = cross[0];
+        reason = '再换 <b>1</b> 只 → ' + esc(c.name) + ' <b>' + c.pct + '%</b><i> +' + c.bonus + '%</i>';
+      } else {
+        const need = Math.max(1, w.needNow || 1);
+        reason = '再换 <b>' + need + '</b> 只 → ' + esc(w.regionName) + '异色图鉴 <b>' + (w.nextNow || w.nextThreshold) + '%</b><i> +2%</i>';
+      }
+      return '<div class="lf-ex-rec ' + w.cls + '">' +
+        '<div class="lf-ex-rh"><span class="lf-ex-rk">' + String(w.rank).padStart(2, '0') + '</span>' + exMonBox(w.id, w.name) +
+          '<div class="lf-ex-rt"><div class="lf-ex-rn"><b>' + esc(w.name) + '</b>' + exBadge(EX_TIERS[w.tier].name, 't' + w.tier) + exBadge(w.regionName, '') + exBadge('心愿', 'wish') + exBadge('图鉴 +' + w.gain, w.gain > 1 ? 'gain evo' : 'gain') + (w.casino ? exBadge('弹珠奖励', 'casino') : '') + '</div>' +
+          '<div class="lf-ex-rr">' + reason + '</div></div>' +
+          '<span class="lf-ex-rem">' + esc(w.note) + '</span></div>' +
+        '<div class="lf-ex-rf"><span class="lf-ex-give">' + (cur ? '交出 ' + exMonBox(cur.base, cur.name, 'mini') + '<b>' + esc(cur.name) + '</b> Lv.' + cur.level : '暂无可用筹码') + '</span>' +
+          '<span class="lf-ex-fee">' + (cur && cur.quest ? '任务种' : '') + ' 费用 <b>' + w.fee + '万</b></span><span class="lf-ex-go' + (w.active ? '' : ' off') + '">' + esc(w.action) + '</span></div>' +
+      '</div>';
+    }).join('');
+    if (a.tipOrder || a.tipNote) html += '<div class="lf-ex-tip"><span>' + esc(a.tipOrder) + '</span><span>' + esc(a.tipNote) + '</span></div>';
+    return html;
+  }
+
+  function exRenderRegions(a) {
+    return '<div class="lf-ex-sb">' + a.regionsSorted.map(r => '<div class="lf-ex-region" style="--rc:' + r.color + '"><div class="lf-ex-regtop"><span class="lf-ex-dot"></span><span class="lf-ex-regname">' + esc(r.name) + '</span><span class="lf-ex-need">差 ' + r.need + ' 只</span><span class="lf-ex-pct">' + r.pct.toFixed(1) + '%</span></div><div class="lf-ex-regbar"><i style="width:' + Math.min(100, r.pct).toFixed(1) + '%"></i><b style="left:' + r.nextThreshold + '%"></b></div><div class="lf-ex-regmeta"><span>' + r.got + ' / ' + r.total + '</span><span>→ ' + r.nextThreshold + '% (+2%)</span></div></div>').join('') + '</div>';
+  }
+
+  function exRenderWish(a) {
+    if (!a.wishes.length) return '<div class="lf-ex-none">暂无可锁心愿缺口</div>';
+    return '<div class="lf-ex-sb">' + a.wishes.map((w, i) => '<div class="lf-ex-wish"><span class="lf-ex-wstar">★</span><b>' + esc(w.name) + '</b><span>' + esc(w.regionName) + ' · ' + EX_TIERS[w.tier].name + '</span><em>图鉴 +' + w.gain + ' · #' + (i + 1) + '</em></div>').join('') + '</div>';
+  }
+
+  function exRenderStock(a) {
+    let top = '';
+    if (a.freeEvolve.length) {
+      top = '<div class="lf-ex-stockfree"><b>先留着进化：</b>' + a.freeEvolve.map(f => esc(f.name) + ' → ' + esc(f.names.join(' → ')) + '（图鉴 +' + f.gain + '）').join('；') + '</div>';
+    }
+    return '<div class="lf-ex-sb">' + top + '<div class="lf-ex-stockgrid">' + EX_TIERS.map((t, i) => {
+      const list = a.stock.filter(x => x.tier === i);
+      const names = list.slice(0, 12).map(x => esc(x.name) + (x.quest ? '（任务）' : '')).join('、');
+      return '<div class="lf-ex-stockcol"><div class="lf-ex-stockh" style="color:' + t.color + '"><b>' + t.name + ' ' + list.length + ' 只</b><span>费用 ' + t.shinyFee + ' 万</span></div><div class="lf-ex-stocknames">' + (names || '暂无可用筹码') + (list.length > 12 ? ' 等' : '') + '</div></div>';
+    }).join('') + '</div></div>';
+  }
+
+
+  function sectionEx(o) {
+    if (!o) {
+      const sv = readSave();
+      o = sv ? sv.o : {};
+    }
+    const a = exAnalyze(o);
+    const activeN = a.swaps.filter(w => w.active).length;
+    const rulesNote = '异色只能异色换异色 · 同稀有度 · 先登记普通版 · 任务种/传说/幻之不计图鉴 · 进化会登记后续形态 · 可生蛋解锁的缺口不进入交换推荐 · 已升段异色不纳入筹码 · 每日额度按巴黎 0 点重置';
+    return '<div class="lf-ex-view">' +
+      exRenderHero(a) +
+      exRenderBreed(a) +
+      '<div class="lf-ex-cap"><b>今日优先交换</b><span>今日可换 ' + activeN + '</span></div>' +
+      '<div class="lf-ex-shint">按进化链最大解锁数 + 阈值进度排序 · 弹珠台闪光奖励降序 · 可生蛋解锁的缺口移出交换 · 不交出已升段异色</div>' +
+      '<div class="lf-ex-recs">' + exRenderSwaps(a) + '</div>' +
+      '<div class="lf-ex-cap"><b>地区异色图鉴</b><span>' + a.overall.got + ' / ' + a.overall.total + ' · ' + a.overall.pct.toFixed(1) + '%</span></div>' +
+      exRenderRegions(a) +
+      '<div class="lf-ex-cap"><b>心愿单</b><span>' + a.wishes.length + ' / 5</span></div>' +
+      exRenderWish(a) +
+      '<div class="lf-ex-cap"><b>可交易异色</b><span>可出手 ' + a.stock.length + ' 只</span></div>' +
+      exRenderStock(a) +
+      '<div class="lf-ex-footnote">' + rulesNote + '</div>' +
+    '</div>';
+  }
+
   function foldGet() {
     try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
@@ -1188,7 +1763,8 @@
       body.innerHTML = '<div class="lf-empty">没有在 localStorage 里找到存档。先进入游戏并保存一次，再关闭重开面板。</div>';
       return;
     }
-    body.innerHTML = sectionMega(s.seed, s.o) + sectionRec(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o) + sectionXp(s.o);
+    if (lfView === 'ex') body.innerHTML = sectionEx(s.o);
+    else body.innerHTML = sectionMega(s.seed, s.o) + sectionRec(s.seed, s.o) + sectionDrops(s.seed, s.o) + sectionSpots(s.seed, s.o) + sectionWild(s.seed, s.o) + sectionXp(s.o);
     applyFold();
     body.scrollTop = sc;
   }
@@ -1350,13 +1926,154 @@
   .lf-xw-sub b.g{color:#74e0a3}
   .lf-xw-sub b.y{color:#ffd76a}
   .lf-foot{padding:8px 14px 12px;font-size:10px;color:#667792;text-align:center}
+  .lf-ex-hero{margin:0 10px 8px;padding:9px 12px;border:1px solid rgba(243,210,122,.22);border-radius:13px;background:linear-gradient(150deg,rgba(243,210,122,.08),rgba(12,18,34,.55))}
+  .lf-ex-hero-top{display:flex;align-items:baseline;gap:7px}
+  .lf-ex-hlab{font-size:11px;color:#8ea2c0}
+  .lf-ex-hero-top b{font:800 23px/1 system-ui,-apple-system,"PingFang SC",sans-serif;color:#f3d27a;letter-spacing:-.3px}
+  .lf-ex-hnum{margin-left:auto;font-size:11px;color:#8ea2c0;font-variant-numeric:tabular-nums}
+  .lf-ex-hbar{height:6px;background:#1c2940;border-radius:99px;overflow:hidden;margin-top:7px}
+  .lf-ex-hbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#c99334,#f4cb6a)}
+  .lf-ex-qgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+  .lf-ex-q{border:1px solid rgba(255,255,255,.08);background:rgba(6,10,20,.42);border-radius:8px;padding:5px 7px}
+  .lf-ex-qh{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:10.5px;color:#8ea2c0}
+  .lf-ex-qh b{font-size:13.5px;color:var(--tier);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .lf-ex-qh b small{font-size:9.5px;color:#6f819e;font-weight:500}
+  .lf-ex-qpips{display:flex;gap:3px;margin-top:4px}
+  .lf-ex-pip{width:6px;height:6px;border-radius:50%;background:var(--tier);box-shadow:0 0 6px color-mix(in srgb,var(--tier) 40%,transparent)}
+  .lf-ex-pip.used{background:#2c384d;box-shadow:none}
+  .lf-ex-stockline{display:flex;align-items:center;gap:4px;margin-top:8px;font-size:10px;color:#7889a2;white-space:nowrap;overflow:hidden}
+  .lf-ex-stockline span{margin-right:2px}
+  .lf-ex-alert{display:flex;align-items:center;gap:7px;margin:0 0 7px;padding:7px 9px;border-radius:9px;border:1px solid rgba(243,210,122,.26);border-left:3px solid #e7b64d;background:linear-gradient(90deg,rgba(193,127,42,.17),rgba(193,127,42,.04));font-size:10.5px;line-height:1.45;color:#cdbb98}
+  .lf-ex-alert b{color:#f2ca73;font-size:11px;white-space:nowrap;flex:none}
+  .lf-ex-alert span{flex:1;min-width:0}
+  .lf-ex-alert.evo{border-color:rgba(116,224,163,.28);border-left-color:#58c98e;background:linear-gradient(90deg,rgba(36,130,88,.18),rgba(36,130,88,.04));color:#b6e3cb}
+  .lf-ex-alert.evo b{color:#7fe3ac}
+  .lf-ex-sec{margin-top:8px;border-radius:13px;border:1px solid rgba(255,255,255,.08);background:rgba(12,18,34,.72);overflow:hidden}
+  .lf-ex-sh{display:flex;align-items:baseline;gap:7px;padding:9px 12px 7px;cursor:pointer;-webkit-user-select:none;user-select:none}
+  .lf-ex-sh:active{opacity:.72}
+  .lf-ex-cv{flex:none;font-style:normal;font-size:9px;line-height:1;color:#8ea2c0;margin-left:2px;margin-top:1px;transition:transform .16s ease}
+  .lf-ex-sec.closed .lf-ex-cv{transform:rotate(-90deg)}
+  .lf-ex-sec.closed > *:not(.lf-ex-sh){display:none!important}
+  .lf-ex-sec.closed .lf-ex-sh{padding:9px 12px}
+  .lf-ex-sh h3{margin:0;font-size:13.5px;color:#f3d27a;letter-spacing:.5px;white-space:nowrap}
+  .lf-ex-hnow{display:none;font-style:normal;font-size:11px;font-weight:700;color:#74e0a3;letter-spacing:.2px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-ex-sec.closed .lf-ex-hnow{display:inline-block}
+  .lf-ex-sh > span{margin-left:auto;font-size:10.5px;color:#8ea2c0;flex:none;white-space:nowrap}
+  .lf-ex-sec-rec{border-color:rgba(243,210,122,.26);box-shadow:0 0 0 1px rgba(243,210,122,.04) inset}
+  .lf-ex-shint{padding:0 12px 6px;font-size:10px;color:#7386a4;line-height:1.4}
+  .lf-ex-recs{display:flex;flex-direction:column;gap:7px;padding:0 10px 8px}
+  .lf-ex-rec{border:1px solid rgba(243,210,122,.26);border-radius:10px;background:linear-gradient(100deg,rgba(243,210,122,.09),rgba(255,255,255,.025));padding:8px 9px}
+  .lf-ex-rec.soon{opacity:.74;border-color:rgba(255,255,255,.08);background:rgba(255,255,255,.025)}
+  .lf-ex-rec.off{opacity:.6}
+  .lf-ex-rh{display:flex;align-items:center;gap:7px;min-width:0}
+  .lf-ex-rk{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;font:800 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#e7c170;border:1px solid rgba(243,210,122,.3);background:rgba(6,10,20,.48);flex:none}
+  .lf-ex-mb{position:relative;width:36px;height:36px;border-radius:9px;background:linear-gradient(145deg,#1c2a44,#0f1728);border:1px solid rgba(255,255,255,.09);display:grid;place-items:center;flex:none;overflow:hidden}
+  .lf-ex-mb > i{font-style:normal;font-size:11px;font-weight:800;color:#9fb0ca}
+  .lf-ex-mi{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);object-fit:contain;image-rendering:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+  .lf-ex-mb.mini{width:21px;height:21px;border-radius:6px;display:inline-grid;vertical-align:middle;margin:0 3px}
+  .lf-ex-mb.mini > i{font-size:8px}
+  .lf-ex-mb.mini .lf-ex-mi{inset:1px;width:calc(100% - 2px);height:calc(100% - 2px)}
+  .lf-ex-rt{flex:1;min-width:0}
+  .lf-ex-rn{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .lf-ex-rn b{font-size:13.5px;color:#f2f5ff;white-space:nowrap}
+  .lf-ex-tag{font-style:normal;font-size:9.5px;line-height:17px;padding:0 5px;border-radius:5px;color:#a9b8d4;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);white-space:nowrap}
+  .lf-ex-tag.t1{color:#8ec2ff;border-color:rgba(95,159,245,.34);background:rgba(95,159,245,.1)}
+  .lf-ex-tag.t2{color:#c7a8ff;border-color:rgba(179,139,255,.36);background:rgba(179,139,255,.1)}
+  .lf-ex-tag.wish{color:#f4ca70;border-color:rgba(243,210,122,.32);background:rgba(243,210,122,.09)}
+  .lf-ex-tag.gain{color:#74e0a3;border-color:rgba(116,224,163,.28);background:rgba(116,224,163,.08)}
+  .lf-ex-tag.gain.evo{color:#ffe08a;border-color:rgba(255,215,106,.42);background:rgba(255,215,106,.12)}
+  .lf-ex-rr{margin-top:4px;font-size:11px;color:#cbd5e4;line-height:1.45}
+  .lf-ex-rr b{color:#f3d27a;font-weight:800}
+  .lf-ex-rr i{font-style:normal;color:#74e0a3;font-size:10px}
+  .lf-ex-rem{font-size:9.5px;color:#9ee8bf;background:rgba(116,224,163,.1);border:1px solid rgba(116,224,163,.25);border-radius:5px;padding:2px 5px;white-space:nowrap;flex:none;margin-left:auto}
+  .lf-ex-rec.soon .lf-ex-rem{color:#8ea2c0;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08)}
+  .lf-ex-rf{display:flex;align-items:center;gap:7px;border-top:1px dashed rgba(255,255,255,.1);margin-top:6px;padding-top:5px;font-size:10px;color:#8ea2c0;min-width:0}
+  .lf-ex-give{display:flex;align-items:center;min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-ex-give b{color:#dbe4f2;font-weight:700;margin-left:2px}
+  .lf-ex-fee{white-space:nowrap}
+  .lf-ex-fee b{color:#e8bf68;font-weight:700}
+  .lf-ex-go{color:#f3d27a;font-weight:800;white-space:nowrap}
+  .lf-ex-go.off{color:#8ea2c0;font-weight:600}
+  .lf-ex-tip{display:flex;justify-content:space-between;gap:8px;padding:1px 2px 4px;font-size:10px;color:#7386a4;line-height:1.4}
+  .lf-ex-tip span:last-child{text-align:right;color:#8b99ae}
+  .lf-ex-sb{padding:0 10px 10px}
+  .lf-ex-region{margin-bottom:9px}
+  .lf-ex-region:last-child{margin-bottom:0}
+  .lf-ex-regtop{display:flex;align-items:center;gap:6px}
+  .lf-ex-dot{width:6px;height:6px;border-radius:50%;background:var(--rc);box-shadow:0 0 7px color-mix(in srgb,var(--rc) 55%,transparent);flex:none}
+  .lf-ex-regname{font-size:11.5px;font-weight:800;color:#e6ebf4}
+  .lf-ex-need{font-size:9px;color:#f2c86c;background:rgba(243,210,122,.1);border:1px solid rgba(243,210,122,.22);border-radius:999px;padding:1px 5px;margin-left:auto;white-space:nowrap}
+  .lf-ex-pct{font-size:10.5px;color:#aab7ca;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;min-width:37px;text-align:right}
+  .lf-ex-regbar{height:4px;background:#1d2b42;border-radius:99px;position:relative;margin-top:4px;overflow:hidden}
+  .lf-ex-regbar i{display:block;height:100%;background:var(--rc);border-radius:99px}
+  .lf-ex-regbar b{position:absolute;top:0;bottom:0;width:1px;background:#f4ca70;opacity:.85}
+  .lf-ex-regmeta{display:flex;justify-content:space-between;margin-top:3px;font-size:9.5px;color:#6f819e}
+  .lf-ex-wish{display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:7px;background:rgba(8,15,27,.42);border:1px solid rgba(255,255,255,.06);margin-bottom:4px}
+  .lf-ex-wish:last-child{margin-bottom:0}
+  .lf-ex-wstar{color:#f3d27a;font-size:10px}
+  .lf-ex-wish b{font-size:11.5px;color:#e9eefb;white-space:nowrap}
+  .lf-ex-wish span:not(.lf-ex-wstar){font-size:10px;color:#8ea2c0}
+  .lf-ex-wish em{margin-left:auto;font-style:normal;font-size:9.5px;color:#6f819e}
+  .lf-ex-stockgrid{display:flex;flex-direction:column;gap:6px}
+  .lf-ex-stockfree{margin-bottom:6px;padding:6px 8px;border-radius:7px;font-size:10px;line-height:1.5;color:#b6e3cb;background:rgba(36,130,88,.12);border:1px solid rgba(116,224,163,.22)}
+  .lf-ex-stockfree b{color:#7fe3ac}
+  .lf-ex-stockcol{padding:6px 7px;border-radius:7px;background:rgba(8,15,27,.4);border:1px solid rgba(255,255,255,.06)}
+  .lf-ex-stockh{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px}
+  .lf-ex-stockh b{font-weight:800;font-size:11.5px}
+  .lf-ex-stockh span{color:#6f819e;font-size:9.5px}
+  .lf-ex-stocknames{margin-top:3px;font-size:10px;color:#8ea2c0;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .lf-ex-rule{padding:5px 0;border-top:1px solid rgba(255,255,255,.06)}
+  .lf-ex-rule:first-child{border-top:0;padding-top:0}
+  .lf-ex-rule b{display:block;font-size:10.5px;color:#e7c170;margin-bottom:1px}
+  .lf-ex-rule span{display:block;font-size:10px;color:#8ea2c0;line-height:1.5}
+  .lf-sec-ex{border-color:rgba(243,210,122,.24);box-shadow:0 0 0 1px rgba(243,210,122,.04) inset}
+  .lf-ex-wrap{padding-top:2px}
+  .lf-ex-cap{display:flex;align-items:baseline;gap:8px;padding:8px 12px 4px;font-size:12px;color:#f3d27a;letter-spacing:.3px}
+  .lf-ex-cap b{font-size:12px;font-weight:800;color:#f3d27a}
+  .lf-ex-cap span{margin-left:auto;font-size:10px;color:#8ea2c0;font-weight:400;letter-spacing:0;white-space:nowrap}
+  .lf-ex-footnote{padding:1px 12px 10px;font-size:9.5px;line-height:1.5;color:#65758f}
+  .lf-ex-breed{margin:0 0 7px;padding:8px 10px;border:1px solid rgba(116,224,163,.28);border-left:3px solid #58c98e;border-radius:11px;background:linear-gradient(90deg,rgba(36,130,88,.2),rgba(36,130,88,.04))}
+  .lf-ex-tag.casino{color:#9db2cf;border-color:rgba(142,162,192,.35);background:rgba(90,120,160,.16)}
+  .lf-ex-posted{display:flex;align-items:center;gap:7px;margin:0 0 7px;padding:7px 9px;border-radius:9px;border:1px solid rgba(142,162,192,.24);border-left:3px solid #7fa4c9;background:linear-gradient(90deg,rgba(70,100,140,.2),rgba(70,100,140,.04));font-size:10.5px;line-height:1.45;color:#a9b8d4}
+  .lf-ex-posted b{color:#b9d4ef;font-size:10.5px;white-space:nowrap;flex:none}
+  .lf-ex-posted span{flex:1;min-width:0;color:#c6d4e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-ex-posted span b{color:#8ff0a4;font-weight:800}
+  .lf-ex-posted i{font-style:normal;font-size:9.5px;color:#8ea2c0;white-space:nowrap;flex:none}
+  .lf-ex-breed.none{margin:0 0 4px;padding:5px 10px;border-color:rgba(255,255,255,.08);border-left-color:rgba(255,255,255,.14);background:rgba(12,18,34,.5);border-radius:9px}
+  .lf-ex-breed-head{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#b6e3cb;line-height:1.4}
+  .lf-ex-breed-head .lf-ex-breed-go{margin-left:auto;padding:3px 7px;border-radius:999px;background:rgba(116,224,163,.16);border:1px solid rgba(116,224,163,.35);color:#8ff0a4;font-size:10px;font-weight:800;white-space:nowrap}
+  .lf-ex-breed.none .lf-ex-breed-head b{color:#8ea2c0;font-weight:600;font-size:10px}
+  .lf-ex-breed-row{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:10.5px;color:#d6efe0;min-width:0;white-space:nowrap;overflow:hidden}
+  .lf-ex-breed-p{color:#f2f7f5;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+  .lf-ex-breed-p small{color:#7fa795;font-size:9px;font-weight:500}
+  .lf-ex-breed-x{color:#6f8f84}
+  .lf-ex-breed-e{color:#b6e3cb}
+  .lf-ex-breed-e b{color:#eafff1}
+  .lf-ex-breed-rate{color:#8ff0a4;font-size:9px;border:1px solid rgba(116,224,163,.3);border-radius:5px;padding:1px 4px;background:rgba(116,224,163,.09);white-space:nowrap}
+  .lf-ex-breed-gain{margin-left:auto;color:#f3d27a;font-weight:800;white-space:nowrap}
+  .lf-ex-breed-sub{margin-top:2px;padding-left:26px;font-size:9.5px;color:#7fa795;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-ex-breed-more{margin-top:4px;font-size:9.5px;color:#7fa795}
+  .lf-ex-breed-note{margin-top:4px;font-size:9px;color:#6f8f84;line-height:1.4}
+  .lf-ex-view{padding-top:4px}
+  .lf-ex-view .lf-ex-hero{margin:0 0 8px}
+  .lf-top h1{cursor:pointer;transition:color .15s ease}
+  .lf-top h1.off{color:#7f90ad}
+  .lf-top h1.off:hover{color:#c9d2e6}
+  .lf-top .lf-tab{margin-left:auto;padding:7px 10px;border-radius:9px;border:1px solid rgba(243,210,122,.3);
+    background:rgba(243,210,122,.07);color:#f3d27a;font:700 12px/1 system-ui,-apple-system,"PingFang SC",sans-serif;
+    letter-spacing:.3px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;white-space:nowrap}
+  .lf-top .lf-tab:active{filter:brightness(1.15)}
+  .lf-top .lf-tab.on{color:#ffe4a0;border-color:rgba(243,210,122,.62);background:linear-gradient(160deg,rgba(243,210,122,.24),rgba(243,210,122,.1));
+    box-shadow:0 0 0 1px rgba(243,210,122,.12) inset,0 4px 14px rgba(0,0,0,.25)}
+  .lf-top .lf-fa{margin-left:6px}
+  .lf-panel.ex-mode .lf-fa{display:none}
   @media (max-width:520px){.lf-grid{grid-template-columns:1fr}}
   `;
 
   const BUTTON = '抽卡预测';
   const POS_KEY = 'pcxlf-pos-v1';
   const FOLD_KEY = 'pcxlf-fold-v1';
-  let panel = null, btn = null;
+  let panel = null, btn = null, lfView = 'luck';
 
   function loadPos() {
     try {
@@ -1371,6 +2088,20 @@
       o[k] = v;
       localStorage.setItem(POS_KEY, JSON.stringify(o));
     } catch (e) {}
+  }
+
+  function syncView() {
+    if (!panel) return;
+    const ex = lfView === 'ex';
+    const card = panel.querySelector('.lf-panel');
+    if (card) card.classList.toggle('ex-mode', ex);
+    const tb = panel.querySelector('.lf-tab');
+    if (tb) {
+      tb.classList.toggle('on', ex);
+      tb.setAttribute('aria-pressed', ex ? 'true' : 'false');
+    }
+    const h = panel.querySelector('.lf-top h1');
+    if (h) h.classList.toggle('off', ex);
   }
 
   function build() {
@@ -1419,10 +2150,26 @@
     panel = document.createElement('div');
     panel.className = 'lf-wrap';
     panel.innerHTML = '<div class="lf-panel"><div class="lf-top"><h1>抽卡预测</h1>' +
+      '<button class="lf-tab" type="button" aria-pressed="false">异色交换</button>' +
       '<button class="lf-fa" type="button">全部收起</button><button class="lf-x" aria-label="关闭">×</button></div><div class="lf-body"></div>' +
       '<div class="lf-foot">预测基于本地存档 · 拖左上角可调大小</div><div class="lf-rs" title="拖动调整大小"></div></div>';
     (document.body || document.documentElement).appendChild(panel);
     panel.querySelector('.lf-x').onclick = () => { panel.classList.remove('on'); btn.style.display = ''; };
+    panel.querySelector('.lf-tab').onclick = () => {
+      lfView = lfView === 'ex' ? 'luck' : 'ex';
+      syncView();
+      render();
+      const bd = panel.querySelector('.lf-body');
+      if (bd) bd.scrollTop = 0;
+    };
+    panel.querySelector('.lf-top h1').onclick = () => {
+      if (lfView !== 'ex') return;
+      lfView = 'luck';
+      syncView();
+      render();
+      const bd = panel.querySelector('.lf-body');
+      if (bd) bd.scrollTop = 0;
+    };
 
     panel.querySelector('.lf-fa').onclick = () => {
       const list = panel.querySelectorAll('.lf-sec[data-sec]');
@@ -1461,7 +2208,7 @@
     place();
 
     card.addEventListener('pointerdown', e => {
-      if (e.target.closest('.lf-x') || e.target.closest('.lf-fa') || e.target.closest('.lf-body')) return;
+      if (e.target.closest('.lf-x') || e.target.closest('.lf-fa') || e.target.closest('.lf-tab') || e.target.closest('.lf-top h1') || e.target.closest('.lf-body')) return;
       const r = card.getBoundingClientRect();
       dg = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, ol: r.left - tx, ot: r.top - ty, w: r.width, h: r.height };
       try { card.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1522,9 +2269,11 @@
     setInterval(() => {
       if (!panel || !panel.classList.contains('on')) return;
       const body = panel.querySelector('.lf-body');
+      if (lfView === 'ex') { render(); return; }
       const xpSec = body && body.querySelector('.lf-sec-xp');
       if (xpSec && !xpSec.classList.contains('closed')) render();
     }, 20000);
+    syncView();
     render();
   }
 
@@ -1532,7 +2281,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeBuild);
   else safeBuild();
 
-  window.__pcxlf = { render, readSave, uo, F, sectionXp, xpPaceTick };
+  window.__pcxlf = { render, readSave, uo, F, sectionXp, sectionEx, exAnalyze, xpPaceTick };
 })();
 
 (function () {
