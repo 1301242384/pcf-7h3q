@@ -1,7 +1,8 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.89
+// @version      2.0.90
+// @description  异色交换、培育屋生蛋解锁与挂单提示
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
