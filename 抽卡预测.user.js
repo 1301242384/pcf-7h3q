@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.90
+// @version      2.0.91
 // @description  异色交换、培育屋生蛋解锁与挂单提示
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -178,6 +178,23 @@
     return (4294967296 * (2097151 & je) + (ke >>> 0)) / 9007199254740992;
   }
 
+  function parseSaveData(raw) {
+    if (!raw) return null;
+    let o = raw;
+    for (let i = 0; i < 3 && typeof o === 'string'; i++) {
+      try { o = JSON.parse(o); } catch (e) { return null; }
+    }
+    if (!o || typeof o !== 'object') return null;
+    let data = o;
+    if (data.__type && data.data) data = data.data;
+    if (data.save) data = data.save;
+    for (let i = 0; i < 2 && typeof data === 'string'; i++) {
+      try { data = JSON.parse(data); } catch (e) { return null; }
+    }
+    if (!data || typeof data !== 'object' || !Array.isArray(data.mons)) return null;
+    return data;
+  }
+
   function readSave() {
     let raw = null, key = null;
     try {
@@ -193,21 +210,15 @@
           if (!/save|gachamon|pokecatch/i.test(k)) continue;
           const v = localStorage.getItem(k);
           if (!v || v.length < 20) continue;
-          try { const o = JSON.parse(v); if (o && Array.isArray(o.mons)) cand.push([k, v]); } catch (e) {}
+          if (parseSaveData(v)) cand.push([k, v]);
         }
         cand.sort((a, b) => b[1].length - a[1].length);
         if (cand[0]) { key = cand[0][0]; raw = cand[0][1]; }
       } catch (e) {}
     }
     if (!raw) return null;
-    let o = null;
-    try { o = JSON.parse(raw); } catch (e) {
-      try { o = JSON.parse(JSON.parse(raw)); } catch (e2) { return null; }
-    }
-    let data = o;
-    if (data && data.__type && data.data) data = data.data;
-    if (data && data.save) data = data.save;
-    if (!data || typeof data !== 'object' || !Array.isArray(data.mons)) return null;
+    const data = parseSaveData(raw);
+    if (!data) return null;
     const t = data.trainer || {};
     const id = t.id != null ? t.id : t.tag;
     if (t.since == null || id == null) return null;
@@ -237,13 +248,27 @@
     return r[1] + '-' + (CH_NAME[i] || ('第' + (i + 1) + '章'));
   }
 
+  // 统一的“图鉴是否已登记”判定：兼容数字 / 布尔 / {caught,n,regs} 等存档写法
+  function dexCaught(dex, id) {
+    if (!dex) return false;
+    const e = dex[id] != null ? dex[id] : dex[String(id)];
+    if (!e) return false;
+    if (typeof e === 'number') return e > 0;
+    if (typeof e === 'boolean') return e;
+    if (typeof e !== 'object') return false;
+    if (Number(e.caught) > 0) return true;
+    if (Number(e.n) > 0) return true;
+    if (e.regs && typeof e.regs === 'object' && Object.keys(e.regs).length > 0) return true;
+    return false;
+  }
+
   function shinyInfo(o) {
     const ch = (o.adv && Number.isFinite(o.adv.chapter)) ? o.adv.chapter : (Number.isFinite(o.adv && o.adv.unlocked) ? o.adv.unlocked : 0);
     const reg = regionOf(Math.max(0, Math.min(97, ch)));
     const [a, b] = DEX_RANGE[reg];
     const dex = o.dex || {};
     let have = 0;
-    for (let i = a; i <= b; i++) if (dex[i]) have++;
+    for (let i = a; i <= b; i++) if (dexCaught(dex, i)) have++;
     const full = have >= (b - a + 1);
     const buffs = o.buffs || {};
     const buff = buffs.shiny || Object.values(buffs).find(x => x && x.key === 'starf-berry') || null;
@@ -336,23 +361,35 @@
     return Math.min(1, SPOT_RATE + Math.max(0, dry + 2 - SPOT_PITY_FROM) * SPOT_PITY_STEP);
   }
 
+  function spotDry(o, gem) {
+    const m = o.mega || {};
+    const q = m.q || {}, qd = m.qd || {};
+    const n0 = Math.max(0, Math.floor(+q[gem] || 0));
+    if (qd[gem] != null && Number.isFinite(+qd[gem])) return Math.max(0, Math.floor(+qd[gem]));
+    return (owned(o, gem, false) || owned(o, gem, true)) ? 0 : n0;
+  }
+
+  function spotAt(seed, o, gem, n, dry) {
+    if (F(seed, 'spot:' + gem, n, 0) >= spotRate(dry)) return null;
+    const hasN = owned(o, gem, false), hasS = owned(o, gem, true);
+    return { shiny: hasN ? true : hasS ? false : F(seed, 'spot:' + gem, n, 1) < SHINY_FIRST };
+  }
+
   function spotInfo(seed, o, s) {
     const m = o.mega || {};
     const q = m.q || {}, qb = m.qb || {};
     const n0 = Math.max(0, Math.floor(+q[s.gem] || 0));
     const battles = Math.max(0, Math.floor(+((o.stats || {}).battles) || 0));
-    const last = Math.max(0, Math.floor(+qb[s.gem] || 0));
-    const wait = Math.max(0, last + SPOT_GAP - battles);
+    const hasLast = qb[s.gem] != null && Number.isFinite(+qb[s.gem]) && +qb[s.gem] > 0;
+    const last = hasLast ? Math.max(0, Math.floor(+qb[s.gem])) : 0;
+    const wait = hasLast ? Math.max(0, last + SPOT_GAP - battles) : 0;
     if (owned(o, s.gem, false) && owned(o, s.gem, true)) return { n: n0, done: true, rate: 0 };
-    const qd = m.qd || {};
-    let dry = qd[s.gem] != null && Number.isFinite(+qd[s.gem]) ? Math.max(0, Math.floor(+qd[s.gem])) : (owned(o, s.gem, false) || owned(o, s.gem, true) ? 0 : n0);
+    let dry = spotDry(o, s.gem);
     const rate = spotRate(dry);
     for (let k = 0; k < 3000; k++) {
-      const n = n0 + k;
-      if (F(seed, 'spot:' + s.gem, n, 0) >= spotRate(dry)) { dry++; continue; }
-      const hasN = owned(o, s.gem, false), hasS = owned(o, s.gem, true);
-      const shiny = hasN ? true : hasS ? false : F(seed, 'spot:' + s.gem, n, 1) < SHINY_FIRST;
-      return { n: n0, k, wait, shiny, rate };
+      const hit = spotAt(seed, o, s.gem, n0 + k, dry);
+      if (!hit) { dry++; continue; }
+      return { n: n0, k, wait, shiny: hit.shiny, rate };
     }
     return { n: n0, wait, rate };
   }
@@ -370,11 +407,13 @@
       if (!id) return;
       const pe = c.querySelector('.zone-pct');
       const txt = pe ? pe.textContent.replace(/\s+/g, '') : '';
-      const m = txt.match(/([\d.]+)%/);
       let pct = 0;
-      if (m) pct = parseFloat(m[1]) || 0;
-      else if (/<1/.test(txt)) pct = 0.5;
+      if (/<1/.test(txt)) pct = 0.5;
       else if (/★/.test(txt)) pct = 0.3;
+      else {
+        const m = txt.match(/([\d.]+)%/);
+        if (m) pct = parseFloat(m[1]) || 0;
+      }
       const title = (c.getAttribute('title') || '').split('·')[0].trim();
       const nm = title || ('No.' + id);
       if (pct > 0) out.push({ id, nm, pct });
@@ -705,10 +744,20 @@
       '<div class="lf-grid">' + cards + '</div></section>';
   }
 
+  const dropMemo = new WeakMap();
+  function dropInfoCached(seed, o, e) {
+    let m = dropMemo.get(o);
+    if (!m) { m = new Map(); dropMemo.set(o, m); }
+    if (m.has(e.tag)) return m.get(e.tag);
+    const v = dropInfo(seed, o, e);
+    m.set(e.tag, v);
+    return v;
+  }
+
   function sectionDrops(seed, o) {
-    const alive = DROPS.filter(e => !dropInfo(seed, o, e).done);
-    const rows = alive.map(e => {
-      const d = dropInfo(seed, o, e);
+    const infos = DROPS.map(e => ({ e: e, d: dropInfoCached(seed, o, e) }));
+    const alive = infos.filter(x => !x.d.done);
+    const rows = alive.map(({ e, d }) => {
       const left = e.gems.filter(g => !(owned(o, g, false) && owned(o, g, true)));
       let right = '<span class="lf-no">4000 次内没出</span>';
       if (d.k != null) {
@@ -736,7 +785,7 @@
     const recs = [];
     for (const c in CH_DROP) {
       const m = CH_DROP[c];
-      const names = Object.keys(m).filter(n => { const e = DROPS.find(x => x.name === n || x.name.indexOf(n + ' ') === 0); return e && !dropInfo(seed, o, e).done; });
+      const names = Object.keys(m).filter(n => { const e = DROPS.find(x => x.name === n || x.name.indexOf(n + ' ') === 0); return e && !dropInfoCached(seed, o, e).done; });
       if (names.length < 2) continue;
       const conds = [];
       names.forEach(n => {
@@ -796,7 +845,7 @@
     const w = wildRows(seed, o, 5);
     const top = w.pool ? w.pool.slice().sort((a, b) => b.pct - a.pct).slice(0, 5) : null;
     const pool = top ? '当前路线池：' + top.map(x => esc(x.nm) + ' ' + x.pct + '%').join('、') : '当前没打开路线，物种留给游戏现算';
-    const rows = w.rows.map(x => '<div class="lf-row lf-row-t"><span class="lf-wn">第 ' + x.n + ' 只</span>' +
+    const rows = w.rows.map(x => '<div class="lf-row lf-row-t"><span class="lf-wn">第 ' + (x.n + 1) + ' 只</span>' +
       '<span class="lf-rv">' + (x.shiny ? '<span class="lf-shiny">★ 会闪</span>' : '<span class="lf-no">不闪</span>') + '</span></div>').join('');
     const pct = (w.rate * 100).toFixed(4) + '%';
     const gap = w.next != null ? w.next - w.start : 0;
@@ -1207,12 +1256,8 @@
   }
 
   function exNormalGot(dex, base) {
-    const e = dex[String(base)];
-    if (e && (Number(e.n) > 0 || Number(e.caught) > 0 || (e.regs && Object.keys(e.regs).length))) return true;
-    return (EX_FORMS_BY_BASE[base] || []).some(fid => {
-      const x = dex[String(fid)];
-      return x && (Number(x.n) > 0 || Number(x.caught) > 0 || (x.regs && Object.keys(x.regs).length));
-    });
+    if (dexCaught(dex, base)) return true;
+    return (EX_FORMS_BY_BASE[base] || []).some(fid => dexCaught(dex, fid));
   }
 
   function exShinyGot(dex, base) {
@@ -2075,6 +2120,22 @@
   const POS_KEY = 'pcxlf-pos-v1';
   const FOLD_KEY = 'pcxlf-fold-v1';
   let panel = null, btn = null, lfView = 'luck';
+  let panelLastRaw = null, panelLastPace = null, panelLastBucket = -1;
+
+  function panelAutoRefresh() {
+    if (!panel || !panel.classList.contains('on')) return;
+    let raw = '', pace = '';
+    try {
+      raw = localStorage.getItem(SAVE_KEY) || '';
+      pace = localStorage.getItem(XP_PACE_KEY) || '';
+    } catch (e) {}
+    const bucket = Math.floor(Date.now() / 30000);
+    if (raw === panelLastRaw && pace === panelLastPace && bucket === panelLastBucket) return;
+    panelLastRaw = raw;
+    panelLastPace = pace;
+    panelLastBucket = bucket;
+    render();
+  }
 
   function loadPos() {
     try {
@@ -2267,13 +2328,7 @@
       if (panel.classList.contains('on')) render();
     });
     xpPaceLoop();
-    setInterval(() => {
-      if (!panel || !panel.classList.contains('on')) return;
-      const body = panel.querySelector('.lf-body');
-      if (lfView === 'ex') { render(); return; }
-      const xpSec = body && body.querySelector('.lf-sec-xp');
-      if (xpSec && !xpSec.classList.contains('closed')) render();
-    }, 20000);
+    setInterval(panelAutoRefresh, 1000);
     syncView();
     render();
   }
@@ -2282,7 +2337,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeBuild);
   else safeBuild();
 
-  window.__pcxlf = { render, readSave, uo, F, sectionXp, sectionEx, exAnalyze, xpPaceTick };
+  window.__pcxlf = { render, readSave, uo, F, sectionXp, sectionEx, exAnalyze, xpPaceTick, spotInfo, spotRate, dexCaught };
 })();
 
 (function () {
@@ -2294,14 +2349,27 @@
   const MULT_MODE = "pcx-shiny-mode";
   const NEXT_KEY = "pcx-shiny-next";
 
-const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"13":[14],"14":[15],"16":[17],"17":[18],"19":[20],"21":[22],"23":[24],"25":[26],"27":[28],"29":[30],"30":[31],"32":[33],"33":[34],"35":[36],"37":[38],"39":[40],"41":[42],"42":[169],"43":[44],"44":[45,182],"46":[47],"48":[49],"50":[51],"52":[53],"54":[55],"56":[57],"58":[59],"60":[61],"61":[62,186],"63":[64],"64":[65],"66":[67],"67":[68],"69":[70],"70":[71],"72":[73],"74":[75],"75":[76],"77":[78],"79":[80,199],"81":[82],"82":[462],"84":[85],"86":[87],"88":[89],"90":[91],"92":[93],"93":[94],"95":[208],"96":[97],"98":[99],"100":[101],"102":[103],"104":[105],"108":[463],"109":[110],"111":[112],"112":[464],"113":[242],"114":[465],"116":[117],"117":[230],"118":[119],"120":[121],"123":[212],"125":[466],"126":[467],"129":[130],"133":[134,135,136,196,197,470,471],"137":[233],"138":[139],"140":[141],"147":[148],"148":[149],"152":[153],"153":[154],"155":[156],"156":[157],"158":[159],"159":[160],"161":[162],"163":[164],"165":[166],"167":[168],"170":[171],"172":[25],"173":[35],"174":[39],"175":[176],"176":[468],"177":[178],"179":[180],"180":[181],"183":[184],"187":[188],"188":[189],"190":[424],"191":[192],"193":[469],"194":[195],"198":[430],"200":[429],"204":[205],"207":[472],"209":[210],"215":[461],"216":[217],"218":[219],"220":[221],"221":[473],"223":[224],"228":[229],"231":[232],"236":[106,107,237],"238":[124],"239":[125],"240":[126],"246":[247],"247":[248],"252":[253],"253":[254],"255":[256],"256":[257],"258":[259],"259":[260],"261":[262],"263":[264],"265":[266,268],"266":[267],"268":[269],"270":[271],"271":[272],"273":[274],"274":[275],"276":[277],"278":[279],"280":[281],"281":[282,475],"283":[284],"285":[286],"287":[288],"288":[289],"290":[291,292],"293":[294],"294":[295],"296":[297],"298":[183],"299":[476],"300":[301],"304":[305],"305":[306],"307":[308],"309":[310],"315":[407],"316":[317],"318":[319],"320":[321],"322":[323],"325":[326],"328":[329],"329":[330],"331":[332],"333":[334],"339":[340],"341":[342],"343":[344],"345":[346],"347":[348],"349":[350],"353":[354],"355":[356],"356":[477],"360":[202],"361":[362,478],"363":[364],"364":[365],"366":[367,368],"371":[372],"372":[373],"374":[375],"375":[376],"387":[388],"388":[389],"390":[391],"391":[392],"393":[394],"394":[395],"396":[397],"397":[398],"399":[400],"401":[402],"403":[404],"404":[405],"406":[315],"408":[409],"410":[411],"412":[413,414],"415":[416],"418":[419],"420":[421],"422":[423],"425":[426],"427":[428],"431":[432],"433":[358],"434":[435],"436":[437],"438":[185],"439":[122],"440":[113],"443":[444],"444":[445],"446":[143],"447":[448],"449":[450],"451":[452],"453":[454],"456":[457],"458":[226],"459":[460],"495":[496],"496":[497],"498":[499],"499":[500],"501":[502],"502":[503],"504":[505],"506":[507],"507":[508],"509":[510],"511":[512],"513":[514],"515":[516],"517":[518],"519":[520],"520":[521],"522":[523],"524":[525],"525":[526],"527":[528],"529":[530],"532":[533],"533":[534],"535":[536],"536":[537],"540":[541],"541":[542],"543":[544],"544":[545],"546":[547],"548":[549],"551":[552],"552":[553],"554":[555],"557":[558],"559":[560],"562":[563],"564":[565],"566":[567],"568":[569],"570":[571],"572":[573],"574":[575],"575":[576],"577":[578],"578":[579],"580":[581],"582":[583],"583":[584],"585":[586],"588":[589],"590":[591],"592":[593],"595":[596],"597":[598],"599":[600],"600":[601],"602":[603],"603":[604],"605":[606],"607":[608],"608":[609],"610":[611],"611":[612],"613":[614],"616":[617],"619":[620],"622":[623],"624":[625],"627":[628],"629":[630],"633":[634],"634":[635],"636":[637]};
+const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"13":[14],"14":[15],"16":[17],"17":[18],"19":[20],"21":[22],"23":[24],"25":[26],"27":[28],"29":[30],"30":[31],"32":[33],"33":[34],"35":[36],"37":[38],"39":[40],"41":[42],"42":[169],"43":[44],"44":[45,182],"46":[47],"48":[49],"50":[51],"52":[53],"54":[55],"56":[57],"58":[59],"60":[61],"61":[62,186],"63":[64],"64":[65],"66":[67],"67":[68],"69":[70],"70":[71],"72":[73],"74":[75],"75":[76],"77":[78],"79":[80,199],"81":[82],"82":[462],"84":[85],"86":[87],"88":[89],"90":[91],"92":[93],"93":[94],"95":[208],"96":[97],"98":[99],"100":[101],"102":[103],"104":[105],"108":[463],"109":[110],"111":[112],"112":[464],"113":[242],"114":[465],"116":[117],"117":[230],"118":[119],"120":[121],"123":[212],"125":[466],"126":[467],"129":[130],"133":[134,135,136,196,197,470,471,700],"137":[233],"138":[139],"140":[141],"147":[148],"148":[149],"152":[153],"153":[154],"155":[156],"156":[157],"158":[159],"159":[160],"161":[162],"163":[164],"165":[166],"167":[168],"170":[171],"172":[25],"173":[35],"174":[39],"175":[176],"176":[468],"177":[178],"179":[180],"180":[181],"183":[184],"187":[188],"188":[189],"190":[424],"191":[192],"193":[469],"194":[195],"198":[430],"200":[429],"204":[205],"207":[472],"209":[210],"215":[461],"216":[217],"218":[219],"220":[221],"221":[473],"223":[224],"228":[229],"231":[232],"236":[106,107,237],"238":[124],"239":[125],"240":[126],"246":[247],"247":[248],"252":[253],"253":[254],"255":[256],"256":[257],"258":[259],"259":[260],"261":[262],"263":[264],"265":[266,268],"266":[267],"268":[269],"270":[271],"271":[272],"273":[274],"274":[275],"276":[277],"278":[279],"280":[281],"281":[282,475],"283":[284],"285":[286],"287":[288],"288":[289],"290":[291,292],"293":[294],"294":[295],"296":[297],"298":[183],"299":[476],"300":[301],"304":[305],"305":[306],"307":[308],"309":[310],"315":[407],"316":[317],"318":[319],"320":[321],"322":[323],"325":[326],"328":[329],"329":[330],"331":[332],"333":[334],"339":[340],"341":[342],"343":[344],"345":[346],"347":[348],"349":[350],"353":[354],"355":[356],"356":[477],"360":[202],"361":[362,478],"363":[364],"364":[365],"366":[367,368],"371":[372],"372":[373],"374":[375],"375":[376],"387":[388],"388":[389],"390":[391],"391":[392],"393":[394],"394":[395],"396":[397],"397":[398],"399":[400],"401":[402],"403":[404],"404":[405],"406":[315],"408":[409],"410":[411],"412":[413,414],"415":[416],"418":[419],"420":[421],"422":[423],"425":[426],"427":[428],"431":[432],"433":[358],"434":[435],"436":[437],"438":[185],"439":[122],"440":[113],"443":[444],"444":[445],"446":[143],"447":[448],"449":[450],"451":[452],"453":[454],"456":[457],"458":[226],"459":[460],"495":[496],"496":[497],"498":[499],"499":[500],"501":[502],"502":[503],"504":[505],"506":[507],"507":[508],"509":[510],"511":[512],"513":[514],"515":[516],"517":[518],"519":[520],"520":[521],"522":[523],"524":[525],"525":[526],"527":[528],"529":[530],"532":[533],"533":[534],"535":[536],"536":[537],"540":[541],"541":[542],"543":[544],"544":[545],"546":[547],"548":[549],"551":[552],"552":[553],"554":[555],"557":[558],"559":[560],"562":[563],"564":[565],"566":[567],"568":[569],"570":[571],"572":[573],"574":[575],"575":[576],"577":[578],"578":[579],"580":[581],"582":[583],"583":[584],"585":[586],"588":[589],"590":[591],"592":[593],"595":[596],"597":[598],"599":[600],"600":[601],"602":[603],"603":[604],"605":[606],"607":[608],"608":[609],"610":[611],"611":[612],"613":[614],"616":[617],"619":[620],"622":[623],"624":[625],"627":[628],"629":[630],"633":[634],"634":[635],"636":[637],"650":[651],"651":[652],"653":[654],"654":[655],"656":[657],"657":[658],"659":[660],"661":[662],"662":[663],"664":[665],"665":[666],"667":[668],"669":[670],"670":[671],"672":[673],"674":[675],"677":[678],"679":[680],"680":[681],"682":[683],"684":[685],"686":[687],"688":[689],"690":[691],"692":[693],"694":[695],"696":[697],"698":[699],"704":[705],"705":[706],"708":[709],"710":[711],"712":[713],"714":[715]};
   const PARENT={};
   for(const k in EVO)for(const x of EVO[k])PARENT[x]=+k;
   const FAMC={};
   function famOf(id){id=+id;if(FAMC[id]!=null)return FAMC[id];let v=id,n=0;while(PARENT[v]!=null&&n++<20)v=PARENT[v];return FAMC[id]=v;}
 
   const DEX_RANGE = { kanto: [1, 151], johto: [152, 251], hoenn: [252, 386], sinnoh: [387, 493], unova: [494, 649], kalos: [650, 721] };
-  const CH_REGION = (ch) => (ch <= 13 ? "kanto" : ch <= 31 ? "johto" : ch <= 48 ? "hoenn" : ch <= 66 ? "sinnoh" : ch <= 84 ? "unova" : "kalos");
+  const CH_REGION = (ch) => (ch < 14 ? "kanto" : ch < 31 ? "johto" : ch < 48 ? "hoenn" : ch < 66 ? "sinnoh" : ch < 84 ? "unova" : "kalos");
+
+  function dexCaught(dex, id) {
+    if (!dex) return false;
+    const e = dex[id] != null ? dex[id] : dex[String(id)];
+    if (!e) return false;
+    if (typeof e === "number") return e > 0;
+    if (typeof e === "boolean") return e;
+    if (typeof e !== "object") return false;
+    if (Number(e.caught) > 0) return true;
+    if (Number(e.n) > 0) return true;
+    if (e.regs && typeof e.regs === "object" && Object.keys(e.regs).length > 0) return true;
+    return false;
+  }
 
   function uo(v) {
     let ke = 1779033703 ^ ((GN[0] << 16) | GN[1]);
@@ -2322,21 +2390,61 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
 
   let lastRaw = "";
   let lastSave = null;
+  let lastFallbackAt = 0;
+
+  function parseSaveData(raw) {
+    if (!raw) return null;
+    let o = raw;
+    for (let i = 0; i < 3 && typeof o === 'string'; i++) {
+      try { o = JSON.parse(o); } catch (e) { return null; }
+    }
+    if (!o || typeof o !== 'object') return null;
+    let data = o;
+    if (data.__type && data.data) data = data.data;
+    if (data.save) data = data.save;
+    for (let i = 0; i < 2 && typeof data === 'string'; i++) {
+      try { data = JSON.parse(data); } catch (e) { return null; }
+    }
+    if (!data || typeof data !== 'object' || !Array.isArray(data.mons)) return null;
+    return data;
+  }
+
   function readSave() {
-    let raw = null;
-    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+    let raw = null, key = null;
+    try {
+      raw = localStorage.getItem(SAVE_KEY);
+      if (raw) key = SAVE_KEY;
+    } catch (e) { return null; }
+    if (!raw) {
+      const now = Date.now();
+      if (lastRaw === "" && lastSave === null && now - lastFallbackAt < 1000) return null;
+      lastFallbackAt = now;
+      try {
+        const cand = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || /^(pcx|pokecatch[.-](perf|clock|tab|update|ban|lang|guide|save-|from)|pcxlf)/i.test(k)) continue;
+          if (!/save|gachamon|pokecatch/i.test(k)) continue;
+          const v = localStorage.getItem(k);
+          if (!v || v.length < 20) continue;
+          if (parseSaveData(v)) cand.push([k, v]);
+        }
+        cand.sort((a, b) => b[1].length - a[1].length);
+        if (cand[0]) { key = cand[0][0]; raw = cand[0][1]; }
+      } catch (e) {}
+    }
     if (!raw) { lastRaw = ""; lastSave = null; return null; }
     if (raw === lastRaw && lastSave) return lastSave;
-    let o = null;
-    try { o = JSON.parse(raw); } catch (e) { return null; }
-    if (!o || !o.trainer) return null;
-    const t = o.trainer;
+    lastRaw = raw;
+    lastSave = null;
+    const data = parseSaveData(raw);
+    if (!data || !data.trainer) return null;
+    const t = data.trainer;
     const idv = t.id != null ? t.id : t.tag;
     if (t.since == null || idv == null) return null;
-    let w = typeof o.wildN === "number" ? o.wildN : (o.stats && typeof o.stats.battles === "number" ? o.stats.battles : null);
+    let w = typeof data.wildN === "number" ? data.wildN : (data.stats && typeof data.stats.battles === "number" ? data.stats.battles : null);
     if (w == null) return null;
-    const res = { o, seed: String(t.since) + ":" + String(idv), w: Math.max(0, Math.floor(w)) };
-    lastRaw = raw;
+    const res = { o: data, key: key, seed: String(t.since) + ":" + String(idv), w: Math.max(0, Math.floor(w)) };
     lastSave = res;
     return res;
   }
@@ -2347,7 +2455,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     const [a, b] = DEX_RANGE[reg];
     const dex = o.dex || {};
     let have = 0;
-    for (let i = a; i <= b; i++) if (dex[i]) have++;
+    for (let i = a; i <= b; i++) if (dexCaught(dex, i)) have++;
     const total = b - a + 1;
     const full = have >= total;
     const buffs = o.buffs || {};
@@ -2367,22 +2475,30 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     return null;
   }
 
+  let paintDirty = true;
+  let flashActive = false;
+
   function recompute() {
     const s = readSave();
-    if (!s) { cache = { seed: "", w: -1, mult: 1, next: null, flashUntil: 0, flashIdx: null }; return false; }
+    if (!s) { cache = { seed: "", w: -1, mult: 1, next: null, flashUntil: 0, flashIdx: null }; paintDirty = true; return false; }
+    const now = Date.now();
+    if (s.seed === cache.seed && s.w === cache.w && s.o === cache.o && cache.info && now - (cache.infoAt || 0) < 15000) return true;
     const mi = autoMult(s.o);
     if (s.seed !== cache.seed || s.w !== cache.w || mi.mult !== cache.mult) {
       const prevNext = cache.next;
       const next = scanNext(s.seed, s.w, mi.mult);
       if (prevNext != null && s.w >= prevNext + 1) {
-        cache.flashUntil = Date.now() + 7000;
+        cache.flashUntil = now + 7000;
         cache.flashIdx = prevNext;
       }
-      cache = { seed: s.seed, w: s.w, mult: mi.mult, next, flashUntil: cache.flashUntil, flashIdx: cache.flashIdx, info: mi, o: s.o };
+      cache = { seed: s.seed, w: s.w, mult: mi.mult, next, flashUntil: cache.flashUntil, flashIdx: cache.flashIdx, info: mi, o: s.o, infoAt: now };
+      paintDirty = true;
       try { localStorage.setItem(NEXT_KEY, next == null ? "" : String(next)); } catch (e) {}
     } else {
       cache.info = mi;
       cache.o = s.o;
+      cache.infoAt = now;
+      paintDirty = true;
     }
     return true;
   }
@@ -2403,9 +2519,9 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   let chip = null;
 
   function attach() {
+    if (chip && chip.isConnected) return true;
     const host = document.querySelector(".tl-rail") || document.querySelector(".tl-count");
     if (!host) return false;
-    if (chip && chip.parentElement) return true;
     const target = document.querySelector(".tl-count") || host;
     if (!target) return false;
     chip = makeChip();
@@ -2423,12 +2539,22 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     const out = [];
     cells.forEach((c) => {
       const g = c.closest(".zone-grid");
+      if (g && g.classList.contains("off")) return;
       const prev = g && g.previousElementSibling;
       if (prev && /zone-cond/.test(prev.className) && !prev.classList.contains("now")) return;
+      const id = c.dataset.id ? +c.dataset.id : 0;
+      if (!id) return;
       const pe = c.querySelector(".zone-pct");
-      const pct = parseInt(pe ? pe.textContent : "0", 10) || 0;
-      const nm = ((c.getAttribute("title") || "").split("·")[0] || "").trim() || ("No." + c.dataset.id);
-      if (pct > 0) out.push({ nm, pct });
+      const txt = pe ? pe.textContent.replace(/\s+/g, "") : "";
+      let pct = 0;
+      if (/<1/.test(txt)) pct = 0.5;
+      else if (/★/.test(txt)) pct = 0.3;
+      else {
+        const m = txt.match(/([\d.]+)%/);
+        if (m) pct = parseFloat(m[1]) || 0;
+      }
+      const nm = ((c.getAttribute("title") || "").split("·")[0] || "").trim() || ("No." + id);
+      if (pct > 0) out.push({ id: id, nm: nm, pct: pct });
     });
     out.sort((a, b) => b.pct - a.pct);
     return out.length ? out : null;
@@ -2438,7 +2564,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     const p = curPool();
     if (!p) return "";
     const k = n || 3;
-    const top = p.slice(0, k).map((x) => x.nm + x.pct + "%").join("、");
+    const top = p.slice(0, k).map((x) => x.nm + " " + x.pct + "%").join("、");
     return "\n出没 " + top + (p.length > k ? " 等" + p.length + "只" : "");
   }
 
@@ -2668,19 +2794,28 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       const m = t.match(/No\.?\s*(\d{1,4})/i) || t.match(/(\d{1,4})/);
       const id = m ? +m[1] : 0;
       if (!id) return;
-      const e = dex[id];
-      const gap = !e || !(e.caught > 0);
+      const gap = !dexCaught(dex, id);
       if (c.classList.contains("pcx-gap") !== gap) c.classList.toggle("pcx-gap", gap);
     });
   }
 
+  let lastHeavyAt = 0;
+
   function tick() {
-    markMap();
-    markDexGap();
-    eggWinTick();
+    const now = Date.now();
+    if (now - lastHeavyAt >= 2000) {
+      lastHeavyAt = now;
+      markMap();
+      markDexGap();
+      eggWinTick();
+    }
     if (!recompute()) { chip = null; return; }
+    const fa = now < cache.flashUntil;
+    if (fa !== flashActive) { flashActive = fa; paintDirty = true; }
+    if (!paintDirty) return;
     if (!attach()) return;
     paint();
+    paintDirty = false;
   }
 
 
@@ -3171,16 +3306,23 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     body.scrollTop = top;
   }
 
+  let lastEwSave = null, lastEwAt = 0, lastObsSave = null;
+
   function eggWinTick() {
     buildEggBtn();
     const s = readSave();
-    if (s) hmObserve(s);
+    if (s && s !== lastObsSave) { lastObsSave = s; hmObserve(s); }
     const on = eggPageOn();
     if (eggBtn) eggBtn.style.display = (on && !ewOpen) ? "" : "none";
     if (eggWin && !on && ewOpen) eggWin.style.display = "none";
     if (eggWin && on && ewOpen && eggWin.style.display === "none") eggWin.style.display = "";
-    if (on && ewOpen && eggWin) renderEggWin();
-    else if (eggWin) hmUpdateFoot();
+    if (on && ewOpen && eggWin) {
+      const now = Date.now();
+      if (!ewSig || s !== lastEwSave || now - lastEwAt >= 15000) {
+        lastEwSave = s; lastEwAt = now;
+        renderEggWin();
+      }
+    } else if (eggWin) hmUpdateFoot();
   }
 
   const hmInit = hmState();
@@ -3192,7 +3334,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
 
 
   tick();
-  setInterval(tick, 700);
+  setInterval(tick, 1000);
 
   let moTimer = null;
   const mo = new MutationObserver(() => {
@@ -3200,6 +3342,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     moTimer = setTimeout(() => {
       moTimer = null;
       if (!document.querySelector(".pcx-shiny")) chip = null;
+      paintDirty = true;
       attach();
       paint();
       markMap();

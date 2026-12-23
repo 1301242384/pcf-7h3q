@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         点位换图
 // @namespace    pcx.auto.map
-// @version      1.1.22
+// @version      1.1.23
 // @description  只做两件事：特殊 Mega 石点位、换图。点位冷却好了自动跳过去，天气不对不跳，拿完就停
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -9,6 +9,8 @@
 // @match        https://*.pokecatch-online.pages.dev/*
 // @match        https://pokecatch-online.netlify.app/*
 // @match        https://*.pokecatch-online.netlify.app/*
+// @updateURL    https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/pokecatch-warp.user.js
+// @downloadURL  https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/pokecatch-warp.user.js
 // @run-at       document-idle
 // @noframes
 // @grant        none
@@ -19,7 +21,7 @@
 
   const SAVE_KEY = 'gachamon-save-v1';
   const GN = [24348, 41597, 15337, 49222];
-  const MEGA_GEM = 0.03, MEGA_SHINY = 0.1, MEGA_EVENT = 0.075, SHINY_FIRST = 0.1, SPOT_RATE = 0.01, SPOT_GAP = 15;
+  const MEGA_GEM = 0.03, MEGA_SHINY = 0.1, MEGA_EVENT = 0.075, SHINY_FIRST = 0.1, SPOT_RATE = 0.01, SPOT_GAP = 15, SPOT_PITY_FROM = 35, SPOT_PITY_STEP = 0.005;
   const SHINY_RATE = 1 / 2048;
   const ART = 'https://pokecatch-online.app/assets/';
 
@@ -227,21 +229,68 @@
     return (4294967296 * (2097151 & je) + (ke >>> 0)) / 9007199254740992;
   }
 
+  const FIX_KEY = 'pcx-warp-fix-at';
+  let fixHideBound = false;
+
+  function parseSaveObject(raw) {
+    let o = raw;
+    for (let i = 0; i < 3 && typeof o === 'string'; i++) {
+      try { o = JSON.parse(o); } catch (e) { return null; }
+    }
+    if (!o || typeof o !== 'object') return null;
+    let d = o;
+    if (d.__type && d.data) d = d.data;
+    if (d.save) d = d.save;
+    for (let i = 0; i < 2 && typeof d === 'string'; i++) {
+      try { d = JSON.parse(d); } catch (e) { return null; }
+    }
+    return d && typeof d === 'object' ? { root: o, data: d } : null;
+  }
+
   function fixNode() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
-      const o = JSON.parse(raw);
-      let d = o;
-      if (d && d.__type && d.data) d = d.data;
-      if (d && d.save) d = d.save;
-      if (!d || !d.adv) return false;
-      d.adv.node = 0;
-      localStorage.setItem(SAVE_KEY, JSON.stringify(o));
+      const p = parseSaveObject(raw);
+      if (!p || !p.data.adv) return false;
+      if (!p.data.adv.node) return false;
+      p.data.adv.node = 0;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(p.root));
       return true;
     } catch (e) {
       return false;
     }
+  }
+
+  function bindFixOnHide() {
+    if (fixHideBound) return;
+    fixHideBound = true;
+    window.addEventListener('pagehide', fixNode);
+  }
+
+  function fixReload(msg) {
+    const now = Date.now();
+    let last = 0;
+    try { last = +sessionStorage.getItem(FIX_KEY) || 0; } catch (e) {}
+    if (last && now - last < 5 * 60000) {
+      mapMsg('刚清过节点，先不重复刷新');
+      return false;
+    }
+    if (!fixNode()) {
+      mapMsg('存档节点无需清理，跳过刷新');
+      return false;
+    }
+    try { sessionStorage.setItem(FIX_KEY, String(now)); } catch (e) {}
+    bindFixOnHide();
+    mapMsg(msg);
+    setTimeout(() => location.reload(), 500);
+    return true;
+  }
+
+  function parseSaveData(raw) {
+    const p = parseSaveObject(raw);
+    if (!p || !Array.isArray(p.data.mons)) return null;
+    return p.data;
   }
 
   function readSave() {
@@ -259,21 +308,15 @@
           if (!/save|gachamon|pokecatch/i.test(k)) continue;
           const v = localStorage.getItem(k);
           if (!v || v.length < 20) continue;
-          try { const o = JSON.parse(v); if (o && Array.isArray(o.mons)) cand.push([k, v]); } catch (e) {}
+          if (parseSaveData(v)) cand.push([k, v]);
         }
         cand.sort((a, b) => b[1].length - a[1].length);
         if (cand[0]) { key = cand[0][0]; raw = cand[0][1]; }
       } catch (e) {}
     }
     if (!raw) return null;
-    let o = null;
-    try { o = JSON.parse(raw); } catch (e) {
-      try { o = JSON.parse(JSON.parse(raw)); } catch (e2) { return null; }
-    }
-    let data = o;
-    if (data && data.__type && data.data) data = data.data;
-    if (data && data.save) data = data.save;
-    if (!data || typeof data !== 'object' || !Array.isArray(data.mons)) return null;
+    const data = parseSaveData(raw);
+    if (!data) return null;
     const t = data.trainer || {};
     const id = t.id != null ? t.id : t.tag;
     if (t.since == null || id == null) return null;
@@ -292,8 +335,20 @@
     const a = box(o, shiny)[key];
     return Array.isArray(a) && ((+a[0] || 0) + (+a[1] || 0)) > 0;
   }
-  function spotAt(seed, o, gem, n) {
-    if (F(seed, 'spot:' + gem, n, 0) >= SPOT_RATE) return null;
+  function spotRate(dry) {
+    return Math.min(1, SPOT_RATE + Math.max(0, dry + 2 - SPOT_PITY_FROM) * SPOT_PITY_STEP);
+  }
+
+  function spotDry(o, gem) {
+    const m = o.mega || {};
+    const q = m.q || {}, qd = m.qd || {};
+    const n0 = Math.max(0, Math.floor(+q[gem] || 0));
+    if (qd[gem] != null && Number.isFinite(+qd[gem])) return Math.max(0, Math.floor(+qd[gem]));
+    return (owned(o, gem, false) || owned(o, gem, true)) ? 0 : n0;
+  }
+
+  function spotAt(seed, o, gem, n, dry) {
+    if (F(seed, 'spot:' + gem, n, 0) >= spotRate(dry)) return null;
     const hasN = owned(o, gem, false), hasS = owned(o, gem, true);
     return { shiny: hasN ? true : hasS ? false : F(seed, 'spot:' + gem, n, 1) < SHINY_FIRST };
   }
@@ -303,15 +358,18 @@
     const q = m.q || {}, qb = m.qb || {};
     const n0 = Math.max(0, Math.floor(+q[s.gem] || 0));
     const battles = Math.max(0, Math.floor(+((o.stats || {}).battles) || 0));
-    const hasLast = Number.isFinite(+qb[s.gem]) && +qb[s.gem] > 0;
-    const last = Math.max(0, Math.floor(+qb[s.gem] || 0));
+    const hasLast = qb[s.gem] != null && Number.isFinite(+qb[s.gem]) && +qb[s.gem] > 0;
+    const last = hasLast ? Math.max(0, Math.floor(+qb[s.gem])) : 0;
     const wait = hasLast ? Math.max(0, last + SPOT_GAP - battles) : 0;
-    if (owned(o, s.gem, false) && owned(o, s.gem, true)) return { n: n0, done: true };
+    if (owned(o, s.gem, false) && owned(o, s.gem, true)) return { n: n0, done: true, rate: 0 };
+    let dry = spotDry(o, s.gem);
+    const rate = spotRate(dry);
     for (let k = 0; k < 3000; k++) {
-      const hit = spotAt(seed, o, s.gem, n0 + k);
-      if (hit) return { n: n0, k, wait, shiny: hit.shiny };
+      const hit = spotAt(seed, o, s.gem, n0 + k, dry);
+      if (!hit) { dry++; continue; }
+      return { n: n0, k, wait, shiny: hit.shiny, rate };
     }
-    return { n: n0, wait };
+    return { n: n0, wait, rate };
   }
 
   let wildSamples = [];
@@ -370,18 +428,22 @@
         }
       }
       const waitTxt = d.wait > 0 ? ' · 隔 ' + d.wait + ' 场' : '';
+      const rate = d.done ? SPOT_RATE : (d.rate != null ? d.rate : SPOT_RATE);
+      const ratePct = (Math.round(rate * 1000) / 10) + '%';
+      const boost = rate > SPOT_RATE;
+      const rateTxt = '<span class="lf-rate' + (boost ? ' lf-up' : '') + '">' + ratePct + (boost ? '↑' : '') + '</span>';
       const wxn = wxNow(s);
       const wxTxt = s.when ? ' · ' + (wxn.ok
         ? '<span class="lf-wxok">' + WEATHER[s.when] + ' ✓</span>'
         : '<span class="lf-wxno">现在' + wxn.txt + ' · 等' + WEATHER[s.when] + (wxn.next ? ' · ' + wxEta(wxn) : '') + '</span>') : ' · <span class="lf-wxoff">不限天气</span>';
       const on = !d.done && !!auto[s.gem];
-      return '<div class="lf-row"><label class="lf-sw" title="' + (d.done ? '已集齐，不参与跳图' : '打开后跳到这一章') + '"><input type="checkbox" data-spot="' + s.gem + '"' + (on ? ' checked' : '') + (d.done ? ' disabled' : '') + '><i></i></label>' +
+      return '<div class="lf-row"' + (boost ? ' title="点位当前判定掉率 ' + ratePct + '（第 35 次判定起每次 +0.5%，出了清零）"' : '') + '><label class="lf-sw" title="' + (d.done ? '已集齐，不参与跳图' : '打开后跳到这一章') + '"><input type="checkbox" data-spot="' + s.gem + '"' + (on ? ' checked' : '') + (d.done ? ' disabled' : '') + '><i></i></label>' +
         '<img class="lf-ic" src="' + stoneIcon(s.gem) + '" alt="">' +
-        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>1% · ' + esc(s.at) + (s.when ? ' · ' + WEATHER[s.when] : '') + ' · ' + esc(s.team) + waitTxt + ' · 计数 ' + d.n + spotEta(o, s, d) + wxTxt + '</small></div>' +
+        '<div class="lf-rn"><b>' + esc(s.name) + '</b><small>' + rateTxt + ' · ' + esc(s.at) + (s.when ? ' · ' + WEATHER[s.when] : '') + ' · ' + esc(s.team) + waitTxt + ' · 计数 ' + d.n + spotEta(o, s, d) + wxTxt + '</small></div>' +
         '<div class="lf-rv">' + right + '</div></div>';
     }).join('');
     return '<section class="lf-sec" data-sec="spots"><div class="lf-sh"><h3>特殊点位</h3><span>' + SPOTS.length + ' 个 · 现在' + ['早晨', '白天', '夜晚'][wxPhase(Date.now())] + '</span>' + CV + '</div>' +
-      '<div class="lf-hint">点位掉石 1%，判定过一次后要间隔 15 场战斗才会再判。上面总开关打开后，这里的开关才生效：冷却一好自动跳过去，这遍该掉石就等落袋再走。</div><div class="lf-list">' + rows + '</div></section>';
+      '<div class="lf-hint">点位掉石 1%，第 35 次判定起每次 +0.5%（第 232 次必出），出了清零；判定过一次后要间隔 15 场战斗才会再判。上面总开关打开后，这里的开关才生效：冷却一好自动跳过去，这遍该掉石就等落袋再走。</div><div class="lf-list">' + rows + '</div></section>';
   }
 
   function foldGet() {
@@ -552,6 +614,22 @@
     }
   }
 
+  const blockedEls = [];
+
+  function neutralizeBlocker(el) {
+    if (!el || el === document.body || el === document.documentElement) return;
+    for (let i = 0; i < blockedEls.length; i++) if (blockedEls[i].el === el) return;
+    blockedEls.push({ el: el, pe: el.style.pointerEvents });
+    el.style.pointerEvents = 'none';
+  }
+
+  function restoreBlockers() {
+    while (blockedEls.length) {
+      const b = blockedEls.pop();
+      try { b.el.style.pointerEvents = b.pe; } catch (e) {}
+    }
+  }
+
   function clearBlockers() {
     const btn = document.querySelector('#chapter-btn');
     if (!btn) return 0;
@@ -562,16 +640,15 @@
     if (btn.contains(top) || top.contains(btn)) return 0;
     let el = top;
     for (let i = 0; i < 10 && el && el !== document.body; i++) {
+      if (el.contains(btn)) break;
       const c = el.classList;
       if (c && (c.contains('mp-det') || c.contains('pg-info') || c.contains('pg-scrim') || c.contains('rh-pn') || c.contains('modal') || c.contains('map-region'))) {
-        if (c.contains('mp-det') || c.contains('pg-scrim') || c.contains('rh-pn') || c.contains('modal')) el.remove();
-        else el.style.pointerEvents = 'none';
+        neutralizeBlocker(el);
         return 1;
       }
       el = el.parentElement;
     }
-    if (top.classList && (top.classList.contains('mp-det') || top.classList.contains('pg-scrim'))) top.remove();
-    else top.style.pointerEvents = 'none';
+    if (top && !top.contains(btn)) neutralizeBlocker(top);
     return 1;
   }
 
@@ -627,6 +704,7 @@
     } finally {
       MAPQ.on = false;
       MAPQ.t0 = 0;
+      restoreBlockers();
       if (panel && panel.classList.contains('on')) render();
     }
     return ok;
@@ -664,6 +742,7 @@
     }
     if (now >= REST.nextAt) {
       REST.until = now + (8 + Math.random() * 30) * 60000;
+      REST.nextAt = REST.until + (40 + Math.random() * 50) * 60000;
       mapMsg('先歇一会儿');
       return true;
     }
@@ -697,10 +776,7 @@
     if (leaveRaidTab()) {
       if (RAIDLOG.n >= 6) {
         RAIDLOG.n = 0;
-        fixNode();
-        window.addEventListener('pagehide', fixNode);
-        mapMsg('卡在团体战页，清节点刷新');
-        setTimeout(() => location.reload(), 500);
+        fixReload('卡在团体战页，清节点刷新');
       } else {
         mapMsg('切回章节页…');
       }
@@ -708,10 +784,7 @@
     }
     if (AUTO.fails >= 4) {
       AUTO.fails = 0;
-      fixNode();
-      window.addEventListener('pagehide', fixNode);
-      mapMsg('卡住了，清掉当前节点后刷新');
-      setTimeout(() => location.reload(), 500);
+      fixReload('卡住了，清掉当前节点后刷新');
       return;
     }
     const keys = Object.keys(autoGet());
@@ -910,6 +983,7 @@
     } finally {
       MAPQ.on = false;
       MAPQ.t0 = 0;
+      restoreBlockers();
       if (panel && panel.classList.contains('on')) render();
     }
   }
@@ -992,6 +1066,8 @@
   .lf-rn{flex:1;min-width:0}
   .lf-rn b{display:block;font-size:13px;color:#e9eefb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lf-rn small{display:block;font-size:10.5px;color:#7386a4;line-height:1.35;white-space:normal;overflow:visible;text-overflow:clip}
+  .lf-rn small .lf-rate{color:#f2f5ff;font-weight:700;font-variant-numeric:tabular-nums}
+  .lf-rn small .lf-rate.lf-up{color:#f3d27a}
   .lf-eta{white-space:nowrap}
   .lf-wxok{color:#74e0a3;white-space:nowrap}
   .lf-wxno{color:#e8b64a;white-space:nowrap}
@@ -1200,7 +1276,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
 
-  window.__pcxlf = { render, readSave, uo, F, goMap, autoTick, reopenMap, AUTO };
+  window.__pcxlf = { render, readSave, uo, F, goMap, autoTick, reopenMap, AUTO, spotInfo, spotRate, spotDry, spotAt, clearBlockers, restoreBlockers, fixNode, restTick, REST };
   setInterval(autoTick, 1500);
 })();
 
