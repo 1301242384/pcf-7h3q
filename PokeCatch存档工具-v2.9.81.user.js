@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PokeCatch 存档工具（本地版）
 // @namespace    local.pokecatch.tool
-// @version      2.9.81
-// @description  只改本机存档，不碰云同步；写入后有 10 秒保护期；已移除加钱、孵蛋全解、图鉴填充、传说抚平、仓库随机等级、全部道具随机、清上架冷却、备份还原、解除新获得限制；保留导出/导入；道具与宝石写入同步累计获得/消耗；段位按需求扣宝石并记消耗、胜场同步总胜场；「+1 最初形态」家族开关；百级一键禁招（按属性/攻防/命中规则自动留招）；2.9.73 修：卡洛斯 650-721 中文名 / 形态编号编辑 / 卡洛斯落点 / 重复 uid 改错 / 应用后表单回填 / 段位「留空不改」报错 / 列表只显示 80 条；2.9.74 跟随游戏 0.6.249：世界挂单 / 黑市挂单 / 交易中 / 待收的精灵现在会出现在列表里（标来源），可单只编辑；批量操作仍只动 PC、寄养、地下；2.9.75 面板标题显示版本号，单只编辑读不到精灵时直接把原因写进列表（存档键/结构诊断）；2.9.76 打开精灵页自动读取，刷新按钮改用事件委托（不再丢绑定）；2.9.77 精简提示文案，精灵页加常驻状态行（读档大小/只数/报错），打开精灵页自动轮询读取；2.9.78 修轮询里 loadMons 作用域不对（编辑器会报 no-undef，轮询其实一直没生效）；2.9.79 补上 monAll 声明（这个变量一直没声明，单只编辑从 2.9.7x 起就是坏的）；2.9.80 修：晶洞/宝石第 5 档（索引 4）校验与账本同步、碎片统一解析到 event-shard、写入和备份失败如实报错、10 秒保护期只拦游戏自身存盘不再吞其它脚本写入；2.9.81 修：blob 形式加载的游戏自身存盘仍受保护、旧四档晶洞数组静默补齐不误报、导入兼容 m 字段
+// @version      2.9.83
+// @description  只改本机存档，不碰云同步；写入后有 10 秒保护期；已移除加钱、孵蛋全解、图鉴填充、传说抚平、仓库随机等级、全部道具随机、清上架冷却、备份还原、解除新获得限制；保留导出/导入；道具与宝石写入同步累计获得/消耗；段位按需求扣宝石并记消耗、胜场同步总胜场；「+1 最初形态」家族开关；百级一键禁招（按属性/攻防/命中规则自动留招）；2.9.73 修：卡洛斯 650-721 中文名 / 形态编号编辑 / 卡洛斯落点 / 重复 uid 改错 / 应用后表单回填 / 段位「留空不改」报错 / 列表只显示 80 条；2.9.74 跟随游戏 0.6.249：世界挂单 / 黑市挂单 / 交易中 / 待收的精灵现在会出现在列表里（标来源），可单只编辑；批量操作仍只动 PC、寄养、地下；2.9.75 面板标题显示版本号，单只编辑读不到精灵时直接把原因写进列表（存档键/结构诊断）；2.9.76 打开精灵页自动读取，刷新按钮改用事件委托（不再丢绑定）；2.9.77 精简提示文案，精灵页加常驻状态行（读档大小/只数/报错），打开精灵页自动轮询读取；2.9.78 修轮询里 loadMons 作用域不对（编辑器会报 no-undef，轮询其实一直没生效）；2.9.79 补上 monAll 声明（这个变量一直没声明，单只编辑从 2.9.7x 起就是坏的）；2.9.80 修：晶洞/宝石第 5 档（索引 4）校验与账本同步、碎片统一解析到 event-shard、写入和备份失败如实报错、10 秒保护期只拦游戏自身存盘不再吞其它脚本写入；2.9.81 修：blob 形式加载的游戏自身存盘仍受保护、旧四档晶洞数组静默补齐不误报、导入兼容 m 字段；2.9.82 修：尝试次数三条路径统一、10 秒保护期改为按脚本来源判定（拿不到调用栈放行外部写入）、剧情道具前置条件走统一精灵遍历、体检未知宝石/图鉴键改为保留并提示、升段宝石不足自动补足后正常扣减记账、背包列表改为安全 DOM 渲染；2.9.83 整合 2.9.82 的栈/blob 保护、全容器前置检查、未知键保留、段位补足、安全 DOM 等改进，并修：段位补退宝石改按精灵真实属性与稀有度档、只有原本已有尝试次数的精灵允许改 tries、调用栈为空时偏向拦截游戏存盘
 // @match        https://pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
 // @updateURL    https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/PokeCatch%E5%AD%98%E6%A1%A3%E5%B7%A5%E5%85%B7-v2.9.81.user.js
@@ -26,34 +26,70 @@
   let holdUntil = 0;
   let lastWriteErr = '';
 
-  // 看调用栈判断是不是游戏页面自己的脚本在存盘；识别不了的按外部写入放行，避免静默吞别人改档
+  // 记录页面主世界自己创建的 blob 地址，用来区分游戏从 blob 加载的脚本和其它脚本
+  const PAGE_BLOBS = new Set();
+  let blobTrackOk = false;
+  (function () {
+    try {
+      if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        const rawCreate = URL.createObjectURL;
+        URL.createObjectURL = function (obj) {
+          const u = rawCreate.apply(this, arguments);
+          try { if (typeof u === 'string' && u.indexOf('blob:') === 0) PAGE_BLOBS.add(u.replace(/:\d+(?::\d+)?$/, '')); } catch (e) {}
+          return u;
+        };
+        blobTrackOk = true;
+      }
+    } catch (e) {}
+  })();
+
+  // 看调用栈判断是不是游戏页面自己的脚本在存盘：
+  // 按脚本来源识别（同源 .js 脚本、主世界自己创建的 blob 脚本），不再依赖其它脚本的函数名；
+  // 用户脚本/扩展环境、页面内联/注入脚本按外部写入放行；拿不到调用栈时偏保护，宁可拦下也不让游戏覆盖
   function isGameSaveWrite() {
     let st = '';
     try { st = String(new Error().stack || ''); } catch (e) {}
     if (!st) return true;
     let host = '';
     try { host = location.host || ''; } catch (e) {}
+    if (!host) return true;
     const lines = st.split('\n').slice(1);
+    let scriptHit = false, blobHit = false;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      // 跳过包装函数自己、其它用户脚本/扩展的帧
-      if (/(?:chrome|moz|edge|safari)-extension:|userscript\.html|\.user\.js(?::|\?|\)|\s|$)|fixNode|pcxlf|点位换图|data:/i.test(line)) continue;
-      if (host && (line.indexOf('blob:https://' + host + '/') >= 0 || line.indexOf('blob:http://' + host + '/') >= 0)) return true;
-      if (/^\s*at\s+blob:/i.test(line)) continue;
-      if (host && (line.indexOf('https://' + host + '/') >= 0 || line.indexOf('http://' + host + '/') >= 0)) return true;
-      if (/\/assets\/[^\s)]+\.js/i.test(line)) return true;
+      // 跳过本工具自己的包装帧和其它用户脚本/扩展环境的帧
+      if (/isGameSaveWrite|pcxGuardedSetItem/.test(line)) continue;
+      if (/(?:chrome|moz|edge|safari)-extension:|userscript\.html|\.user\.js(?::|\?|\)|\s|$)|data:|about:/i.test(line)) continue;
+      const m = /((?:blob:)?https?:\/\/[^\s)'"]+)/i.exec(line);
+      if (!m) continue;
+      const raw = m[1].replace(/:\d+(?::\d+)?$/, '');
+      const isBlob = /^blob:/i.test(raw);
+      let u;
+      try { u = new URL(isBlob ? raw.slice(5) : raw); } catch (e) { continue; }
+      if (u.host !== host) continue;
+      const path = u.pathname || '/';
+      if (path === '/' || /\/index\.html?$/i.test(path)) {
+        // 文档根 URL 上的帧 = 内联/直接注入页面的脚本，不是游戏自身的存盘脚本
+        continue;
+      }
+      if (isBlob) {
+        // 只认页面主世界创建的 blob（游戏自身 bundle）；用户脚本注入的 blob 不算
+        if (!blobTrackOk || PAGE_BLOBS.has(raw)) blobHit = true;
+        continue;
+      }
+      if (/\.m?js$/i.test(path)) scriptHit = true;
     }
-    return false;
+    return scriptHit || blobHit;
   }
 
   (function () {
     try {
       const proto = Storage.prototype;
       const rawSet = proto.setItem;
-      proto.setItem = function (k, v) {
+      proto.setItem = function pcxGuardedSetItem(k, v) {
         if (k === KEY && holdUntil && Date.now() < holdUntil && String(v) !== holdRaw) {
           if (!isGameSaveWrite()) {
-            // 其它脚本（如点位换图 fixNode）写入：放行并结束本次保护
+            // 其它脚本的写入：放行并结束本次保护
             holdRaw = '';
             holdUntil = 0;
             return rawSet.call(this, k, v);
@@ -207,6 +243,7 @@
   const GYMS = [[0,20,"Roche",0],[1,24,"Cascade",0],[2,30,"Foudre",0],[3,38,"Prisme",0],[4,46,"Âme",0],[5,54,"Marais",0],[6,62,"Volcan",0],[7,70,"Terre",0],[8,75,"",0],[9,83,"",0],[10,88,"",0],[11,93,"",0],[12,95,"",0],[13,100,"Maître",1],[14,18,"Zéphyr",0],[15,24,"Essaim",0],[16,30,"Plaine",0],[17,38,"Brume",0],[18,46,"Choc",0],[19,54,"Minéral",0],[21,62,"Glacier",0],[22,66,"",0],[23,70,"Lever",0],[24,75,"",0],[25,83,"",0],[26,88,"",0],[27,93,"",0],[28,95,"",0],[29,100,"Maître Johto",1],[30,100,"Légende",1],[31,18,"Roche (Hoenn)",0],[32,22,"Poing",0],[33,27,"Dynamo",0],[34,32,"Chaleur",0],[35,37,"",0],[36,42,"Balance",0],[37,47,"Plume",0],[38,52,"",0],[39,57,"Esprit",0],[40,62,"",0],[41,67,"Pluie",0],[42,72,"",0],[43,83,"",0],[44,88,"",0],[45,93,"",0],[46,95,"",0],[47,100,"Maître Hoenn",1],[48,18,"Charbon",0],[49,22,"Forêt",0],[50,27,"Fantôme",0],[51,32,"Pavé",0],[52,37,"Palustre",0],[53,42,"Mine",0],[54,47,"",0],[55,52,"Glaçon",0],[56,57,"",0],[57,62,"",0],[58,67,"Phare",0],[59,72,"",0],[60,83,"",0],[61,88,"",0],[62,93,"",0],[63,95,"",0],[64,100,"Maître Sinnoh",1],[65,100,"",0],[66,18,"Triple",0],[67,22,"Basique",0],[68,27,"Élytre",0],[69,32,"",0],[70,38,"Volt",0],[71,43,"Sismique",0],[72,48,"Jet",0],[73,55,"Stalactite",0],[74,58,"",0],[75,63,"Mythe",0],[76,70,"",0],[77,83,"",0],[78,88,"",0],[79,93,"",0],[80,95,"",0],[81,100,"",0],[82,100,"Maître Unys",1],[83,100,"",0]];
 
   const GEM_TYPES = [['normal','一般'],['fire','火'],['water','水'],['electric','电'],['grass','草'],['ice','冰'],['fighting','格斗'],['poison','毒'],['ground','地面'],['flying','飞行'],['psychic','超能力'],['bug','虫'],['rock','岩石'],['ghost','幽灵'],['dragon','龙'],['dark','恶'],['steel','钢'],['fairy','妖精']];
+  const SPECIES_GEM = {1:["grass",2],2:["grass",2],3:["grass",2],4:["fire",2],5:["fire",2],6:["fire",2],7:["water",2],8:["water",2],9:["water",2],10:["bug",0],11:["bug",1],12:["bug",2],13:["bug",0],14:["bug",1],15:["bug",2],16:["normal",0],17:["normal",1],18:["normal",2],19:["normal",0],20:["normal",0],21:["normal",0],22:["normal",1],23:["poison",0],24:["poison",1],25:["electric",0],26:["electric",1],27:["ground",0],28:["ground",1],29:["poison",0],30:["poison",1],31:["poison",2],32:["poison",0],33:["poison",1],34:["poison",2],35:["fairy",0],36:["fairy",2],37:["fire",0],38:["fire",1],39:["normal",0],40:["normal",1],41:["poison",0],42:["poison",1],43:["grass",0],44:["grass",1],45:["grass",2],46:["bug",0],47:["bug",1],48:["bug",0],49:["bug",1],50:["ground",0],51:["ground",1],52:["normal",0],53:["normal",1],54:["water",0],55:["water",1],56:["fighting",0],57:["fighting",1],58:["fire",0],59:["fire",1],60:["water",0],61:["water",1],62:["water",2],63:["psychic",0],64:["psychic",1],65:["psychic",1],66:["fighting",0],67:["fighting",1],68:["fighting",2],69:["grass",0],70:["grass",1],71:["grass",2],72:["water",0],73:["water",1],74:["rock",0],75:["rock",1],76:["rock",2],77:["fire",0],78:["fire",1],79:["water",0],80:["water",1],81:["electric",0],82:["electric",1],83:["normal",2],84:["normal",0],85:["normal",2],86:["water",0],87:["water",1],88:["poison",0],89:["poison",1],90:["water",0],91:["water",1],92:["ghost",0],93:["ghost",1],94:["ghost",2],95:["rock",2],96:["psychic",0],97:["psychic",1],98:["water",0],99:["water",1],100:["electric",0],101:["electric",1],102:["grass",1],103:["grass",2],104:["ground",0],105:["ground",1],106:["fighting",2],107:["fighting",2],108:["normal",2],109:["poison",0],110:["poison",1],111:["ground",1],112:["ground",1],113:["normal",2],114:["grass",2],115:["normal",2],116:["water",0],117:["water",1],118:["water",0],119:["water",1],120:["water",0],121:["water",1],122:["psychic",2],123:["bug",2],124:["ice",2],125:["electric",2],126:["fire",2],127:["bug",2],128:["normal",2],129:["water",0],130:["water",2],131:["water",2],132:["normal",2],133:["normal",2],134:["water",2],135:["electric",2],136:["fire",2],137:["normal",2],138:["rock",2],139:["rock",2],140:["rock",2],141:["rock",2],142:["rock",2],143:["normal",2],144:["ice",3],145:["electric",3],146:["fire",3],147:["dragon",2],148:["dragon",2],149:["dragon",2],150:["psychic",3],151:["psychic",3],152:["grass",2],153:["grass",2],154:["grass",2],155:["fire",2],156:["fire",2],157:["fire",2],158:["water",2],159:["water",2],160:["water",2],161:["normal",0],162:["normal",1],163:["normal",0],164:["normal",1],165:["bug",0],166:["bug",1],167:["bug",0],168:["bug",1],169:["poison",1],170:["water",0],171:["water",1],172:["electric",0],173:["fairy",0],174:["normal",0],175:["fairy",0],176:["fairy",1],177:["psychic",0],178:["psychic",1],179:["electric",0],180:["electric",1],181:["electric",2],182:["grass",2],183:["water",0],184:["water",1],185:["rock",1],186:["water",2],187:["grass",0],188:["grass",1],189:["grass",2],190:["normal",2],191:["grass",0],192:["grass",1],193:["bug",1],194:["water",0],195:["water",1],196:["psychic",2],197:["dark",2],198:["dark",2],199:["water",1],200:["ghost",2],201:["psychic",0],202:["psychic",2],203:["normal",1],204:["bug",0],205:["bug",1],206:["normal",0],207:["ground",1],208:["steel",2],209:["fairy",0],210:["fairy",1],211:["water",2],212:["bug",2],213:["bug",0],214:["bug",2],215:["dark",1],216:["normal",1],217:["normal",1],218:["fire",0],219:["fire",1],220:["ice",0],221:["ice",1],222:["water",1],223:["water",0],224:["water",1],225:["ice",2],226:["water",2],227:["steel",2],228:["dark",1],229:["dark",2],230:["water",2],231:["ground",1],232:["ground",1],233:["normal",2],234:["normal",2],235:["normal",2],236:["fighting",1],237:["fighting",2],238:["ice",2],239:["electric",2],240:["fire",2],241:["normal",2],242:["normal",2],243:["electric",3],244:["fire",3],245:["water",3],246:["rock",2],247:["rock",2],248:["rock",2],249:["psychic",3],250:["fire",3],251:["psychic",3],252:["grass",2],253:["grass",2],254:["grass",2],255:["fire",2],256:["fire",2],257:["fire",2],258:["water",2],259:["water",2],260:["water",2],261:["dark",0],262:["dark",0],263:["normal",0],264:["normal",1],265:["bug",0],266:["bug",1],267:["bug",2],268:["bug",1],269:["bug",2],270:["water",0],271:["water",1],272:["water",2],273:["grass",0],274:["grass",1],275:["grass",2],276:["normal",0],277:["normal",2],278:["water",0],279:["water",2],280:["psychic",0],281:["psychic",1],282:["psychic",2],283:["bug",0],284:["bug",1],285:["grass",0],286:["grass",1],287:["normal",0],288:["normal",1],289:["normal",2],290:["bug",0],291:["bug",1],292:["bug",2],293:["normal",0],294:["normal",1],295:["normal",2],296:["fighting",0],297:["fighting",0],298:["normal",0],299:["rock",0],300:["normal",0],301:["normal",1],302:["dark",2],303:["steel",2],304:["steel",0],305:["steel",1],306:["steel",2],307:["fighting",0],308:["fighting",1],309:["electric",1],310:["electric",2],311:["electric",0],312:["electric",0],313:["bug",0],314:["bug",0],315:["grass",0],316:["poison",0],317:["poison",1],318:["water",0],319:["water",1],320:["water",0],321:["water",1],322:["fire",0],323:["fire",0],324:["fire",1],325:["psychic",0],326:["psychic",1],327:["normal",0],328:["ground",0],329:["ground",1],330:["ground",2],331:["grass",0],332:["grass",1],333:["normal",0],334:["dragon",2],335:["normal",1],336:["poison",1],337:["rock",2],338:["rock",2],339:["water",0],340:["water",1],341:["water",0],342:["water",0],343:["ground",0],344:["ground",1],345:["rock",2],346:["rock",2],347:["rock",2],348:["rock",2],349:["water",0],350:["water",1],351:["normal",2],352:["normal",0],353:["ghost",0],354:["ghost",2],355:["ghost",0],356:["ghost",1],357:["grass",0],358:["psychic",2],359:["dark",2],360:["psychic",0],361:["ice",0],362:["ice",1],363:["ice",0],364:["ice",1],365:["ice",2],366:["water",0],367:["water",1],368:["water",1],369:["water",2],370:["water",0],371:["dragon",2],372:["dragon",2],373:["dragon",2],374:["steel",2],375:["steel",2],376:["steel",2],377:["rock",3],378:["ice",3],379:["steel",3],380:["dragon",3],381:["dragon",3],382:["water",3],383:["ground",3],384:["dragon",3],385:["steel",3],386:["psychic",3],387:["grass",2],388:["grass",2],389:["grass",2],390:["fire",2],391:["fire",2],392:["fire",2],393:["water",2],394:["water",2],395:["water",2],396:["normal",0],397:["normal",1],398:["normal",2],399:["normal",0],400:["normal",0],401:["bug",0],402:["bug",2],403:["electric",0],404:["electric",1],405:["electric",2],406:["grass",0],407:["grass",1],408:["rock",2],409:["rock",2],410:["rock",2],411:["rock",2],412:["bug",1],413:["bug",2],414:["bug",2],415:["bug",1],416:["bug",2],417:["electric",0],418:["water",0],419:["water",1],420:["grass",0],421:["grass",1],422:["water",0],423:["water",1],424:["normal",2],425:["ghost",0],426:["ghost",1],427:["normal",0],428:["normal",1],429:["ghost",2],430:["dark",2],431:["normal",0],432:["normal",1],433:["psychic",1],434:["poison",0],435:["poison",1],436:["steel",0],437:["steel",1],438:["rock",0],439:["psychic",0],440:["normal",0],441:["normal",2],442:["ghost",1],443:["dragon",2],444:["dragon",2],445:["dragon",2],446:["normal",1],447:["fighting",1],448:["fighting",2],449:["ground",0],450:["ground",1],451:["poison",1],452:["poison",2],453:["poison",0],454:["poison",1],455:["grass",0],456:["water",0],457:["water",1],458:["water",2],459:["grass",1],460:["grass",1],461:["dark",2],462:["electric",2],463:["normal",2],464:["ground",2],465:["grass",2],466:["electric",2],467:["fire",2],468:["fairy",2],469:["bug",2],470:["grass",2],471:["ice",2],472:["ground",2],473:["ice",1],474:["normal",2],475:["psychic",2],476:["rock",1],477:["ghost",2],478:["ice",1],479:["electric",2],480:["psychic",3],481:["psychic",3],482:["psychic",3],483:["steel",3],484:["water",3],485:["fire",3],486:["normal",3],487:["ghost",3],488:["psychic",3],489:["water",3],490:["water",3],491:["dark",3],492:["grass",3],493:["normal",3],494:["psychic",3],495:["grass",2],496:["grass",2],497:["grass",2],498:["fire",2],499:["fire",2],500:["fire",2],501:["water",2],502:["water",2],503:["water",2],504:["normal",0],505:["normal",0],506:["normal",0],507:["normal",1],508:["normal",2],509:["dark",0],510:["dark",1],511:["grass",0],512:["grass",1],513:["fire",0],514:["fire",1],515:["water",0],516:["water",1],517:["psychic",0],518:["psychic",1],519:["normal",0],520:["normal",1],521:["normal",2],522:["electric",0],523:["electric",1],524:["rock",0],525:["rock",1],526:["rock",2],527:["psychic",0],528:["psychic",2],529:["ground",1],530:["ground",1],531:["normal",0],532:["fighting",0],533:["fighting",1],534:["fighting",2],535:["water",0],536:["water",1],537:["water",2],538:["fighting",2],539:["fighting",2],540:["bug",0],541:["bug",1],542:["bug",2],543:["bug",0],544:["bug",1],545:["bug",2],546:["grass",0],547:["grass",1],548:["grass",0],549:["grass",1],550:["water",2],551:["ground",0],552:["ground",1],553:["ground",2],554:["fire",1],555:["fire",1],556:["grass",0],557:["bug",0],558:["bug",1],559:["dark",0],560:["dark",1],561:["psychic",2],562:["ghost",0],563:["ghost",1],564:["water",2],565:["water",2],566:["rock",2],567:["rock",2],568:["poison",0],569:["poison",1],570:["dark",1],571:["dark",2],572:["normal",0],573:["normal",1],574:["psychic",0],575:["psychic",1],576:["psychic",1],577:["psychic",0],578:["psychic",1],579:["psychic",1],580:["water",0],581:["water",2],582:["ice",0],583:["ice",1],584:["ice",2],585:["normal",0],586:["normal",1],587:["electric",0],588:["bug",0],589:["bug",1],590:["grass",0],591:["grass",1],592:["water",0],593:["water",1],594:["water",1],595:["bug",0],596:["bug",1],597:["grass",0],598:["grass",1],599:["steel",0],600:["steel",1],601:["steel",2],602:["electric",0],603:["electric",1],604:["electric",2],605:["psychic",0],606:["psychic",1],607:["ghost",0],608:["ghost",1],609:["ghost",2],610:["dragon",1],611:["dragon",1],612:["dragon",2],613:["ice",1],614:["ice",1],615:["ice",2],616:["bug",0],617:["bug",1],618:["ground",1],619:["fighting",0],620:["fighting",2],621:["dragon",2],622:["ground",0],623:["ground",1],624:["dark",1],625:["dark",2],626:["normal",2],627:["normal",0],628:["normal",1],629:["dark",0],630:["dark",1],631:["fire",1],632:["bug",1],633:["dark",2],634:["dark",2],635:["dark",2],636:["bug",2],637:["bug",2],638:["steel",3],639:["rock",3],640:["grass",3],641:["flying",3],642:["electric",3],643:["dragon",3],644:["dragon",3],645:["ground",3],646:["dragon",3],647:["water",3],648:["normal",3],649:["bug",3],650:["grass",2],651:["grass",2],652:["grass",2],653:["fire",2],654:["fire",2],655:["fire",2],656:["water",2],657:["water",2],658:["water",2],659:["normal",0],660:["normal",0],661:["normal",0],662:["fire",1],663:["fire",2],664:["bug",0],665:["bug",1],666:["bug",2],667:["fire",0],668:["fire",1],669:["fairy",0],670:["fairy",1],671:["fairy",2],672:["grass",0],673:["grass",2],674:["fighting",0],675:["fighting",1],676:["normal",0],677:["psychic",0],678:["psychic",1],679:["steel",0],680:["steel",1],681:["steel",2],682:["fairy",0],683:["fairy",0],684:["fairy",0],685:["fairy",0],686:["dark",0],687:["dark",1],688:["rock",1],689:["rock",2],690:["poison",0],691:["poison",1],692:["water",0],693:["water",1],694:["electric",0],695:["electric",1],696:["rock",2],697:["rock",2],698:["rock",2],699:["rock",2],700:["fairy",2],701:["fighting",1],702:["electric",0],703:["rock",1],704:["dragon",2],705:["dragon",2],706:["dragon",2],707:["steel",1],708:["ghost",1],709:["ghost",1],710:["ghost",1],711:["ghost",1],712:["ice",0],713:["ice",1],714:["flying",0],715:["flying",2],716:["fairy",3],717:["dark",3],718:["dragon",3],719:["rock",3],720:["psychic",3],721:["fire",3]};
   const GEM_TIER_CN = ['普通', '少见', '稀有', '传说', '最高级'];
   const NAMES = '妙蛙种子,妙蛙草,妙蛙花,小火龙,火恐龙,喷火龙,杰尼龟,卡咪龟,水箭龟,绿毛虫,铁甲蛹,巴大蝶,独角虫,铁壳蛹,大针蜂,波波,比比鸟,大比鸟,小拉达,拉达,烈雀,大嘴雀,阿柏蛇,阿柏怪,皮卡丘,雷丘,穿山鼠,穿山王,尼多兰,尼多娜,尼多后,尼多朗,尼多力诺,尼多王,皮皮,皮可西,六尾,九尾,胖丁,胖可丁,超音蝠,大嘴蝠,走路草,臭臭花,霸王花,派拉斯,派拉斯特,毛球,摩鲁蛾,地鼠,三地鼠,喵喵,猫老大,可达鸭,哥达鸭,猴怪,火暴猴,卡蒂狗,风速狗,蚊香蝌蚪,蚊香君,蚊香泳士,凯西,勇基拉,胡地,腕力,豪力,怪力,喇叭芽,口呆花,大食花,玛瑙水母,毒刺水母,小拳石,隆隆石,隆隆岩,小火马,烈焰马,呆呆兽,呆壳兽,小磁怪,三合一磁怪,大葱鸭,嘟嘟,嘟嘟利,小海狮,白海狮,臭泥,臭臭泥,大舌贝,刺甲贝,鬼斯,鬼斯通,耿鬼,大岩蛇,催眠貘,引梦貘人,大钳蟹,巨钳蟹,霹雳电球,顽皮雷弹,蛋蛋,椰蛋树,卡拉卡拉,嘎啦嘎啦,飞腿郎,快拳郎,大舌头,瓦斯弹,双弹瓦斯,独角犀牛,钻角犀兽,吉利蛋,蔓藤怪,袋兽,墨海马,海刺龙,角金鱼,金鱼王,海星星,宝石海星,魔墙人偶,飞天螳螂,迷唇姐,电击兽,鸭嘴火兽,凯罗斯,肯泰罗,鲤鱼王,暴鲤龙,拉普拉斯,百变怪,伊布,水伊布,雷伊布,火伊布,多边兽,菊石兽,多刺菊石兽,化石盔,镰刀盔,化石翼龙,卡比兽,急冻鸟,闪电鸟,火焰鸟,迷你龙,哈克龙,快龙,超梦,梦幻,菊草叶,月桂叶,大竺葵,火球鼠,火岩鼠,火暴兽,小锯鳄,蓝鳄,大力鳄,尾立,大尾立,咕咕,猫头夜鹰,芭瓢虫,安瓢虫,圆丝蛛,阿利多斯,叉字蝠,灯笼鱼,电灯怪,皮丘,皮宝宝,宝宝丁,波克比,波克基古,天然雀,天然鸟,咩利羊,茸茸羊,电龙,美丽花,玛力露,玛力露丽,树才怪,蚊香蛙皇,毽子草,毽子花,毽子棉,长尾怪手,向日种子,向日花怪,蜻蜻蜓,乌波,沼王,太阳伊布,月亮伊布,黑暗鸦,呆呆王,梦妖,未知图腾,果然翁,麒麟奇,榛果球,佛烈托斯,土龙弟弟,天蝎,大钢蛇,布鲁,布鲁皇,千针鱼,巨钳螳螂,壶壶,赫拉克罗斯,狃拉,熊宝宝,圈圈熊,熔岩虫,熔岩蜗牛,小山猪,长毛猪,太阳珊瑚,铁炮鱼,章鱼桶,信使鸟,巨翅飞鱼,盔甲鸟,戴鲁比,黑鲁加,刺龙王,小小象,顿甲,多边兽２型,惊角鹿,图图犬,无畏小子,战舞郎,迷唇娃,电击怪,鸭嘴宝宝,大奶罐,幸福蛋,雷公,炎帝,水君,幼基拉斯,沙基拉斯,班基拉斯,洛奇亚,凤王,时拉比,木守宫,森林蜥蜴,蜥蜴王,火稚鸡,力壮鸡,火焰鸡,水跃鱼,沼跃鱼,巨沼怪,土狼犬,大狼犬,蛇纹熊,直冲熊,刺尾虫,甲壳茧,狩猎凤蝶,盾甲茧,毒粉蛾,莲叶童子,莲帽小童,乐天河童,橡实果,长鼻叶,狡猾天狗,傲骨燕,大王燕,长翅鸥,大嘴鸥,拉鲁拉丝,奇鲁莉安,沙奈朵,溜溜糖球,雨翅蛾,蘑蘑菇,斗笠菇,懒人獭,过动猿,请假王,土居忍士,铁面忍者,脱壳忍者,咕妞妞,吼爆弹,爆音怪,幕下力士,铁掌力士,露力丽,朝北鼻,向尾喵,优雅猫,勾魂眼,大嘴娃,可可多拉,可多拉,波士可多拉,玛沙那,恰雷姆,落雷兽,雷电兽,正电拍拍,負电拍拍,电萤虫,甜甜萤,毒蔷薇,溶食兽,吞食兽,利牙鱼,巨牙鲨,吼吼鲸,吼鲸王,呆火驼,喷火驼,煤炭龟,跳跳猪,噗噗猪,晃晃斑,大颚蚁,超音波幼虫,沙漠蜻蜓,刺球仙人掌,梦歌仙人掌,青绵鸟,七夕青鸟,猫鼬斩,饭匙蛇,月石,太阳岩,泥泥鳅,鲶鱼王,龙虾小兵,铁螯龙虾,天秤偶,念力土偶,触手百合,摇篮百合,太古羽虫,太古盔甲,丑丑鱼,美纳斯,飘浮泡泡,变隐龙,怨影娃娃,诅咒娃娃,夜巡灵,彷徨夜灵,热带龙,风铃铃,阿勃梭鲁,小果然,雪童子,冰鬼护,海豹球,海魔狮,帝牙海狮,珍珠贝,猎斑鱼,樱花鱼,古空棘鱼,爱心鱼,宝贝龙,甲壳龙,暴飞龙,铁哑铃,金属怪,巨金怪,雷吉洛克,雷吉艾斯,雷吉斯奇鲁,拉帝亚斯,拉帝欧斯,盖欧卡,固拉多,烈空坐,基拉祈,代欧奇希斯,草苗龟,树林龟,土台龟,小火焰猴,猛火猴,烈焰猴,波加曼,波皇子,帝王拿波,姆克儿,姆克鸟,姆克鹰,大牙狸,大尾狸,圆法师,音箱蟀,小猫怪,勒克猫,伦琴猫,含羞苞,罗丝雷朵,头盖龙,战槌龙,盾甲龙,护城龙,结草儿,结草贵妇,绅士蛾,三蜜蜂,蜂女王,帕奇利兹,泳圈鼬,浮潜鼬,樱花宝,樱花儿,无壳海兔,海兔兽,双尾怪手,飘飘球,随风球,卷卷耳,长耳兔,梦妖魔,乌鸦头头,魅力喵,东施喵,铃铛响,臭鼬噗,坦克臭鼬,铜镜怪,青铜钟,盆才怪,魔尼尼,小福蛋,聒噪鸟,花岩怪,圆陆鲨,尖牙陆鲨,烈咬陆鲨,小卡比兽,利欧路,路卡利欧,沙河马,河马兽,钳尾蝎,龙王蝎,不良蛙,毒骷蛙,尖牙笼,荧光鱼,霓虹鱼,小球飞鱼,雪笠怪,暴雪王,玛狃拉,自爆磁怪,大舌舔,超甲狂犀,巨蔓藤,电击魔兽,鸭嘴炎兽,波克基斯,远古巨蜓,叶伊布,冰伊布,天蝎王,象牙猪,多边兽乙型,艾路雷朵,大朝北鼻,黑夜魔灵,雪妖女,洛托姆,由克希,艾姆利多,亚克诺姆,帝牙卢卡,帕路奇亚,席多蓝恩,雷吉奇卡斯,骑拉帝纳,克雷色利亚,霏欧纳,玛纳霏,达克莱伊,谢米,阿尔宙斯,比克提尼,藤藤蛇,青藤蛇,君主蛇,暖暖猪,炒炒猪,炎武王,水水獭,双刃丸,大剑鬼,探探鼠,步哨鼠,小约克,哈约克,长毛狗,扒手猫,酷豹,花椰猴,花椰猿,爆香猴,爆香猿,冷水猴,冷水猿,食梦梦,梦梦蚀,豆豆鸽,咕咕鸽,高傲雉鸡,斑斑马,雷电斑马,石丸子,地幔岩,庞岩怪,滚滚蝙蝠,心蝙蝠,螺钉地鼠,龙头地鼠,差不多娃娃,搬运小匠,铁骨土人,修建老匠,圆蝌蚪,蓝蟾蜍,蟾蜍王,投摔鬼,打击鬼,虫宝包,宝包茧,保姆虫,百足蜈蚣,车轮球,蜈蚣王,木棉球,风妖精,百合根娃娃,裙儿小姐,野蛮鲈鱼,黑眼鳄,混混鳄,流氓鳄,火红不倒翁,达摩狒狒,沙铃仙人掌,石居蟹,岩殿居蟹,滑滑小子,头巾混混,象征鸟,哭哭面具,迭失棺,原盖海龟,肋骨海龟,始祖小鸟,始祖大鸟,破破袋,灰尘山,索罗亚,索罗亚克,泡沫栗鼠,奇诺栗鼠,哥德宝宝,哥德小童,哥德小姐,单卵细胞球,双卵细胞球,人造细胞卵,鸭宝宝,舞天鹅,迷你冰,多多冰,双倍多多冰,四季鹿,萌芽鹿,电飞鼠,盖盖虫,骑士蜗牛,哎呀球菇,败露球菇,轻飘飘,胖嘟嘟,保姆曼波,电电虫,电蜘蛛,种子铁球,坚果哑铃,齿轮儿,齿轮组,齿轮怪,麻麻小鱼,麻麻鳗,麻麻鳗鱼王,小灰怪,大宇怪,烛光灵,灯火幽灵,水晶灯火灵,牙牙,斧牙龙,双斧战龙,喷嚏熊,冻原熊,几何雪花,小嘴蜗,敏捷虫,泥巴鱼,功夫鼬,师父鼬,赤面龙,泥偶小人,泥偶巨人,驹刀小兵,劈斩司令,爆炸头水牛,毛头小鹰,勇士雄鹰,秃鹰丫头,秃鹰娜,熔蚁兽,铁蚁,单首龙,双首暴龙,三首恶龙,燃烧虫,火神蛾,勾帕路翁,代拉基翁,毕力吉翁,龙卷云,雷电云,莱希拉姆,捷克罗姆,土地云,酋雷姆,凯路迪欧,美洛耶塔,盖诺赛克特,哈力栗,胖胖哈力,布里卡隆,火狐狸,长尾火狐,妖火红狐,呱呱泡蛙,呱头蛙,甲贺忍蛙,掘掘兔,掘地兔,小箭雀,火箭雀,烈箭鹰,粉蝶虫,粉蝶蛹,彩粉蝶,小狮狮,火炎狮,花蓓蓓,花叶蒂,花洁夫人,坐骑小羊,坐骑山羊,顽皮熊猫,霸道熊猫,多丽米亚,妙喵,超能妙喵,独剑鞘,双剑鞘,坚盾剑怪,粉香香,芳香精,绵绵泡芙,胖甜妮,好啦鱿,乌贼王,龟脚脚,龟足巨铠,垃垃藻,毒藻龙,铁臂枪虾,钢炮臂虾,伞电蜥,光电伞蜥,宝宝暴龙,怪颚龙,冰雪龙,冰雪巨龙,仙子伊布,摔角鹰人,咚咚鼠,小碎钻,黏黏宝,黏美儿,黏美龙,钥圈儿,小木灵,朽木妖,南瓜精,南瓜怪人,冰宝,冰岩怪,嗡蝠,音波龙,哲尔尼亚斯,伊裴尔塔尔,基格尔德,蒂安希,胡帕,波尔凯尼恩'.split(',');
 
@@ -702,15 +739,17 @@ const STORY_BADGES = [
 
   // 金色（传说/幻兽）品质名单，随机等级时排除
   const LEGEND_IDS = [144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,638,639,640,641,642,643,644,645,646,647,648,649,716,717,718,719,720,721];
-  // 这些道具写“已找到”前，先看游戏要求的前置条件
+  // 这些道具写“已找到”前，先看游戏要求的前置条件；
+  // 统一走 monList 遍历（普通 mons、压缩数组 m / mz.m、寄养、地下、挂单等容器都算），不再只看 s.mons
   function ownId(s, id) {
-    const ms = (s.mons || []).filter(Boolean);
-    return ms.some(m => Number(m.id) === Number(id));
+    const want = Number(id);
+    return monList(s).some(t => Number(t.id) === want);
   }
   function teamHasId(s, id) {
-    const team = Array.isArray(s.team) ? s.team : [];
-    const ms = (s.mons || []).filter(Boolean);
-    return team.some(uid => ms.some(m => m.uid === uid && Number(m.id) === Number(id)));
+    const want = Number(id);
+    const team = new Set((Array.isArray(s.team) ? s.team : []).map(String));
+    if (!team.size) return false;
+    return monList(s).some(t => t.uid && team.has(String(t.uid)) && Number(t.id) === want);
   }
   function giftGuard(s, key) {
     if (key === 'gracidea') {
@@ -919,11 +958,13 @@ const STORY_BADGES = [
       if (patch.taste !== undefined) {
         if (patch.taste) m.taste = patch.taste; else delete m.taste;
       }
+      let triesApplied = false, triesIgnored = false;
       if (!legendOnly && patch.tries !== undefined) {
-        if (patch.tries != null) m.tries = patch.tries; else delete m.tries;
+        if (m.tries != null) { m.tries = patch.tries; triesApplied = true; }
+        else triesIgnored = true;
       }
-      if (!legendOnly && patch.tries !== undefined && patch.tries != null && !isLegendId(id)) delete m.tries;
       return { id: id, level: L, oldId: oldId, oldLv: oldLv, bumped: bumped, cut: cut, evolved: evolved, legendOnly: legendOnly,
+        triesApplied: triesApplied, triesIgnored: triesIgnored,
         at: m.caughtAt, reg: newReg, where: m.where, zone: zone, traded: traded, ot: m.ot,
         oldRank: oldRank, newRank: Number(m.rank) || 0, oldWins: oldWins, newWins: Number(m.wins) || 0,
         taste: m.taste };
@@ -965,11 +1006,14 @@ const STORY_BADGES = [
     if (patch.taste !== undefined) {
       if (patch.taste) e0.taste = patch.taste; else delete e0.taste;
     }
+    let triesApplied = false, triesIgnored = false;
     if (!legendOnly && patch.tries !== undefined) {
-      if (patch.tries != null) e0.tries = patch.tries; else delete e0.tries;
+      if (e0.tries != null) { e0.tries = patch.tries; triesApplied = true; }
+      else triesIgnored = true;
     }
     a[7] = e0;
     return { id: id, level: L, oldId: oldId, oldLv: oldLv, bumped: bumped, cut: cut, legendOnly: legendOnly,
+      triesApplied: triesApplied, triesIgnored: triesIgnored,
       at: a[4], reg: regionOfId(id), oldRank: oldRank, newRank: Number(e0.rank) || 0,
       oldWins: oldWins, newWins: Number(e0.wins) || 0, taste: e0.taste };
   }
@@ -993,19 +1037,16 @@ const STORY_BADGES = [
       s.seenShiny = s.seenShiny && typeof s.seenShiny === 'object' ? s.seenShiny : {};
       s.seenShiny[info.id] = true;
     }
-    // 段位提升：按升级需求扣宝石、记消耗，别留“凭空多出来几段”
+    // 段位提升：宝石不够先补足，再按升级需求扣宝石、记消耗，别留“凭空多出来几段”
     const oldR = Number(info.oldRank) || 0, newR = Number(info.newRank) || 0;
     if (newR > oldR) {
-      const need = rankGemCost(oldR, newR);
-      const paid = payGems(s, need);
-      if (paid > 0) {
-        s.under = s.under && typeof s.under === 'object' ? s.under : {};
-        s.under.gemsSpent = (Math.round(Number(s.under.gemsSpent) || 0) || 0) + paid;
-      }
-      info.gemNeed = need;
-      info.gemPaid = paid;
+      const r = rankUpWithGems(s, t, info.id, oldR, newR);
+      info.gemNeed = r.need;
+      info.gemPaid = r.paid;
+      info.gemTopUp = r.topUp;
     } else if (newR < oldR) {
       info.rankDown = true;
+      info.gemRefund = rankDownWithGems(s, t, info.id, oldR, newR);
     }
     // 胜场：单只和总表一起动
     const dw = (Number(info.newWins) || 0) - (Number(info.oldWins) || 0);
@@ -1188,7 +1229,7 @@ const STORY_BADGES = [
   <div class="pcx-badge" id="pcxBadge" title="存档工具">PC</div>
   <div class="pcx-panel" id="pcxPanel" style="display:none">
     <div class="pcx-head" id="pcxHead">
-      <div class="pcx-title">Poke<span>Catch</span> 存档工具 <i style="font-style:normal;font-size:10px;opacity:.55">v2.9.81</i></div>
+      <div class="pcx-title">Poke<span>Catch</span> 存档工具 <i style="font-style:normal;font-size:10px;opacity:.55">v2.9.83</i></div>
       <div class="pcx-x" id="pcxClose">收起</div>
     </div>
     <div class="pcx-tabs">
@@ -1346,7 +1387,7 @@ const STORY_BADGES = [
           </div>
           <div class="pcx-row">
             <label>尝试次数</label>
-            <input class="pcx-in" id="pcxMonTries" placeholder="传说才有，留空不改">
+            <input class="pcx-in" id="pcxMonTries" placeholder="留空不改">
           </div>
           <div class="pcx-btns" style="margin-top:8px">
             <button class="pcx-btn pri" id="pcxMonApply">应用</button>
@@ -1428,11 +1469,15 @@ const STORY_BADGES = [
     const st = stats(s);
     const el = root.querySelector('#pcxStat');
     if (!el) return;
-    el.innerHTML =
-      '<div>金钱</div><b>' + Number(st.money).toLocaleString() + '</b>' +
-      '<div>精灵总数</div><b>' + st.mons + '</b>' +
-      '<div>闪光</div><b>' + st.shiny + '</b>' +
-      '<div>图鉴已捕获</div><b>' + st.dex + '/' + DEX_MAX + '</b>';
+    el.textContent = '';
+    [['金钱', Number(st.money).toLocaleString()], ['精灵总数', st.mons], ['闪光', st.shiny], ['图鉴已捕获', st.dex + '/' + DEX_MAX]].forEach(([k, v]) => {
+      const d = document.createElement('div');
+      d.textContent = k;
+      const b = document.createElement('b');
+      b.textContent = String(v);
+      el.appendChild(d);
+      el.appendChild(b);
+    });
   }
 
   function withSave(fn) {
@@ -1522,29 +1567,51 @@ const STORY_BADGES = [
     return n;
   }
 
-  // 段位是宝石换来的：按拥有量从多到少扣，扣掉多少就记多少消耗，账才平
-  function payGems(s, need) {
-    need = Math.round(Number(need) || 0);
-    if (need <= 0) return 0;
-    s.under = s.under && typeof s.under === 'object' ? s.under : {};
-    const gems = s.under.gems && typeof s.under.gems === 'object' ? s.under.gems : (s.under.gems = {});
-    const keys = Object.keys(gems)
-      .filter(k => (Math.round(Number(gems[k]) || 0)) > 0)
-      .sort((x, y) => (Number(gems[y]) || 0) - (Number(gems[x]) || 0));
-    let left = need, paid = 0;
-    keys.forEach(k => {
-      if (!left) return;
-      const have = Math.round(Number(gems[k]) || 0);
-      const take = Math.min(have, left);
-      if (!take) return;
-      const rest = have - take;
-      if (rest > 0) gems[k] = rest; else delete gems[k];
-      left -= take;
-      paid += take;
-    });
-    return paid;
+  function gemInfo(id) {
+    const n = Number(id) || 0;
+    if (SPECIES_GEM[n]) return SPECIES_GEM[n];
+    const b = formBase(n);
+    if (SPECIES_GEM[b]) return SPECIES_GEM[b];
+    return null;
   }
-
+  function gemKeyOf(id) {
+    const info = gemInfo(id);
+    return info ? info[0] + ':' + info[1] : 'normal:0';
+  }
+  // 升段：只消耗这只精灵对应属性/稀有度档的宝石；不够就把差额补进同一把钥匙，再扣足并记满消耗
+  function rankUpWithGems(s, mon, id, oldR, newR) {
+    const need = rankGemCost(oldR, newR);
+    s.under = s.under && typeof s.under === 'object' ? s.under : {};
+    s.under.gems = s.under.gems && typeof s.under.gems === 'object' ? s.under.gems : {};
+    const key = gemKeyOf(id);
+    const cur = Math.max(0, Math.round(Number(s.under.gems[key]) || 0));
+    let topUp = 0;
+    if (cur < need) {
+      topUp = need - cur;
+      ledgerGem(s, key, cur + topUp);
+    }
+    const after = Math.max(0, Math.round(Number(s.under.gems[key]) || 0));
+    const paid = Math.min(after, need);
+    const rest = after - paid;
+    if (rest > 0) s.under.gems[key] = rest; else delete s.under.gems[key];
+    if (paid > 0) s.under.gemsSpent = (Math.round(Number(s.under.gemsSpent) || 0) || 0) + paid;
+    return { need: need, paid: paid, topUp: topUp, key: key };
+  }
+  // 降段：按该精灵对应钥匙退回宝石，最多退到已记录的累计消耗为止，避免凭空多出宝石
+  function rankDownWithGems(s, mon, id, oldR, newR) {
+    const back = rankGemCost(newR, oldR);
+    if (back <= 0) return 0;
+    s.under = s.under && typeof s.under === 'object' ? s.under : {};
+    s.under.gems = s.under.gems && typeof s.under.gems === 'object' ? s.under.gems : {};
+    const spent = Math.max(0, Math.round(Number(s.under.gemsSpent) || 0) || 0);
+    const refund = Math.min(back, spent);
+    if (refund <= 0) return 0;
+    const key = gemKeyOf(id);
+    const cur = Math.max(0, Math.round(Number(s.under.gems[key]) || 0));
+    s.under.gems[key] = cur + refund;
+    s.under.gemsSpent = spent - refund;
+    return refund;
+  }
 
   // ---------- 存档体检：找出明显不合法的地方并就地修好 ----------
   function scanSave(s) {
@@ -1640,26 +1707,58 @@ const STORY_BADGES = [
     });
     if (s.under.gems && typeof s.under.gems === 'object') {
       const gemTypes = new Set(GEM_TYPES.map(([k]) => k));
+      const unknownGems = [];
       Object.keys(s.under.gems).slice().forEach(k => {
         let kk = String(k);
-        let v = Number(s.under.gems[kk]);
         if (/^gem-/.test(kk)) {
+          const from = kk;
           const to = kk.slice(4);
-          s.under.gems[to] = (Math.round(Number(s.under.gems[to]) || 0) || 0) + (Math.round(v) || 0);
-          delete s.under.gems[kk];
-          bad('宝石键 ' + kk + ' 多了 gem- 前缀（游戏读不到），已并入 ' + to, true);
+          const rawOld = s.under.gems[from];
+          const nv = Number(rawOld);
+          if (typeof rawOld !== 'number' || !isN(nv) || nv < 0) {
+            delete s.under.gems[from];
+            bad('宝石键 ' + from + ' 数量不合法，已删', true);
+            return;
+          }
+          s.under.gems[to] = (Math.round(Number(s.under.gems[to]) || 0) || 0) + Math.round(nv);
+          delete s.under.gems[from];
+          bad('宝石键 ' + from + ' 多了 gem- 前缀（游戏读不到），已并入 ' + to, true);
           kk = to;
-          v = Number(s.under.gems[to]);
+        }
+        if (!Object.prototype.hasOwnProperty.call(s.under.gems, kk)) return;
+        const raw = s.under.gems[kk];
+        let v = raw;
+        if (typeof raw !== 'number') {
+          const nv = (typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : NaN;
+          if (isN(nv) && nv >= 0) {
+            v = nv;
+            s.under.gems[kk] = v;
+            bad('宝石 ' + kk + ' 数量类型不对，已转成数字', true);
+          } else {
+            delete s.under.gems[kk];
+            bad('宝石 ' + kk + ' 数量类型不对，已删', true);
+            return;
+          }
+        }
+        // 明确的非法值（非数字/负数）才修；不认识的宝石键保留并列出，不直接删
+        if (!isN(v) || v < 0) {
+          delete s.under.gems[kk];
+          bad('宝石 ' + kk + ' 数量不合法（' + String(raw) + '），已删', true);
+          return;
         }
         const parts = kk.split(':');
-        const tier = Number(parts[1]);
-        if (parts.length !== 2 || !gemTypes.has(parts[0]) || !(tier >= 0 && tier <= 4) || !isN(v) || v < 0) {
-          delete s.under.gems[kk];
-          bad('宝石 ' + kk + ' 键或数量不合法，已删', true);
-        } else if (v === 0) {
+        const knownKey = parts.length === 2 && gemTypes.has(parts[0]) && /^[0-4]$/.test(parts[1] || '');
+        if (!knownKey) {
+          unknownGems.push(kk);
+          return;
+        }
+        if (v === 0) {
           delete s.under.gems[kk];
         } else if (Math.round(v) !== v) { s.under.gems[kk] = Math.round(v); bad('宝石 ' + kk + ' 是小数，已取整', true); }
       });
+      if (unknownGems.length) {
+        bad('宝石里有 ' + unknownGems.length + ' 个不认识的键（' + unknownGems.slice(0, 6).join('、') + (unknownGems.length > 6 ? '…' : '') + '），已保留未删', false);
+      }
     }
     if (!Array.isArray(s.stats.geoIn)) s.stats.geoIn = [0, 0, 0, 0, 0];
     else if (s.stats.geoIn.length !== 5) {
@@ -1734,7 +1833,7 @@ const STORY_BADGES = [
           ex.rank = r0(ex.rank, 0, 5); bad('有精灵段位不合法（0-5 之外），已修正', true);
         }
         if (ex.wins != null && (!isN(Number(ex.wins)) || Number(ex.wins) < 0)) { ex.wins = 0; bad('有精灵胜场为负或非法，已清零', true); }
-        if (ex.tries != null && (!isN(Number(ex.tries)) || Number(ex.tries) < 0)) { delete ex.tries; bad('有传说尝试次数非法，已删', true); }
+        if (ex.tries != null && (!isN(Number(ex.tries)) || Number(ex.tries) < 0)) { delete ex.tries; bad('有精灵尝试次数非法，已删', true); }
 
         // 禁招：必须都是它这个等级真能学的招，且不能把能用的招全禁光
         if (Array.isArray(ex.ban)) {
@@ -1743,13 +1842,18 @@ const STORY_BADGES = [
           const own = new Set();
           if (d) d.learn.forEach(([L, mk]) => { if (L <= getLv() && MVD[mk]) own.add(MVD[mk].key); });
           const keysAll = new Set(Object.keys(MVD).map(i => MVD[i].key));
-          const kept = [];
+          const kept = [], unknownMoves = [];
           ex.ban.forEach(k => {
-            if (typeof k !== 'string' || (!own.has(k) && !keysAll.has(k))) { bad('有精灵禁招含不存在的招式“' + k + '”，已剔除', true); return; }
+            if (typeof k !== 'string') { bad('有精灵禁招含非字符串项，已剔除', true); return; }
+            if (!own.has(k) && !keysAll.has(k)) unknownMoves.push(k);
             kept.push(k);
           });
+          if (unknownMoves.length) {
+            bad('有精灵禁招含 ' + unknownMoves.length + ' 个不认识的招式（' + unknownMoves.slice(0, 4).join('、') + (unknownMoves.length > 4 ? '…' : '') + '），已保留未删', false);
+          }
           if (kept.length !== ex.ban.length) ex.ban = kept;
-          if (own.size && kept.length >= own.size && kept.every(k => own.has(k))) {
+          const allOwnBanned = own.size > 0 && Array.from(own).every(k => kept.indexOf(k) >= 0);
+          if (allOwnBanned) {
             let best = '', bp = -1;
             own.forEach(k => {
               const mv = Object.keys(MVD).map(i => MVD[i]).find(m => m.key === k);
@@ -1791,15 +1895,16 @@ const STORY_BADGES = [
       if (s.team.length > 6) { s.team = s.team.slice(0, 6); bad('队伍超过 6 只，已截断', true); }
     }
 
-    // 图鉴编号
+    // 图鉴编号：isDexId 不认的键列出来并保留，不再直接删
     [['dex', '图鉴'], ['seen', '遇见记录'], ['seenShiny', '闪光记录']].forEach(([k, cn]) => {
       if (!s[k] || typeof s[k] !== 'object') return;
-      let n = 0;
+      const unknown = [];
       Object.keys(s[k]).forEach(id => {
-        const num = Number(id);
-        if (!isDexId(num)) { delete s[k][id]; n++; }
+        if (!isDexId(Number(id))) unknown.push(id);
       });
-      if (n) bad(cn + '里有 ' + n + ' 个不存在的图鉴编号，已删', true);
+      if (unknown.length) {
+        bad(cn + '里有 ' + unknown.length + ' 个不认识的编号（' + unknown.slice(0, 6).join('、') + (unknown.length > 6 ? '…' : '') + '），已保留未删', false);
+      }
     });
 
     if (!list.length) bad('没发现明显不合法的地方', false);
@@ -1941,16 +2046,43 @@ const STORY_BADGES = [
       q('#pcxOwnSum').textContent = rows.length + ' 种 · 共 ' + rows.reduce((n, k) => n + Number(items[k]), 0) + ' 件';
       const stash = sv.link && sv.link.stash && sv.link.stash.items && typeof sv.link.stash.items === 'object' ? sv.link.stash.items : null;
       const sideShard = stash ? Math.round(Number(stash['event-shard']) || 0) : null;
-      q('#pcxOwnList').innerHTML = rows.length
-        ? rows.map(k => '<div>' + (ITEM_CN[k] || k) + ' <b>×' + Number(items[k]).toLocaleString() + '</b>' +
-            (k === 'event-shard' && sideShard !== null && sideShard !== Number(items[k])
-              ? '<em style="color:#c9a24a;font-style:normal"> （地下那份 ×' + sideShard.toLocaleString() + '）</em>' : '') +
-            '</div>').join('')
-        : '<div>背包是空的</div>';
+      const ownBox = q('#pcxOwnList');
+      ownBox.textContent = '';
+      const addOwnRow = (parent, name, num, extra) => {
+        const row = document.createElement('div');
+        row.appendChild(document.createTextNode(name + ' '));
+        const b = document.createElement('b');
+        b.textContent = '×' + Number(num).toLocaleString();
+        row.appendChild(b);
+        if (extra) row.appendChild(extra);
+        parent.appendChild(row);
+      };
+      if (rows.length) {
+        rows.forEach(k => {
+          let extra = null;
+          if (k === 'event-shard' && sideShard !== null && sideShard !== Number(items[k])) {
+            extra = document.createElement('em');
+            extra.style.color = '#c9a24a';
+            extra.style.fontStyle = 'normal';
+            extra.textContent = ' （地下那份 ×' + sideShard.toLocaleString() + '）';
+          }
+          addOwnRow(ownBox, ITEM_CN[k] || k, items[k], extra);
+        });
+      } else {
+        const empty = document.createElement('div');
+        empty.textContent = '背包是空的';
+        ownBox.appendChild(empty);
+      }
       if (stash) {
         const srows = Object.keys(stash).filter(k => Number(stash[k]) > 0).sort((a, b) => Number(stash[b]) - Number(stash[a]));
-        if (srows.length) q('#pcxOwnList').innerHTML += '<div style="margin-top:7px;color:#8f80b5">另一地区背包（跨区时留下的）</div>' +
-          srows.map(k => '<div>' + (ITEM_CN[k] || k) + ' <b>×' + Number(stash[k]).toLocaleString() + '</b></div>').join('');
+        if (srows.length) {
+          const title = document.createElement('div');
+          title.style.marginTop = '7px';
+          title.style.color = '#8f80b5';
+          title.textContent = '另一地区背包（跨区时留下的）';
+          ownBox.appendChild(title);
+          srows.forEach(k => addOwnRow(ownBox, ITEM_CN[k] || k, stash[k]));
+        }
       }
       log('已读取背包：' + rows.length + ' 种道具');
     };
@@ -2014,7 +2146,13 @@ const STORY_BADGES = [
     };
 
     const gemTypeSel = q('#pcxGemType');
-    gemTypeSel.innerHTML = GEM_TYPES.map(([k, n]) => `<option value="${k}">${n}宝石</option>`).join('');
+    gemTypeSel.textContent = '';
+    GEM_TYPES.forEach(([k, n]) => {
+      const o = document.createElement('option');
+      o.value = k;
+      o.textContent = n + '宝石';
+      gemTypeSel.appendChild(o);
+    });
     q('#pcxShardSet').onclick = () => {
       const n = Number(q('#pcxShard').value);
       if (!(n >= 0)) { log('碎片数量不对'); return; }
@@ -2079,7 +2217,7 @@ const STORY_BADGES = [
       const box = q('#pcxMonList');
       if (!box) return;
       const kw = String(q('#pcxMonFind').value || '').trim();
-      box.innerHTML = '';
+      box.textContent = '';
       if (!monAll.length) {
         const s0 = readSave();
         let msg = '点“刷新”读取精灵';
@@ -2178,13 +2316,17 @@ const STORY_BADGES = [
       }));
       const kw = String(q('#pcxKeepFind').value || '').trim();
       const shown = keepFam.filter(f => !kw || f.name.indexOf(kw) >= 0 || String(f.root) === kw);
-      box.innerHTML = '';
+      box.textContent = '';
       if (!shown.length) { box.textContent = keepFam.length ? '没找到这个家族' : '仓库里还没精灵'; }
       shown.forEach(f => {
         const row = document.createElement('div');
         row.className = 'pcx-sw';
         const b = document.createElement('b');
-        b.innerHTML = f.name + '家族 <span class="pcx-kf-n">' + f.n + ' 只</span>';
+        b.appendChild(document.createTextNode(f.name + '家族 '));
+        const sp = document.createElement('span');
+        sp.className = 'pcx-kf-n';
+        sp.textContent = f.n + ' 只';
+        b.appendChild(sp);
         row.appendChild(b);
         const tg = document.createElement('div');
         const forced = f.root === 132;
@@ -2347,17 +2489,25 @@ const STORY_BADGES = [
         if (info.cut) parts.push('等级压得太低，形态退回 ' + nameOf(info.cut));
         if (patch.rank != null) {
           parts.push('段位 ' + patch.rank);
-          if (info.gemNeed) parts.push('段位宝石消耗记 ' + info.gemPaid + ' 颗（按升级需求共 ' + info.gemNeed + '，宝石不够就只记实际扣的）');
+          if (info.gemNeed) parts.push('段位宝石消耗记 ' + info.gemPaid + ' 颗（按升级需求共 ' + info.gemNeed + ' 颗' +
+            (info.gemTopUp ? '，升段前宝石不够，已补足 ' + info.gemTopUp + ' 颗' : '') + '）');
+          if (info.gemRefund) parts.push('降段按规则退回 ' + info.gemRefund + ' 颗宝石，累计消耗同步扣回');
         }
         if (info.legendOnly) {
           if (patch.taste) parts.push('口味改成 ' + tasteText(patch.taste) + '（初始值，0 次喂食）');
-          parts.push('神兽只能改等级 / 段位 / 口味，闪光 / 胜场 / 尝试次数已忽略');
+          const ignored = [];
+          if (patch.shiny !== undefined) ignored.push('闪光');
+          if (wins != null) ignored.push('胜场');
+          if (tries !== undefined) ignored.push('尝试次数');
+          parts.push('神兽只能改等级 / 段位 / 口味' + (ignored.length ? '，' + ignored.join(' / ') + ' 写不了，已忽略' : ''));
         } else {
           if (patch.shiny !== undefined) parts.push('闪光 ' + (shiny ? '开' : '关'));
           if (wins != null) parts.push('胜场 ' + wins + '（总胜场同增同减）');
           if (patch.taste) parts.push('口味改成 ' + tasteText(patch.taste) + '（初始值，0 次喂食）');
-          if (tries !== undefined && isLegendId(info.id)) parts.push('尝试次数 ' + tries);
-          if (tries !== undefined && !isLegendId(info.id)) parts.push('（这只不是传说，尝试次数没写）');
+          if (tries !== undefined) {
+            if (info.triesApplied) parts.push('尝试次数 ' + tries);
+            else if (info.triesIgnored) parts.push('尝试次数未写入（这只原本没有尝试次数，只有神兽/团战/活动抓的才有）');
+          }
         }
         if (!parts.length) parts.push('物种 ' + nameOf(info.id) + '，等级 ' + info.level);
         log('已修改：' + parts.join('；'));
@@ -2651,6 +2801,5 @@ const STORY_BADGES = [
   }
 })();
 //（注：内容由AI生成）
-
 
 
