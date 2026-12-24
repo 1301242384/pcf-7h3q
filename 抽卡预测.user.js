@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.95
+// @version      2.0.96
 // @description  异色交换、培育屋生蛋解锁与挂单提示、我的交换成交预测
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -1856,7 +1856,7 @@
   }
 
   const CSS = `
-  .lf-b{position:fixed;right:14px;bottom:96px;z-index:2147482000;border:0;border-radius:14px;padding:11px 16px;cursor:move;touch-action:none;
+  .lf-b{position:fixed;right:14px;bottom:96px;z-index:2147482000;border:0;border-radius:14px;padding:11px 16px;cursor:move;touch-action:manipulation;
     background:linear-gradient(160deg,#2a3350,#161c2e);color:#f3d27a;font:700 14.5px/1 system-ui,-apple-system,"PingFang SC",sans-serif;
     box-shadow:0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(243,210,122,.28);letter-spacing:.5px}
   .lf-b:active{filter:brightness(1.16)}
@@ -2224,9 +2224,10 @@
     bplace();
 
     btn.addEventListener('pointerdown', e => {
+      bmoved = false;
+      if (e.pointerType === 'touch') return;
       const r = btn.getBoundingClientRect();
       bdrag = { x: e.clientX, y: e.clientY, tx: btx, ty: bty, ol: r.left - btx, ot: r.top - bty, w: r.width, h: r.height };
-      bmoved = false;
       try { btn.setPointerCapture(e.pointerId); } catch (_) {}
     });
     btn.addEventListener('pointermove', e => {
