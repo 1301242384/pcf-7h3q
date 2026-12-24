@@ -50,7 +50,6 @@
     { gem: 'galladite', name: '艾路雷朵石', at: '209号道路', team: '艾路雷朵 + 沙奈朵', ch: 51 }
   ];
 
-  // 天气推算：复刻游戏的 WEATHER.current / DAYTIME
   const WX_SLOT = 3600000, WX_CHANCE = 0.54;
   const WX_CLIM = {
     prairie: { rain: 2, sun: 2, storm: .5 },
@@ -1279,4 +1278,3 @@
   window.__pcxlf = { render, readSave, uo, F, goMap, autoTick, reopenMap, AUTO, spotInfo, spotRate, spotDry, spotAt, clearBlockers, restoreBlockers, fixNode, restTick, REST };
   setInterval(autoTick, 1500);
 })();
-
