@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.91
-// @description  异色交换、培育屋生蛋解锁与挂单提示
+// @version      2.0.94
+// @description  异色交换、培育屋生蛋解锁与挂单提示、我的交换成交预测
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -1227,6 +1227,8 @@
   Object.keys(EX_FORM_BASE).forEach(k => { const b = EX_FORM_BASE[k]; (EX_FORMS_BY_BASE[b] = EX_FORMS_BY_BASE[b] || []).push(Number(k)); });
   const EX_REGION_TOTAL = {};
   EX_POKE.forEach(p => { if (p[3] && p[2] <= 2 && !p[5] && !EX_QUEST_BASE.has(p[0])) EX_REGION_TOTAL[p[3]] = (EX_REGION_TOTAL[p[3]] || 0) + 1; });
+  // 游戏 WorldTrade.score(id) 的静态分值表（按 1..721 顺序），用于复算交换需求信号
+  const EX_TRADE_SCORE = [2.087553,3.190411,4.825005,1.217435,1.914801,2.945484,1.828764,2.830507,4.321473,0.3104491,0.3916435,0.8804019,0.4272236,0.538959,1.211562,0.3513336,0.5862092,0.9386626,0.3418154,0.6695799,0.2359204,0.4776038,0.338829,0.6324809,0.8127905,1.478263,0.2556039,0.4600869,0.4115996,0.655566,1.058185,0.5060719,0.8119395,1.310596,0.5444864,0.9770413,0.5258019,1.065672,0.3680696,0.7116011,0.3101327,0.6911528,0.472674,0.7001484,1.013295,0.3090667,0.52704,0.2548692,0.4512439,0.2128815,0.4096965,0.2563107,0.4666623,0.2680705,0.5026323,0.3364537,0.6023073,0.7682597,1.461888,0.596,0.91784,1.41848,0.7817168,1.2104,1.765167,0.4788921,0.7630871,1.110088,0.348384,0.5434791,0.7966381,0.3098893,0.5716763,0.5221622,0.814573,1.206195,0.4429097,0.6481605,0.7208029,1.345499,0.7951106,1.365144,0.5102302,0.3179295,0.5784266,0.371807,0.6520923,0.859722,1.587179,0.5509519,1.138032,0.698042,1.09435,1.576224,1.029605,0.2950338,0.5213463,0.2481756,0.4352618,0.2570645,0.4580421,1.047662,2.050193,0.3068052,0.4136279,5.14881,5.14881,0.695846,0.3437177,0.5944295,1.547152,2.143685,2.664501,0.5407,1.757408,0.6709188,1.200831,0.351854,0.5937537,0.4744023,0.8706677,0.7967434,1.872803,1.562133,2.031942,1.644712,1.762638,0.6053831,0.2848157,0.922803,2.190029,0.2462129,1.900839,3.684703,3.684703,3.684703,1.520356,1.667003,2.789295,1.994938,3.338008,4.757366,8.022859,4.464842,4.464842,4.464842,1.683922,2.569225,4.282041,5.234642,4.618802,1.204041,1.840137,2.782924,1.0506,1.6524,2.54184,1.157521,1.791576,2.735288,0.2594294,0.6009108,0.2933845,0.6073732,0.3591768,0.6343199,0.3416561,0.574584,0.9481199,0.377724,0.6318293,1.203832,1.72851,1.81057,3.790882,6.26656,0.3115933,0.5491832,0.8963014,1.355434,2.209543,1.013295,0.3222748,0.6497059,0.9369189,1.390667,0.3703764,0.6044543,0.9540896,0.8067514,0.2642932,0.7488306,0.5202652,0.6389426,1.569973,3.684703,3.684703,0.4187906,1.345499,0.5732863,0.580044,0.6247656,0.4133414,0.5670736,1.091128,0.9058457,0.7874515,1.63667,0.872609,1.570696,0.7572913,2.247363,1.303904,2.962851,0.811238,0.4635938,0.8428979,0.7113926,1.276149,0.5225443,1.128696,0.8332319,0.3374693,0.6479411,0.3550816,1.091903,0.8866686,1.19066,2.164836,1.719371,0.5351529,0.9730052,2.378683,0.4848384,0.3051734,2.376374,5.14881,2.066144,3.103835,2.528794,0.6252369,3.836881,4.464842,4.464842,4.464842,2.848879,3.215348,5.489619,5.234642,5.234642,4.618802,1.674721,2.62553,4.008526,1.488067,2.332905,3.561761,1.784906,2.798272,4.312563,0.26242,0.6011803,0.2775128,0.5827768,0.3122419,0.3939052,0.885486,0.3939052,0.8630687,0.4025945,0.7466298,1.229743,0.3938394,0.730393,1.203,0.3504421,0.6848096,0.3220609,0.6298079,0.8844,1.49008,3.239227,0.4136076,0.8376706,0.6285697,1.176171,1.562082,2.945641,5.232975,0.5932659,1.220433,0.6316275,0.2541433,0.4574579,0.7264262,0.3612181,0.8669234,1.330985,0.4336137,0.2328738,0.4299209,0.8066986,1.24728,1.203516,1.881861,2.706087,0.4055581,0.7126236,0.8465944,1.635793,0.4701909,0.5050198,0.4641542,0.4641542,0.8641912,0.2204872,0.4091424,0.9716659,1.758556,0.4211214,0.6316821,0.6533722,1.182496,0.4061667,0.2828006,0.4833319,0.3154882,0.4235721,0.5959221,1.063312,0.2836878,0.4526819,0.7871441,1.493035,0.6592393,0.5147485,0.5214866,0.5214866,0.3556926,0.6936006,0.3517251,0.6413273,0.2224492,0.4448984,1.475707,2.469212,1.83097,3.063651,1.678165,5.437254,2.069223,0.8042256,0.5527498,1.023056,0.5834581,1.079892,0.5421875,1.267198,2.493172,1.300963,0.7455877,1.431528,0.6035903,1.024022,1.544359,0.3023429,0.5100392,0.5100392,2.06497,0.4330856,2.923535,4.911539,8.185898,4.641896,5.384087,8.973479,4.464842,4.464842,4.464842,4.618802,4.618802,5.157662,5.157662,5.234642,4.618802,4.618802,1.039602,1.588825,2.402853,0.8383466,1.318565,2.02831,1.361962,2.108005,3.218394,0.2445277,0.4072135,0.677691,0.2160461,0.4251788,0.1440389,0.3421294,0.3681304,0.6097248,1.024886,3.534923,1.335175,5.415546,9.190954,1.670467,2.835021,0.3760973,0.8542782,0.8542782,0.2360772,0.5503307,0.4898947,0.3466426,0.6239566,1.608883,0.9683963,0.3472913,0.6090955,1.296181,0.7291009,1.252042,0.7247981,1.192811,0.7828323,0.6266349,0.4252314,0.7440178,1.820963,1.148597,2.006728,0.3571461,0.7142922,1.986855,1.789786,1.913724,0.4770643,3.263056,2.676245,4.389042,7.493487,5.794287,4.409801,8.123318,0.2922104,0.5578562,0.6867166,1.248576,0.5451025,1.068401,0.7344711,0.5192,0.86848,0.7767145,0.817129,1.450282,1.154599,1.832424,1.116968,2.758797,0.7979987,2.68714,2.153077,10.11933,0.8244203,3.684703,3.684703,1.120745,1.550911,2.306322,3.239227,0.728471,1.453701,1.431528,2.658831,4.464842,4.464842,4.464842,5.234642,5.234642,4.618802,5.157662,5.234642,4.464842,3.695042,4.618802,4.618802,4.618802,5.542563,4.618802,1.415908,2.278325,3.398179,1.496018,2.436372,3.590443,1.572878,2.530904,3.774907,0.2110558,0.4171455,0.3648441,0.5890574,0.928694,0.2188943,0.4169118,0.8086732,1.529314,0.7083928,1.339669,0.7357305,1.391369,0.4304242,0.861438,0.422519,0.5671662,0.9019738,0.5078482,0.8759346,0.712499,1.144959,1.763922,0.2791316,0.4407341,4.696398,8.728428,4.466529,1.154824,1.301676,1.89359,0.7952443,0.6692111,1.034895,0.5879867,0.609368,0.6657171,0.7310717,1.122259,0.3164619,0.5258137,0.8264525,0.6617858,1.361388,0.3933692,0.8092166,0.4512653,0.4479312,0.6461254,1.114612,0.7387833,1.350918,1.880853,0.4095432,0.7333973,0.9804974,1.64994,0.5745729,0.4058541,0.7763467,2.213561,3.703817,3.611672,6.128134,0.3724148,0.6438588,1.068631,1.981825,0.28,0.5264,0.3673333,0.5928,0.8689333,0.4292,0.65712,1.01528,0.6589557,1.226306,0.4788921,0.7442454,1.176033,0.4681356,0.7965292,0.8860074,1.439144,2.713815,0.5152974,0.9759101,0.4497752,0.7733448,1.344582,0.3644952,0.6471789,1.195443,2.299953,0.4419041,0.7777512,1.072354,1.147616,2.02815,3.00884,0.2772693,0.4817037,0.6948503,1.121867,1.839458,4.861415,7.474425,11.48509,0.3516032,0.6985952,0.936036,0.4732326,0.9216398,0.3898324,0.6961359,1.217243,0.8467003,1.198829,2.293207,1.027766,1.777431,1.015016,0.6581596,1.150839,0.5798073,0.9590326,0.5359718,0.4934881,3.816223,5.73595,9.559916,5.570275,10.21217,4.464842,4.464842,4.464842,4.464842,4.464842,5.234642,5.234642,4.618802,5.080682,4.464842,4.618802,4.618802,1.679767,2.6082,3.982067,2.002616,3.201576,4.876728,1.908955,2.954624,4.510969,0.3283125,0.7031707,0.4815845,0.7940947,1.210198,0.3097982,0.3959221,0.8912893,0.6685897,1.102358,0.9426667,1.385067,2.404267,0.7361977,1.3403,1.313285,2.241642,0.9832429,1.196327,1.884468,1.648059,2.726144,3.549666,1.565831,2.545738,1.700045,2.87163,1.097826,2.204801,0.7157541,1.403439,0.89179,1.652041,0.7481967,1.360358,0.330654,0.6603927,3.566947,6.160374,2.758811,4.764664,3.684703,0.9747892,0.8998664,2.383994,2.075919,3.753262,5.812573,1.809031,0.807195,1.485866,1.529369,2.706298,1.002383,2.033781,0.7383081,1.934669,5.234642,5.234642,4.618802,4.618802,4.618802,4.618802];
 
 
   function exBaseOf(id) {
@@ -1242,6 +1244,30 @@
   function exPopRank(name) {
     const i = EX_POPULAR.indexOf(name);
     return i < 0 ? 999 : i;
+  }
+
+  function exTradeScore(id) {
+    let b = exBaseOf(id);
+    if (b > 721 && id >= 20101 && id <= 20199) b = 201;
+    return EX_TRADE_SCORE[b - 1] || 1;
+  }
+
+  function exAvgIv(m) {
+    const v = m && m.ivs ? Object.values(m.ivs) : [];
+    return v.length ? v.reduce((s, x) => s + x, 0) / (31 * v.length) : 0.5;
+  }
+
+  function exTradeDemand(give, wantId) {
+    if (!give || wantId == null) return null;
+    const want = Number(wantId);
+    if (!(want > 0)) return null;
+    const lv = Math.min(100, Number(give.level) || 1);
+    const giveTe = exTradeScore(give.id) * (0.9 + 0.2 * lv / 100) * (0.9 + 0.2 * exAvgIv(give));
+    const wantTe = exTradeScore(want) * (0.9 + 0.2 * lv / 100) * (0.9 + 0.2 * 0.5);
+    const delay = Math.max(1, 8 * Math.pow(wantTe / giveTe, 2.5));
+    if (delay > 60) return { level: 0, delay: null, label: '没人想要' };
+    const level = delay <= 5 ? 3 : delay <= 20 ? 2 : 1;
+    return { level, delay, label: level === 3 ? '需求高' : level === 2 ? '有需求' : '需求低' };
   }
 
   function exParisDay() {
@@ -1507,7 +1533,7 @@
       const base = exBaseOf(m.id);
       const sp = EX_POKEMAP[base];
       if (!sp || sp.tier > 2 || sp.lm) return;
-      stock.push({ uid: m.uid, id: m.id, base, name: sp.name, tier: sp.tier, region: sp.region, level: Number(m.level) || 1, rank: Number(m.rank) || 0, quest: EX_QUEST_BASE.has(base) });
+      stock.push({ uid: m.uid, id: m.id, base, name: sp.name, tier: sp.tier, region: sp.region, level: Number(m.level) || 1, rank: Number(m.rank) || 0, quest: EX_QUEST_BASE.has(base), ivs: m.ivs });
     });
     stock.sort((a, b) => (Number(b.quest) - Number(a.quest)) || (b.level - a.level) || (a.base - b.base));
     const stockCounts = [0, 1, 2].map(t => stock.filter(x => x.tier === t).length);
@@ -1597,7 +1623,7 @@
     });
     const cardGot = Object.assign({}, planGot);
     const usedCurrency = new Set();
-    const swaps = activeWishes.concat(soonWishes).slice(0, 4).map((w, i) => {
+    const swapsRaw = activeWishes.concat(soonWishes).slice(0, 4).map(w => {
       const tier = w.tier;
       const nextNow = exNextThresholdFor(w.region, cardGot[w.region]);
       const needNow = exRegionNeedFor(w.region, cardGot[w.region]);
@@ -1611,12 +1637,15 @@
       });
       const cur = stock.find(s => s.tier === tier && !usedCurrency.has(s.uid)) || null;
       if (cur) usedCurrency.add(cur.uid);
-      return { ...w, rank: i + 1, cardCrosses, nextNow, needNow, currency: cur || null, fee: EX_TIERS[tier].shinyFee };
+      return { ...w, cardCrosses, nextNow, needNow, currency: cur || null, fee: EX_TIERS[tier].shinyFee, demand: cur ? exTradeDemand(cur, w.id) : null };
     });
+    const swapsKeep = [], swapsZero = [];
+    swapsRaw.forEach(w => { (w.demand && w.demand.level === 0 ? swapsZero : swapsKeep).push(w); });
+    const swaps = swapsKeep.concat(swapsZero).map((w, i) => ({ ...w, rank: i + 1 }));
     const got = regions.reduce((s, r) => s + r.got, 0);
     const total = regions.reduce((s, r) => s + r.total, 0);
-    const activeRegions = [...new Set(swaps.filter(w => w.active).map(w => w.regionName))];
-    const backup = swaps.find(w => !w.active && !activeRegions.includes(w.regionName));
+    const activeRegions = [...new Set(swapsRaw.filter(w => w.active).map(w => w.regionName))];
+    const backup = swapsRaw.find(w => !w.active && !activeRegions.includes(w.regionName));
     let tipOrder = activeRegions.length ? ('今日先清 ' + activeRegions.join(' / ') + (backup ? '；明日补 ' + backup.regionName : '')) : '今日先补可交易筹码';
     if (!swaps.length) {
       if (breedUnlock.length) { tipOrder = ''; }
@@ -2337,7 +2366,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeBuild);
   else safeBuild();
 
-  window.__pcxlf = { render, readSave, uo, F, sectionXp, sectionEx, exAnalyze, xpPaceTick, spotInfo, spotRate, dexCaught };
+  window.__pcxlf = { render, readSave, parseSaveData, exTierOf, exParisDay, uo, F, sectionXp, sectionEx, exAnalyze, xpPaceTick, spotInfo, spotRate, dexCaught };
 })();
 
 (function () {
@@ -3349,4 +3378,605 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     }, 200);
   });
   mo.observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+(function () {
+  'use strict';
+
+  const SKEY = 'gachamon-save-v1';
+  const MOOD_FALLBACK = [[0.15, 0.3, 0.6], [0.6, 1, 1], [0.2, 2, 1.6], [0.05, 3, 2.5]];
+  const GOLD_FALLBACK = ['2026-12-19T15'];
+  const STYLE_ID = 'lf-tp-pred-style';
+
+  function fnv(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+
+  function prng(seed) {
+    let m = seed | 0;
+    return function () {
+      m = (m + 1831565813) | 0;
+      let M = Math.imul(m ^ (m >>> 15), 1 | m);
+      M = (M + Math.imul(M ^ (M >>> 7), 61 | M)) ^ M;
+      return ((M ^ (M >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hrand(s) {
+    let h = 2166136261;
+    for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    h ^= h >>> 15;
+    h = Math.imul(h, 2246822507);
+    h ^= h >>> 13;
+    return (h >>> 0) / 4294967296;
+  }
+
+  function getCfg() {
+    try {
+      const P = window.__PCT__;
+      const C = P && P.CONFIG && P.CONFIG.WORLD_TRADE;
+      if (C && typeof C === 'object') return C;
+    } catch (e) {}
+    return null;
+  }
+
+  function moodIdx(cfg, minutes) {
+    const M = cfg && Array.isArray(cfg.SHINY_MOOD) && cfg.SHINY_MOOD.length ? cfg.SHINY_MOOD : MOOD_FALLBACK;
+    const G = cfg && Array.isArray(cfg.SHINY_GOLDEN) ? cfg.SHINY_GOLDEN : GOLD_FALLBACK;
+    const hour = Math.floor(minutes / 60);
+    try {
+      if (G.indexOf(new Date(hour * 3600000).toISOString().slice(0, 13)) >= 0) return M.length - 1;
+    } catch (e) {}
+    let u = prng(fnv('mood:' + hour))();
+    for (let i = 0; i < M.length; i++) {
+      if (u < M[i][0]) return i;
+      u -= M[i][0];
+    }
+    return 1;
+  }
+
+  function speedAt(cfg, f) {
+    const M = cfg && Array.isArray(cfg.SHINY_MOOD) && cfg.SHINY_MOOD.length ? cfg.SHINY_MOOD : MOOD_FALLBACK;
+    const idx = moodIdx(cfg, Math.floor(f / 60000));
+    if (idx < 0) return 1;
+    return +M[idx][2] || 1;
+  }
+
+  function num(v) {
+    const n = +v;
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function clockText(ready, now) {
+    const d1 = new Date(ready);
+    const d0 = new Date(now);
+    const day0 = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()).getTime();
+    const day1 = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate()).getTime();
+    const diff = Math.round((day1 - day0) / 86400000);
+    let pre = '';
+    if (diff === 1) pre = '明天 ';
+    else if (diff > 1) pre = (d1.getMonth() + 1) + '/' + d1.getDate() + ' ';
+    const hh = String(d1.getHours()).padStart(2, '0');
+    const mm = String(d1.getMinutes()).padStart(2, '0');
+    return pre + hh + ':' + mm + ' 成交';
+  }
+
+  function okView(ready, now, expires) {
+    if (!ready) return { s: 'unk', t: '无法判断', sub: '缺少成交时间' };
+    if (ready - now <= 0) return { s: 'ok', t: '必成', sub: '即将成交' };
+    return { s: 'ok', t: '必成', sub: clockText(ready, now) };
+  }
+
+  function failView(now, expires) {
+    if (expires && now >= expires) return { s: 'bad', t: '不会成交', sub: '已到期 · 自动退回' };
+    return { s: 'bad', t: '不会成交', sub: '到期自动退回' };
+  }
+
+  function okOut(ready, now, expires) { return { view: okView(ready, now, expires), settleAt: ready }; }
+  function failOut(now, expires) { return { view: failView(now, expires), settleAt: 0 }; }
+  function unkOut(t, sub) { return { view: { s: 'unk', t: t, sub: sub }, settleAt: 0 }; }
+
+  function parisDay(ms) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+    } catch (e) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+  }
+
+  function unwrapSave(raw) {
+    const api = window.__pcxlf;
+    if (api && typeof api.parseSaveData === 'function') {
+      const d = api.parseSaveData(raw);
+      if (d) return d;
+    }
+    let o = raw;
+    for (let n = 0; n < 6; n++) {
+      if (typeof o === 'string') {
+        try { o = JSON.parse(o); } catch (e) { return null; }
+        continue;
+      }
+      if (!o || typeof o !== 'object') return null;
+      if (o.__type && o.data) { o = o.data; continue; }
+      if (o.save) { o = o.save; continue; }
+      break;
+    }
+    return o && typeof o === 'object' ? o : null;
+  }
+
+  function predictShiny(c, now) {
+    const cfg = getCfg();
+    const expires = num(c.expires);
+    if (c.no === true) return failOut(now, expires);
+    const ready = num(c.ready);
+    if (ready > 0) return okOut(ready, now, expires);
+    const at = num(c.at);
+    if (!at || !expires) return unkOut('数据不足', '无法判断');
+    const tx = num(c.tx);
+    if (!tx) return failOut(now, expires);
+    const s = expires - 300000;
+    const tt = num(c.tt);
+    const pe = tt ? at + tt * 60000 : Infinity;
+    const tp = num(c.tp);
+    const tf = c.tf == null ? tp : num(c.tf);
+    const tr = c.tr == null ? 0 : num(c.tr);
+    const ta = c.ta == null ? 1 : num(c.ta);
+    const t0 = num(c.t0);
+    let f = at;
+    for (let O = 0; O < 1000; O++) {
+      const stepMin = (O === 0 && t0) ? t0 : tx;
+      const sp = speedAt(cfg, f) || 1;
+      f += stepMin * 60000 / sp;
+      if (c.sure && f > Math.min(pe, s)) {
+        const rd = Math.round(Math.min(pe, s));
+        if (rd > 0) return okOut(rd, now, expires);
+        return failOut(now, expires);
+      }
+      if (f > s) return failOut(now, expires);
+      const p = Math.max(tp, tf * Math.pow(tr, O)) * (f > pe ? ta : 1);
+      if (hrand(c.id + ':' + O) < p) return okOut(Math.round(f), now, expires);
+    }
+    return unkOut('计算异常', '请刷新页面');
+  }
+
+  function predictOfferBase(o, now) {
+    if (!o) return unkOut('数据不足', '无法判断');
+    const isWorld = !!o.world || /^world-/.test(String(o.id || '')) || o.ready != null;
+    if (!isWorld) return unkOut('真人交换', '无法预测');
+    const expires = num(o.expires);
+    if (o.no === true) return failOut(now, expires);
+    if (o.mon && o.mon.shiny) return predictShiny(o, now);
+    const ready = num(o.ready);
+    if (ready > 0) return okOut(ready, now, expires);
+    return failOut(now, expires);
+  }
+
+  function quotaContext(save, now) {
+    const today = parisDay(now);
+    const badges = save && save.adv && Array.isArray(save.adv.badges) ? save.adv.badges : [];
+    const bonus = ['Maître Johto', 'Maître Sinnoh', 'Maître Kalos'].filter(b => badges.includes(b)).length;
+    const caps = [2 + bonus, 2, 1];
+    let ns = [0, 0, 0];
+    if (save && save.worldDay && save.worldDay.d === today && Array.isArray(save.worldDay.ns)) {
+      ns = [0, 1, 2].map(i => Math.max(0, Math.floor(num(save.worldDay.ns[i]))));
+    }
+    return { today: today, caps: caps, ns: ns };
+  }
+
+  function tierOf(id) {
+    const api = window.__pcxlf;
+    let t = 0;
+    try { if (api && typeof api.exTierOf === 'function') t = num(api.exTierOf(id)); } catch (e) {}
+    return Math.max(0, Math.min(2, Math.floor(t)));
+  }
+
+  function applyQuota(entries, save, now) {
+    const qc = quotaContext(save, now);
+    const groups = new Map();
+    const wouts = save && Array.isArray(save.worldOuts) ? save.worldOuts : null;
+    entries.forEach((e, idx) => {
+      const o = e.o;
+      if (!o || !e.out || e.out.view.s !== 'ok') return;
+      if (!o.mon || !o.mon.shiny) return;
+      const isWorld = !!o.world || /^world-/.test(String(o.id || '')) || o.ready != null;
+      if (!isWorld) return;
+      const settle = num(e.out.settleAt) || now;
+      const sday = parisDay(settle);
+      if ((o.day || sday) !== sday) return;
+      const t = tierOf(o.mon.id);
+      const ns = sday === qc.today ? qc.ns : [0, 0, 0];
+      const left = Math.max(0, (qc.caps[t] || 0) - ns[t]);
+      if (left <= 0) {
+        e.out.view = { s: 'bad', t: '会退回', sub: '今日闪光额度不足' };
+        return;
+      }
+      const key = sday + '|' + t;
+      let g = groups.get(key);
+      if (!g) { g = { left: left, list: [] }; groups.set(key, g); }
+      let ord = 1e6 + idx;
+      if (wouts) {
+        const wi = wouts.indexOf(o);
+        if (wi >= 0) ord = wi;
+      }
+      g.list.push({ e: e, settle: settle, ord: ord });
+    });
+    for (const g of groups.values()) {
+      g.list.sort((a, b) => (a.settle - b.settle) || (a.ord - b.ord));
+      let left = g.left;
+      for (const item of g.list) {
+        if (left > 0) left--;
+        else item.e.out.view = { s: 'bad', t: '会退回', sub: '今日闪光额度不足' };
+      }
+    }
+  }
+
+  let lastRaw = null;
+  let lastSnap = { offers: [], save: null };
+  function readSnapshot() {
+    let raw = null;
+    try { raw = localStorage.getItem(SKEY); } catch (e) {}
+    if (raw === lastRaw) return lastSnap;
+    lastRaw = raw;
+    const out = [];
+    const seen = new Set();
+    const push = o => {
+      if (o && typeof o === 'object' && o.id && !seen.has(o.id)) { seen.add(o.id); out.push(o); }
+    };
+    const s = unwrapSave(raw);
+    if (s && typeof s === 'object') {
+      if (s.tradeOut && typeof s.tradeOut === 'object') push(s.tradeOut);
+      if (Array.isArray(s.worldOuts)) for (const o of s.worldOuts) push(o);
+    }
+    lastSnap = { offers: out, save: s && typeof s === 'object' ? s : null };
+    return lastSnap;
+  }
+
+  function predictAll(snap, now) {
+    const entries = [];
+    const map = new Map();
+    for (const o of snap.offers) {
+      const out = predictOfferBase(o, now);
+      const e = { o: o, out: out };
+      entries.push(e);
+      if (o && o.id && !map.has(o.id)) map.set(o.id, e);
+    }
+    applyQuota(entries, snap.save, now);
+    return { map: map, entries: entries };
+  }
+
+  function addStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    const st = document.createElement('style');
+    st.id = STYLE_ID;
+    st.textContent = `
+.ot-link.lf-tp-has-pred{position:relative}
+.lf-tp-pred{position:absolute;left:0;top:0;box-sizing:border-box;width:122px;padding:7px 8px;border-radius:10px;border:1px solid #4c5a78;background:#151c2b;color:#e9eefc;font:11px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;text-align:center;pointer-events:none;z-index:3;box-shadow:0 2px 10px rgba(0,0,0,.28)}
+.lf-tp-pred b{display:block;font-size:12px;line-height:1.35;letter-spacing:.2px}
+.lf-tp-pred small{display:block;font-size:10px;line-height:1.35;opacity:.85;margin-top:2px;white-space:nowrap}
+.lf-tp-pred.ok{border-color:#2f8f68;background:linear-gradient(180deg,rgba(31,92,68,.95),rgba(18,50,39,.95));color:#b7f5d8}
+.lf-tp-pred.ok b{color:#7ff0b7}
+.lf-tp-pred.bad{border-color:#8f3d4c;background:linear-gradient(180deg,rgba(84,30,42,.95),rgba(47,20,28,.95));color:#ffc0c8}
+.lf-tp-pred.bad b{color:#ff8d99}
+.lf-tp-pred.unk{border-color:#5b5f75;background:#1b1f2d;color:#b9c0d4}
+.lf-tp-pred.lf-tp-flow{position:static;transform:none;left:auto;top:auto;right:auto;flex:0 0 auto;width:122px;max-width:calc(100% - 16px);margin:6px auto 0}
+.ot-link.lf-tp-has-pred.lf-tp-flow-on{flex-wrap:wrap}
+@media (max-width:560px){
+.ot-link.lf-tp-has-pred{padding-bottom:6px}
+.lf-tp-pred,.lf-tp-pred.lf-tp-flow{position:static;transform:none;left:auto;top:auto;right:auto;flex:0 0 auto;width:94px;margin:0 8px 0 0;padding:5px 6px;display:block;text-align:center}
+.lf-tp-pred b{display:block;white-space:nowrap}
+.lf-tp-pred small{display:block;margin-top:1px;white-space:nowrap}
+}
+`;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  const FLOAT_SEL = '.lf-b,.pcx-ew-open,#pcxg-fab,.pcx-wrap';
+
+  function elementVisible(el) {
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity !== 0;
+  }
+
+  function rectIn(r, ox, oy) {
+    return { left: r.left - ox, top: r.top - oy, right: r.right - ox, bottom: r.bottom - oy };
+  }
+
+  function overlapArea(a, b) {
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return w > 0 && h > 0 ? w * h : 0;
+  }
+
+  function placeBadge(el, card) {
+    if (!el || !card) return;
+    if (window.innerWidth <= 560) {
+      el.classList.remove('lf-tp-flow');
+      card.classList.remove('lf-tp-flow-on');
+      el.style.left = '';
+      el.style.top = '';
+      return;
+    }
+    el.classList.remove('lf-tp-flow');
+    card.classList.remove('lf-tp-flow-on');
+    const cr = card.getBoundingClientRect();
+    if (cr.width <= 0 || cr.height <= 0) return;
+    const ox = cr.left + (card.clientLeft || 0);
+    const oy = cr.top + (card.clientTop || 0);
+    const W = card.clientWidth;
+    const H = card.clientHeight;
+    if (W <= 0 || H <= 0) return;
+    const bw = el.offsetWidth || 122;
+    const bh = el.offsetHeight || 48;
+    if (bw <= 0 || bh <= 0) return;
+    const inset = 6, gap = 4;
+    const obstacles = [];
+    for (const child of card.children) {
+      if (child === el || child.nodeType !== 1) continue;
+      if (!elementVisible(child)) continue;
+      const r = child.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) obstacles.push(rectIn(r, ox, oy));
+    }
+    const floats = [];
+    for (const f of document.querySelectorAll(FLOAT_SEL)) {
+      if (!elementVisible(f)) continue;
+      const r = f.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) floats.push(rectIn(r, ox, oy));
+    }
+    const inflate = (r, d) => ({ left: r.left - d, top: r.top - d, right: r.right + d, bottom: r.bottom + d });
+    const obs = obstacles.map(r => inflate(r, gap));
+    const flt = floats.map(r => inflate(r, gap));
+    let minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity;
+    for (const r of obstacles) {
+      if (r.left < minL) minL = r.left;
+      if (r.top < minT) minT = r.top;
+      if (r.right > maxR) maxR = r.right;
+      if (r.bottom > maxB) maxB = r.bottom;
+    }
+    const hasObs = obstacles.length > 0;
+    const uT = hasObs ? minT : H / 2;
+    const uB = hasObs ? maxB : H / 2;
+    const minX = Math.min(inset, Math.max(0, W - bw));
+    const maxX = Math.max(minX, W - bw - inset);
+    const minY = Math.min(inset, Math.max(0, H - bh));
+    const maxY = Math.max(minY, H - bh - inset);
+    const clampX = x => Math.max(minX, Math.min(maxX, Math.round(x)));
+    const clampY = y => Math.max(minY, Math.min(maxY, Math.round(y)));
+    const xR = clampX(W - inset - bw);
+    const xL = clampX(inset);
+    const yC = clampY((H - bh) / 2);
+    const raw = [
+      { x: xR, y: yC },
+      { x: xL, y: yC },
+      { x: xR, y: (uT + uB - bh) / 2 },
+      { x: xL, y: (uT + uB - bh) / 2 },
+      { x: xR, y: uT - gap - bh },
+      { x: xL, y: uT - gap - bh },
+      { x: xR, y: uB + gap },
+      { x: xL, y: uB + gap },
+      { x: maxR + gap, y: yC },
+      { x: minL - gap - bw, y: yC },
+      { x: xR, y: minY },
+      { x: xL, y: minY },
+      { x: xR, y: maxY },
+      { x: xL, y: maxY },
+      { x: (W - bw) / 2, y: yC }
+    ];
+    const cands = [];
+    for (const c of raw) {
+      const x = clampX(Number.isFinite(c.x) ? c.x : xR);
+      const y = clampY(Number.isFinite(c.y) ? c.y : yC);
+      if (!cands.some(o => o.x === x && o.y === y)) cands.push({ x: x, y: y });
+    }
+    let chosen = null;
+    for (const c of cands) {
+      const box = { left: c.x, top: c.y, right: c.x + bw, bottom: c.y + bh };
+      let co = 0;
+      for (const r of obs) co += overlapArea(box, r);
+      if (co > 0) continue;
+      let fo = 0;
+      for (const r of flt) fo += overlapArea(box, r);
+      if (fo === 0) { chosen = c; break; }
+    }
+    if (chosen) {
+      el.classList.remove('lf-tp-flow');
+      card.classList.remove('lf-tp-flow-on');
+      el.style.left = chosen.x + 'px';
+      el.style.top = chosen.y + 'px';
+    } else {
+      el.classList.add('lf-tp-flow');
+      card.classList.add('lf-tp-flow-on');
+      el.style.left = '';
+      el.style.top = '';
+    }
+  }
+
+  let pending = false;
+  let tickTimer = 0;
+  function scheduleTick(delay) {
+    if (tickTimer) clearTimeout(tickTimer);
+    tickTimer = setTimeout(function () {
+      tickTimer = 0;
+      apply();
+    }, Math.max(500, Math.min(30000, delay || 30000)));
+  }
+
+  function apply() {
+    if (!document.body) { scheduleTick(30000); return; }
+    addStyle();
+    const now = Date.now();
+    const snap = readSnapshot();
+    const res = predictAll(snap, now);
+    const cards = document.querySelectorAll('.ot-link');
+    for (const card of cards) {
+      const wd = card.querySelector('[data-wd]');
+      const id = wd ? wd.getAttribute('data-wd') : '';
+      const entry = id ? res.map.get(id) : null;
+      const old = card.querySelector('.lf-tp-pred');
+      if (!entry) {
+        if (old) old.remove();
+        card.classList.remove('lf-tp-has-pred', 'lf-tp-flow-on');
+        continue;
+      }
+      const p = entry.out.view;
+      let el = old;
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'lf-tp-pred';
+        el.innerHTML = '<b></b><small></small>';
+        card.appendChild(el);
+        card.classList.add('lf-tp-has-pred');
+      }
+      const sig = p.s + '|' + p.t + '|' + p.sub;
+      if (el.dataset.sig !== sig) {
+        const flow = el.classList.contains('lf-tp-flow');
+        el.dataset.sig = sig;
+        el.className = 'lf-tp-pred ' + p.s + (flow ? ' lf-tp-flow' : '');
+        el.querySelector('b').textContent = p.t;
+        el.querySelector('small').textContent = p.sub;
+      }
+      placeBadge(el, card);
+    }
+    watchFloats();
+    let next = 30000;
+    let best = Infinity;
+    for (const e of res.entries) {
+      const o = e.o;
+      if (!o) continue;
+      const ready = num(o.ready);
+      const expires = num(o.expires);
+      if (ready > now && ready - now < best) best = ready - now;
+      if (expires > now && expires - now < best) best = expires - now;
+      if (e.out && e.out.settleAt > now && e.out.settleAt - now < best) best = e.out.settleAt - now;
+    }
+    const hr = 3600000 - (now % 3600000);
+    if (hr > 0 && hr < best) best = hr;
+    if (best < next) next = Math.max(1000, Math.min(30000, best + 80));
+    scheduleTick(next);
+  }
+
+  let placePending = false;
+  function schedulePlace() {
+    if (placePending) return;
+    placePending = true;
+    requestAnimationFrame(function () {
+      placePending = false;
+      for (const el of document.querySelectorAll('.lf-tp-pred')) {
+        const card = el.closest ? el.closest('.ot-link') : null;
+        if (card) placeBadge(el, card);
+      }
+    });
+  }
+
+  const floatWatchers = new Map();
+  let floatRO = null;
+  function watchFloats() {
+    if (typeof ResizeObserver !== 'undefined' && !floatRO) {
+      floatRO = new ResizeObserver(function () { schedulePlace(); });
+    }
+    for (const f of document.querySelectorAll(FLOAT_SEL)) {
+      if (floatWatchers.has(f)) continue;
+      if (floatRO) { try { floatRO.observe(f); } catch (e) {} }
+      try {
+        const mo2 = new MutationObserver(function () { schedulePlace(); });
+        mo2.observe(f, { attributes: true, attributeFilter: ['style', 'class'] });
+        floatWatchers.set(f, mo2);
+      } catch (e) {
+        floatWatchers.set(f, null);
+      }
+    }
+    for (const [f, mo2] of floatWatchers) {
+      if (f.isConnected) continue;
+      if (mo2) { try { mo2.disconnect(); } catch (e) {} }
+      if (floatRO) { try { floatRO.unobserve(f); } catch (e) {} }
+      floatWatchers.delete(f);
+    }
+  }
+
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(function () {
+      pending = false;
+      apply();
+    });
+  }
+
+  function isOurNode(n) {
+    return !!(n && n.nodeType === 1 && n.classList && n.classList.contains('lf-tp-pred'));
+  }
+
+  function isOwnMutation(r) {
+    const nodes = [];
+    for (const n of r.addedNodes) nodes.push(n);
+    for (const n of r.removedNodes) nodes.push(n);
+    if (!nodes.length) return false;
+    for (const n of nodes) if (!isOurNode(n)) return false;
+    return true;
+  }
+
+  function touchesTradeNode(n) {
+    if (!n || n.nodeType !== 1) return false;
+    if (n.id === 'trade-root' || n.id === 'screen-trade') return true;
+    if (n.classList && (n.classList.contains('ot-link') || n.classList.contains('ot-linkbox') || n.classList.contains('ot-link-act'))) return true;
+    return !!(n.querySelector && n.querySelector('.ot-link,[data-wd],#trade-root,#ot-offers'));
+  }
+
+  function inTrade(el) {
+    return !!(el && el.closest && el.closest('#screen-trade, #trade-root'));
+  }
+
+  let mainMO = null;
+  let screenMO = null;
+
+  function start() {
+    addStyle();
+    apply();
+    mainMO = new MutationObserver(function (records) {
+      for (const r of records) {
+        if (r.type !== 'childList') continue;
+        if (isOwnMutation(r)) continue;
+        let hasEl = false;
+        for (const n of r.addedNodes) if (n.nodeType === 1) { hasEl = true; break; }
+        if (!hasEl) for (const n of r.removedNodes) if (n.nodeType === 1) { hasEl = true; break; }
+        if (!hasEl) continue;
+        if (inTrade(r.target) || touchesTradeNode(r.target)) { schedule(); return; }
+        for (const n of r.addedNodes) if (touchesTradeNode(n)) { schedule(); return; }
+        for (const n of r.removedNodes) if (touchesTradeNode(n)) { schedule(); return; }
+      }
+    });
+    if (document.body) mainMO.observe(document.body, { childList: true, subtree: true });
+    const screen = document.getElementById('screen-trade');
+    if (screen) {
+      screenMO = new MutationObserver(function () {
+        if (screen.classList.contains('active')) { schedule(); schedulePlace(); }
+      });
+      screenMO.observe(screen, { attributes: true, attributeFilter: ['class'] });
+    }
+    let enterTimer = 0;
+    document.addEventListener('click', function (e) {
+      const t = e.target && e.target.closest ? e.target.closest('[data-screen="trade"],[data-ot-tab]') : null;
+      if (!t) return;
+      clearTimeout(enterTimer);
+      enterTimer = setTimeout(function () { apply(); schedulePlace(); }, 250);
+    }, true);
+    window.addEventListener('resize', schedulePlace, { passive: true });
+    window.addEventListener('orientationchange', schedulePlace);
+    window.addEventListener('scroll', schedulePlace, { passive: true });
+    document.addEventListener('scroll', schedulePlace, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { schedule(); schedulePlace(); }
+    });
+    window.addEventListener('focus', function () { schedule(); schedulePlace(); });
+    watchFloats();
+    scheduleTick(30000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
 })();
