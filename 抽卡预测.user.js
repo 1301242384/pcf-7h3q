@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.94
+// @version      2.0.95
 // @description  异色交换、培育屋生蛋解锁与挂单提示、我的交换成交预测
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -1332,6 +1332,11 @@
 
   const EX_NO_EGG = new Set([137, 442, 479, 47901, 47902, 47903, 47904, 47905, 556, 707]);
   const EX_CASINO_REWARD = new Set([137, 233, 474, 556, 707]);
+  const EX_LOTTERY_PRIZE = new Set([23, 27, 30, 35, 63, 104, 123, 133, 137, 147, 202, 233, 311, 312, 352, 359, 371, 374, 417, 436, 441, 447, 474, 556, 561, 572, 633, 702, 704, 707]);
+  function exRankGroup(demand, special) {
+    const has = !!(demand && demand.level > 0);
+    return (has ? 0 : 2) + (special ? 1 : 0);
+  }
   const EX_LAYS_B = { 490: 489, 489: 489 };
   const EX_EVO_PARENT = {};
   Object.keys(EX_EVO_CHILDREN).forEach(k => {
@@ -1535,6 +1540,7 @@
     });
     stock.sort((a, b) => (Number(b.quest) - Number(a.quest)) || (b.level - a.level) || (a.base - b.base));
     const stockCounts = [0, 1, 2].map(t => stock.filter(x => x.tier === t).length);
+    const stockProbe = [0, 1, 2].map(t => stock.find(x => x.tier === t) || null);
     const missing = [];
     planMissing.forEach(id => {
       const p = EX_POKEMAP[id];
@@ -1562,15 +1568,21 @@
         });
         const r = regionMap[p.region];
         const crossBonus = crosses.reduce((s, c) => s + c.bonus, 0);
-        const casino = ev.ids.some(x => EX_CASINO_REWARD.has(x));
+        const pachinko = ev.ids.some(x => EX_CASINO_REWARD.has(x));
+        const lottery = ev.ids.some(x => EX_LOTTERY_PRIZE.has(x));
+        const special = pachinko || lottery;
+        const probe = stockProbe[p.tier];
+        const probeDemand = probe ? exTradeDemand(probe, id) : null;
+        const demandLv = probeDemand ? probeDemand.level : 0;
         rows.push({
           id, name: p.name, tier: p.tier, region: p.region, regionName: r.name, regionColor: r.color,
           gain: ev.gain, gainIds: ev.ids, gainNames: ev.ids.map(x => EX_POKEMAP[x].name),
           evoChain: ev.chain.map(x => EX_POKEMAP[x] ? EX_POKEMAP[x].name : '').filter(Boolean),
-          gainByRegion, crosses, crossBonus, casino, prio: ev.gain - (casino ? 1 : 0), needNow: exRegionNeedFor(p.region, gotState[p.region])
+          gainByRegion, crosses, crossBonus, casino: pachinko, lottery, special, demandLv,
+          prio: ev.gain - (special ? 1 : 0), needNow: exRegionNeedFor(p.region, gotState[p.region])
         });
       });
-      rows.sort((a, b) => (b.prio - a.prio) || (b.gain - a.gain) || (Number(a.casino) - Number(b.casino)) || (b.crossBonus - a.crossBonus) || (a.needNow - b.needNow) || (exPopRank(a.name) - exPopRank(b.name)) || (a.id - b.id));
+      rows.sort((a, b) => (b.prio - a.prio) || (b.demandLv - a.demandLv) || (Number(a.special) - Number(b.special)) || (b.gain - a.gain) || (b.crossBonus - a.crossBonus) || (a.needNow - b.needNow) || (exPopRank(a.name) - exPopRank(b.name)) || (a.id - b.id));
       return rows;
     }
 
@@ -1621,7 +1633,7 @@
     });
     const cardGot = Object.assign({}, planGot);
     const usedCurrency = new Set();
-    const swapsRaw = activeWishes.concat(soonWishes).slice(0, 4).map(w => {
+    const swapsAll = activeWishes.concat(soonWishes).slice(0, 4).map((w, orderIdx) => {
       const tier = w.tier;
       const nextNow = exNextThresholdFor(w.region, cardGot[w.region]);
       const needNow = exRegionNeedFor(w.region, cardGot[w.region]);
@@ -1635,11 +1647,12 @@
       });
       const cur = stock.find(s => s.tier === tier && !usedCurrency.has(s.uid)) || null;
       if (cur) usedCurrency.add(cur.uid);
-      return { ...w, cardCrosses, nextNow, needNow, currency: cur || null, fee: EX_TIERS[tier].shinyFee, demand: cur ? exTradeDemand(cur, w.id) : null };
+      const demand = cur ? exTradeDemand(cur, w.id) : null;
+      return { ...w, cardCrosses, nextNow, needNow, currency: cur || null, fee: EX_TIERS[tier].shinyFee, demand, rankGroup: exRankGroup(demand, w.special), orderIdx };
     });
-    const swapsKeep = [], swapsZero = [];
-    swapsRaw.forEach(w => { (w.demand && w.demand.level === 0 ? swapsZero : swapsKeep).push(w); });
-    const swaps = swapsKeep.concat(swapsZero).map((w, i) => ({ ...w, rank: i + 1 }));
+    swapsAll.sort((a, b) => (a.rankGroup - b.rankGroup) || ((b.demand ? b.demand.level : 0) - (a.demand ? a.demand.level : 0)) || (Number(b.active) - Number(a.active)) || (b.gain - a.gain) || (b.crossBonus - a.crossBonus) || (a.orderIdx - b.orderIdx));
+    const swapsRaw = swapsAll;
+    const swaps = swapsRaw.map((w, i) => ({ ...w, rank: i + 1 }));
     const got = regions.reduce((s, r) => s + r.got, 0);
     const total = regions.reduce((s, r) => s + r.total, 0);
     const activeRegions = [...new Set(swapsRaw.filter(w => w.active).map(w => w.regionName))];
@@ -1743,7 +1756,7 @@
       }
       return '<div class="lf-ex-rec ' + w.cls + '">' +
         '<div class="lf-ex-rh"><span class="lf-ex-rk">' + String(w.rank).padStart(2, '0') + '</span>' + exMonBox(w.id, w.name) +
-          '<div class="lf-ex-rt"><div class="lf-ex-rn"><b>' + esc(w.name) + '</b>' + exBadge(EX_TIERS[w.tier].name, 't' + w.tier) + exBadge(w.regionName, '') + exBadge('心愿', 'wish') + exBadge('图鉴 +' + w.gain, w.gain > 1 ? 'gain evo' : 'gain') + (w.casino ? exBadge('弹珠奖励', 'casino') : '') + '</div>' +
+          '<div class="lf-ex-rt"><div class="lf-ex-rn"><b>' + esc(w.name) + '</b>' + exBadge(EX_TIERS[w.tier].name, 't' + w.tier) + exBadge(w.regionName, '') + exBadge('心愿', 'wish') + exBadge('图鉴 +' + w.gain, w.gain > 1 ? 'gain evo' : 'gain') + (w.casino ? exBadge('弹珠奖励', 'casino') : (w.lottery ? exBadge('抽奖机', 'casino') : '')) + '</div>' +
           '<div class="lf-ex-rr">' + reason + '</div></div>' +
           '<span class="lf-ex-rem">' + esc(w.note) + '</span></div>' +
         '<div class="lf-ex-rf"><span class="lf-ex-give">' + (cur ? '交出 ' + exMonBox(cur.base, cur.name, 'mini') + '<b>' + esc(cur.name) + '</b> Lv.' + cur.level : '暂无可用筹码') + '</span>' +
@@ -1788,7 +1801,7 @@
       exRenderHero(a) +
       exRenderBreed(a) +
       '<div class="lf-ex-cap"><b>今日优先交换</b><span>今日可换 ' + activeN + '</span></div>' +
-      '<div class="lf-ex-shint">按进化链最大解锁数 + 阈值进度排序 · 弹珠台闪光奖励降序 · 可生蛋解锁的缺口移出交换 · 不交出已升段异色</div>' +
+      '<div class="lf-ex-shint">按交换需求信号优先 · 弹珠台/抽奖机奖励排后 · 按进化链最大解锁数 + 阈值进度排序 · 可生蛋解锁的缺口移出交换 · 不交出已升段异色</div>' +
       '<div class="lf-ex-recs">' + exRenderSwaps(a) + '</div>' +
       '<div class="lf-ex-cap"><b>地区异色图鉴</b><span>' + a.overall.got + ' / ' + a.overall.total + ' · ' + a.overall.pct.toFixed(1) + '%</span></div>' +
       exRenderRegions(a) +
