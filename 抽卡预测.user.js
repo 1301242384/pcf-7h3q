@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.0.96
+// @version      2.1.0
 // @description  异色交换、培育屋生蛋解锁与挂单提示、我的交换成交预测
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
@@ -1856,19 +1856,22 @@
   }
 
   const CSS = `
-  .lf-b{position:fixed;right:14px;bottom:96px;z-index:2147482000;border:0;border-radius:14px;padding:11px 16px;cursor:move;touch-action:manipulation;
+  .lf-b{position:fixed;right:14px;bottom:96px;z-index:2147482000;border:0;border-radius:14px;padding:11px 16px;cursor:move;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
     background:linear-gradient(160deg,#2a3350,#161c2e);color:#f3d27a;font:700 14.5px/1 system-ui,-apple-system,"PingFang SC",sans-serif;
     box-shadow:0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(243,210,122,.28);letter-spacing:.5px}
   .lf-b:active{filter:brightness(1.16)}
   .lf-wrap{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:2147482100;display:none;align-items:flex-end;justify-content:flex-end;
     padding:14px;pointer-events:none;color:#e9eefb;font:400 14px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}
   .lf-wrap.on{display:flex}
-  .lf-panel{pointer-events:auto;position:relative;width:430px;max-width:100%;width:min(430px,100%);max-height:64vh;max-height:min(64vh,640px);display:flex;flex-direction:column;touch-action:none;
+  .lf-panel{box-sizing:border-box;pointer-events:auto;position:relative;width:430px;max-width:100%;width:min(430px,100%);max-height:64vh;max-height:min(64vh,640px);display:flex;flex-direction:column;touch-action:none;
     border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.1);
     box-shadow:0 24px 64px rgba(0,0,0,.66);background:
     radial-gradient(120% 60% at 50% 0%,#1a2440 0%,#0b1020 55%,#070b14 100%)}
   .lf-top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px 24px;cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
-  .lf-top h1{font-size:22px;margin:0;letter-spacing:1px;color:#f3d27a}
+  .lf-grip{flex:none;width:12px;height:20px;opacity:.65;cursor:move;touch-action:none;
+    background:radial-gradient(circle,#c9d2e6 1.35px,transparent 1.7px) 0 0/6px 6px}
+  .lf-top h1{font-size:22px;margin:0;letter-spacing:1px;color:#f3d27a;cursor:move;touch-action:none}
   .lf-fa{margin-left:auto;padding:6px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.14);
     background:rgba(255,255,255,.045);color:#a9b8d4;font:600 11.5px/1 system-ui,-apple-system,"PingFang SC",sans-serif;
     letter-spacing:.3px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -1930,6 +1933,7 @@
   .lf-bt small{display:block;font-size:10.5px;color:#7e91ae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lf-rs{position:absolute;left:2px;top:2px;width:20px;height:20px;cursor:nwse-resize;touch-action:none;z-index:8;opacity:.8;
     background:repeating-linear-gradient(135deg,transparent 0 4px,rgba(255,255,255,.30) 4px 5.5px)}
+  @media (pointer:coarse){.lf-rs{width:28px;height:28px}}
   .lf-expw{padding:0 14px 8px}
   .lf-expb{display:block;width:100%;padding:8px 9px;border-radius:8px;border:1px solid rgba(243,210,122,.32);
     background:rgba(243,210,122,.08);color:#f3d27a;font:600 12.5px/1.2 system-ui,-apple-system,"PingFang SC",sans-serif;
@@ -2011,7 +2015,16 @@
   .lf-xw-sub b{color:#e9dfc8;font-weight:700}
   .lf-xw-sub b.g{color:#74e0a3}
   .lf-xw-sub b.y{color:#ffd76a}
-  .lf-foot{padding:8px 14px 12px;font-size:10px;color:#667792;text-align:center}
+  .lf-foot{padding:8px 14px 12px;font-size:10px;color:#667792;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none}
+  @media (max-width:520px){
+    .lf-wrap{padding:8px}
+    .lf-top{gap:6px;padding:10px 8px 8px 12px}
+    .lf-grip{width:10px;height:18px}
+    .lf-top h1{font-size:19px;letter-spacing:.5px}
+    .lf-tab{padding:7px 8px!important;font-size:11.5px!important}
+    .lf-fa{padding:6px 7px;font-size:11px}
+    .lf-x{margin-left:2px;width:30px;height:30px;flex:none}
+  }
   .lf-ex-hero{margin:0 10px 8px;padding:9px 12px;border:1px solid rgba(243,210,122,.22);border-radius:13px;background:linear-gradient(150deg,rgba(243,210,122,.08),rgba(12,18,34,.55))}
   .lf-ex-hero-top{display:flex;align-items:baseline;gap:7px}
   .lf-ex-hlab{font-size:11px;color:#8ea2c0}
@@ -2219,45 +2232,72 @@
     btn.textContent = BUTTON;
     (document.body || document.documentElement).appendChild(btn);
 
-    let btx = +pos.bx || 0, bty = +pos.by || 0, bdrag = null, bmoved = false;
+    let btx = +pos.bx || 0, bty = +pos.by || 0, bdrag = null, bmoved = false, btimer = 0;
     const bplace = () => { btn.style.transform = 'translate(' + btx + 'px,' + bty + 'px)'; };
-    bplace();
-
-    btn.addEventListener('pointerdown', e => {
-      bmoved = false;
-      if (e.pointerType === 'touch') return;
+    const clampBtn = () => {
+      if (!btn.isConnected || btn.style.display === 'none') return;
       const r = btn.getBoundingClientRect();
-      bdrag = { x: e.clientX, y: e.clientY, tx: btx, ty: bty, ol: r.left - btx, ot: r.top - bty, w: r.width, h: r.height };
+      if (!r.width && !r.height) return;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      const ol = r.left - btx, ot = r.top - bty;
+      btx = Math.max(8 - ol, Math.min(Math.max(8 - ol, vw - 8 - r.width - ol), btx));
+      bty = Math.max(8 - ot, Math.min(Math.max(8 - ot, vh - 8 - r.height - ot), bty));
+      bplace();
+    };
+    bplace();
+    clampBtn();
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+    btn.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      bmoved = false;
+      const r = btn.getBoundingClientRect();
+      bdrag = { x: e.clientX, y: e.clientY, tx: btx, ty: bty, ol: r.left - btx, ot: r.top - bty, w: r.width, h: r.height, pid: e.pointerId };
       try { btn.setPointerCapture(e.pointerId); } catch (_) {}
     });
     btn.addEventListener('pointermove', e => {
-      if (!bdrag) return;
-      const nx = bdrag.tx + e.clientX - bdrag.x, ny = bdrag.ty + e.clientY - bdrag.y;
-      if (Math.abs(nx - bdrag.tx) > 4 || Math.abs(ny - bdrag.ty) > 4) bmoved = true;
-      btx = Math.max(8 - bdrag.ol, Math.min(window.innerWidth - 8 - bdrag.w - bdrag.ol, nx));
-      bty = Math.max(8 - bdrag.ot, Math.min(window.innerHeight - 8 - bdrag.h - bdrag.ot, ny));
+      if (!bdrag || e.pointerId !== bdrag.pid) return;
+      const dx = e.clientX - bdrag.x, dy = e.clientY - bdrag.y;
+      if (!bmoved) {
+        if (Math.hypot(dx, dy) <= 5) return;
+        bmoved = true;
+      }
+      if (e.cancelable) e.preventDefault();
+      const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      const nx = bdrag.tx + dx, ny = bdrag.ty + dy;
+      btx = Math.max(8 - bdrag.ol, Math.min(Math.max(8 - bdrag.ol, vw - 8 - bdrag.w - bdrag.ol), nx));
+      bty = Math.max(8 - bdrag.ot, Math.min(Math.max(8 - bdrag.ot, vh - 8 - bdrag.h - bdrag.ot), ny));
       bplace();
     });
-    btn.addEventListener('pointerup', () => {
-      if (bdrag) { savePos('bx', Math.round(btx)); savePos('by', Math.round(bty)); }
-      bdrag = null;
+    btn.addEventListener('pointerup', e => {
+      if (bdrag && e.pointerId === bdrag.pid) {
+        if (bmoved) {
+          savePos('bx', Math.round(btx));
+          savePos('by', Math.round(bty));
+          clearTimeout(btimer);
+          btimer = setTimeout(() => { bmoved = false; }, 400);
+        }
+        bdrag = null;
+      }
     });
-    btn.addEventListener('pointercancel', () => { bdrag = null; });
-    btn.addEventListener('click', () => {
-      if (bmoved) { bmoved = false; return; }
+    btn.addEventListener('pointercancel', () => { bdrag = null; bmoved = false; });
+    btn.addEventListener('click', e => {
+      if (bmoved) { bmoved = false; e.preventDefault(); e.stopPropagation(); return; }
       panel.classList.add('on');
       btn.style.display = 'none';
+      clampPanel();
       render();
     });
 
     panel = document.createElement('div');
     panel.className = 'lf-wrap';
-    panel.innerHTML = '<div class="lf-panel"><div class="lf-top"><h1>抽卡预测</h1>' +
+    panel.innerHTML = '<div class="lf-panel"><div class="lf-top"><span class="lf-grip" title="按住拖动面板" aria-hidden="true"></span><h1>抽卡预测</h1>' +
       '<button class="lf-tab" type="button" aria-pressed="false">异色交换</button>' +
-      '<button class="lf-fa" type="button">全部收起</button><button class="lf-x" aria-label="关闭">×</button></div><div class="lf-body"></div>' +
-      '<div class="lf-foot">预测基于本地存档 · 拖左上角可调大小</div><div class="lf-rs" title="拖动调整大小"></div></div>';
+      '<button class="lf-fa" type="button">全部收起</button><button class="lf-x" type="button" aria-label="关闭">×</button></div><div class="lf-body"></div>' +
+      '<div class="lf-foot">预测基于本地存档 · 拖顶部移动 · 拖左上角调大小</div><div class="lf-rs" title="拖动调整大小"></div></div>';
     (document.body || document.documentElement).appendChild(panel);
-    panel.querySelector('.lf-x').onclick = () => { panel.classList.remove('on'); btn.style.display = ''; };
+    panel.querySelector('.lf-x').onclick = () => { panel.classList.remove('on'); btn.style.display = ''; clampBtn(); };
     panel.querySelector('.lf-tab').onclick = () => {
       lfView = lfView === 'ex' ? 'luck' : 'ex';
       syncView();
@@ -2306,26 +2346,62 @@
     });
 
     const card = panel.firstChild;
-    let tx = +pos.px || 0, ty = +pos.py || 0, dg = null;
+    let tx = +pos.px || 0, ty = +pos.py || 0, dg = null, suppressClick = false, suppressTimer = 0;
     const place = () => { card.style.transform = 'translate(' + tx + 'px,' + ty + 'px)'; };
+    const clampPanel = () => {
+      if (!panel.classList.contains('on')) return;
+      const r = card.getBoundingClientRect();
+      if (!r.width && !r.height) return;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      const ol = r.left - tx, ot = r.top - ty;
+      tx = Math.max(8 - ol, Math.min(Math.max(8 - ol, vw - 8 - r.width - ol), tx));
+      ty = Math.max(8 - ot, Math.min(Math.max(8 - ot, vh - 8 - r.height - ot), ty));
+      place();
+    };
     place();
 
+    card.addEventListener('click', e => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      clearTimeout(suppressTimer);
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
     card.addEventListener('pointerdown', e => {
-      if (e.target.closest('.lf-x') || e.target.closest('.lf-fa') || e.target.closest('.lf-tab') || e.target.closest('.lf-top h1') || e.target.closest('.lf-body')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest('button,.lf-body,.lf-rs')) return;
+      if (!e.target.closest('.lf-top,.lf-foot')) return;
       const r = card.getBoundingClientRect();
-      dg = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, ol: r.left - tx, ot: r.top - ty, w: r.width, h: r.height };
+      dg = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, ol: r.left - tx, ot: r.top - ty, w: r.width, h: r.height, moved: false, pid: e.pointerId };
       try { card.setPointerCapture(e.pointerId); } catch (_) {}
     });
     card.addEventListener('pointermove', e => {
-      if (!dg) return;
-      const nx = dg.tx + e.clientX - dg.x, ny = dg.ty + e.clientY - dg.y;
-      tx = Math.max(8 - dg.ol, Math.min(window.innerWidth - 8 - dg.w - dg.ol, nx));
-      ty = Math.max(8 - dg.ot, Math.min(window.innerHeight - 8 - dg.h - dg.ot, ny));
+      if (!dg || e.pointerId !== dg.pid) return;
+      const dx = e.clientX - dg.x, dy = e.clientY - dg.y;
+      if (!dg.moved) {
+        if (Math.hypot(dx, dy) <= 5) return;
+        dg.moved = true;
+      }
+      if (e.cancelable) e.preventDefault();
+      const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      const nx = dg.tx + dx, ny = dg.ty + dy;
+      tx = Math.max(8 - dg.ol, Math.min(Math.max(8 - dg.ol, vw - 8 - dg.w - dg.ol), nx));
+      ty = Math.max(8 - dg.ot, Math.min(Math.max(8 - dg.ot, vh - 8 - dg.h - dg.ot), ny));
       place();
     });
-    card.addEventListener('pointerup', () => {
-      if (dg) { savePos('px', Math.round(tx)); savePos('py', Math.round(ty)); }
-      dg = null;
+    card.addEventListener('pointerup', e => {
+      if (dg && e.pointerId === dg.pid) {
+        if (dg.moved) {
+          savePos('px', Math.round(tx));
+          savePos('py', Math.round(ty));
+          suppressClick = true;
+          clearTimeout(suppressTimer);
+          suppressTimer = setTimeout(() => { suppressClick = false; }, 180);
+        }
+        dg = null;
+      }
     });
     card.addEventListener('pointercancel', () => { dg = null; });
 
@@ -2357,17 +2433,19 @@
     });
     rsEl.addEventListener('pointercancel', () => { rz = null; });
 
-    window.addEventListener('resize', () => {
+    const relayout = () => {
+      if (btn && btn.style.display !== 'none') clampBtn();
+      if (!panel.classList.contains('on')) return;
       if (card.style.height) {
-        if (card.offsetWidth > window.innerWidth - 16) card.style.width = (window.innerWidth - 16) + 'px';
-        if (card.offsetHeight > window.innerHeight - 16) card.style.height = (window.innerHeight - 16) + 'px';
+        if (card.offsetWidth > window.innerWidth - 16) card.style.width = Math.max(240, window.innerWidth - 16) + 'px';
+        if (card.offsetHeight > window.innerHeight - 16) card.style.height = Math.max(160, window.innerHeight - 16) + 'px';
       }
-      const r = card.getBoundingClientRect();
-      tx = Math.max(8 - (r.left - tx), Math.min(window.innerWidth - 8 - r.width - (r.left - tx), tx));
-      ty = Math.max(8 - (r.top - ty), Math.min(window.innerHeight - 8 - r.height - (r.top - ty), ty));
-      place();
-      if (panel.classList.contains('on')) render();
-    });
+      clampPanel();
+      render();
+    };
+    window.addEventListener('resize', relayout);
+    window.addEventListener('orientationchange', () => { setTimeout(relayout, 80); setTimeout(relayout, 320); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
     xpPaceLoop();
     setInterval(panelAutoRefresh, 1000);
     syncView();
@@ -2638,14 +2716,14 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       "outline:1px solid rgba(150,214,255,.95);outline-offset:-1px;border-radius:8px}",
       "#dex-regions .dex-cell.pcx-gap .nm{color:#bfe0ff}",
       "#dex-regions .dex-cell.pcx-gap:hover{outline-color:rgba(170,220,255,.98);background:rgba(122,190,255,.16)!important}",
-      ".pcx-eggwin{position:fixed;z-index:2147483000;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(36,28,49,.97),rgba(22,18,34,.97));",
+      ".pcx-eggwin{box-sizing:border-box;position:fixed;z-index:2147483000;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(36,28,49,.97),rgba(22,18,34,.97));",
       "border:1px solid rgba(228,156,86,.42);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.55);overflow:hidden;",
       "font:12px/1.5 system-ui,sans-serif;color:#e9e1f2;backdrop-filter:blur(6px)}",
       ".pcx-eggwin.pcxh-collapsed{height:auto!important;min-height:0!important}",
       ".pcx-eggwin.pcxh-collapsed .pcxh-body{display:none}",
       ".pcxh-head{display:flex;align-items:center;gap:6px;padding:7px 8px 6px 11px;flex:0 0 auto;",
       "background:linear-gradient(180deg,rgba(64,44,64,.96),rgba(40,29,50,.9));border-bottom:1px solid rgba(255,190,120,.14);",
-      "cursor:move;touch-action:none;user-select:none}",
+      "cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}",
       ".pcxh-title{font-weight:800;color:#fff3e0;font-size:14px;letter-spacing:.3px;white-space:nowrap}",
       ".pcxh-tabs{display:flex;gap:4px;margin-left:4px}",
       ".pcxh-tab{border:0;border-radius:999px;padding:2px 10px;font:700 11px/1.7 system-ui,sans-serif;color:#c9bedc;background:rgba(255,255,255,.07);cursor:pointer}",
@@ -2692,6 +2770,22 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       ".pcxh-plan-note{color:#8fa899;font-size:9.5px;margin-top:1px}",
       ".pcxh-tag.pcxh-tfed{background:rgba(143,240,164,.15);color:#9df2af;border-color:rgba(143,240,164,.4)}",
       ".pcxh-row.pcxh-frow{background:rgba(143,240,164,.07);border-color:rgba(143,240,164,.26)}",
+      ".pcxh-row.pcxh-nrow.pcxh-frow{background:linear-gradient(90deg,rgba(255,196,80,.15),rgba(143,240,164,.1));border-color:rgba(255,205,120,.52)}",
+      ".pcxh-nextline.pcxh-bestline{background:linear-gradient(90deg,rgba(143,240,164,.17),rgba(255,196,80,.12));border-color:rgba(143,240,164,.5)}",
+      ".pcxh-nextline.pcxh-bestline b{color:#9df2af}",
+      ".pcxh-nextline.pcxh-bestline .pcxh-nl-tag{background:rgba(143,240,164,.16);color:#9df2af;border-color:rgba(143,240,164,.42)}",
+      ".pcxh-nextline.pcxh-dimline{background:rgba(255,255,255,.025);border-color:rgba(255,255,255,.09);color:#b9acc9}",
+      ".pcxh-nextline.pcxh-dimline b{color:#d9c9ea}",
+      ".pcxh-nextline.pcxh-dimline .pcxh-nl-tag{background:rgba(176,160,214,.1);color:#b3a4cf;border-color:rgba(176,160,214,.22)}",
+      ".pcxh-incub{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 1px 6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);font-size:10px;color:#c8bad8;line-height:1.4}",
+      ".pcxh-incub b{color:#ffd76a}",
+      ".pcxh-incub.pcxh-incub-sh{background:rgba(120,220,255,.09);border-color:rgba(120,220,255,.3);color:#c9edff}",
+      ".pcxh-warn{margin:0 1px 6px;padding:7px 9px;border-radius:9px;background:rgba(255,120,100,.1);border:1px solid rgba(255,120,100,.35);font-size:10.5px;color:#ffd3c7;line-height:1.55}",
+      ".pcxh-warn b{color:#ffb4a2}",
+      ".pcxh-plan.pcxh-plan-smart{background:linear-gradient(160deg,rgba(143,240,164,.09),rgba(255,196,80,.045));border-color:rgba(143,240,164,.34)}",
+      ".pcxh-plan-row.pcxh-plan-main{font-size:10.5px}",
+      ".pcxh-plan-more{display:flex;align-items:center;gap:5px;font-size:10px;color:#dcefe0;margin-top:2px}",
+      ".pcxh-plan-more span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".pcxh-empty{color:#9b8cb0;font-size:11.5px;padding:10px 4px;line-height:1.6}",
       ".pcxh-stat{margin:7px 1px 2px;color:#cbbcdd;font-size:10.5px;line-height:1.65;display:flex;flex-wrap:wrap;gap:2px 5px;align-items:center}",
       ".pcxh-stat b{color:#ffd9a0}",
@@ -2728,10 +2822,13 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       ".pcxh-btn:hover{background:rgba(240,168,90,.25)}",
       ".pcxh-grip{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;",
       "background:linear-gradient(135deg,transparent 46%,rgba(230,170,110,.55) 46%,rgba(230,170,110,.55) 54%,transparent 54%);touch-action:none}",
-      ".pcx-ew-open{position:fixed;right:14px;bottom:152px;z-index:2147482000;width:40px;height:40px;border-radius:50%;",
+      "@media (pointer:coarse){.pcxh-grip{width:28px;height:28px}.pcxh-tab{padding:5px 10px}.pcxh-hbtn{width:26px;height:26px;line-height:26px}.pcxh-foot{padding-right:32px}.pcxh-btn{padding:4px 10px}}",
+      "@media (max-width:520px){.pcxh-head{gap:4px;padding:7px 6px 6px 8px}.pcxh-title{font-size:12.5px}.pcxh-tabs{gap:3px;margin-left:2px}",
+      ".pcxh-tab{padding:4px 8px!important;font-size:10.5px!important}.pcxh-hbtns{gap:3px}.pcxh-hbtn{width:26px!important;height:26px!important;font-size:12px;line-height:26px!important}.pcxh-foot{padding-right:30px}}",
+      ".pcx-ew-open{box-sizing:border-box;position:fixed;right:14px;bottom:152px;z-index:2147482000;width:40px;height:40px;border-radius:50%;",
       "display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;",
       "background:rgba(30,24,42,.94);border:1px solid rgba(228,156,86,.5);box-shadow:0 4px 12px rgba(0,0,0,.5);",
-      "touch-action:none;user-select:none}",
+      "touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}",
     ].join("");
     document.head.appendChild(st);
   }
@@ -2905,7 +3002,53 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
 
   let eggWin = null, eggBtn = null, ewOpen = false, ewSig = "";
   let hmTab = "pred", hmCollapsed = false;
+  const HM_EDGE = 4;
 
+  function hmViewport() {
+    return {
+      w: Math.max(160, window.innerWidth || document.documentElement.clientWidth || 0),
+      h: Math.max(160, window.innerHeight || document.documentElement.clientHeight || 0)
+    };
+  }
+  function hmApplyBounds() {
+    if (!eggWin || !eggWin.isConnected || eggWin.style.display === "none") return;
+    const vp = hmViewport(), vw = vp.w, vh = vp.h;
+    const st = hmState();
+    let prefW = +eggWin.dataset.pw || +st.w || 322;
+    let prefH = +eggWin.dataset.ph || +st.h || 644;
+    if (!isFinite(prefW) || prefW <= 0) prefW = 322;
+    if (!isFinite(prefH) || prefH <= 0) prefH = 644;
+    const maxW = Math.max(140, vw - HM_EDGE * 2);
+    const minW = Math.min(vw <= 560 ? 280 : 230, maxW);
+    const w = Math.round(hmClamp(prefW, minW, maxW));
+    eggWin.style.width = w + "px";
+    let h;
+    if (hmCollapsed) {
+      h = eggWin.offsetHeight || 42;
+    } else {
+      const maxH = Math.max(120, vh - HM_EDGE * 2);
+      const minH = Math.min(180, maxH);
+      h = Math.round(hmClamp(prefH, minH, maxH));
+      eggWin.style.height = h + "px";
+    }
+    const rawLeft = parseFloat(eggWin.style.left), rawTop = parseFloat(eggWin.style.top);
+    let left = Number.isFinite(rawLeft) ? rawLeft : vw - w - 12;
+    let top = Number.isFinite(rawTop) ? rawTop : 88;
+    left = Math.round(hmClamp(left, HM_EDGE, Math.max(HM_EDGE, vw - w - HM_EDGE)));
+    top = Math.round(hmClamp(top, HM_EDGE, Math.max(HM_EDGE, vh - h - HM_EDGE)));
+    eggWin.style.left = left + "px";
+    eggWin.style.top = top + "px";
+  }
+  function hmApplyEggBtnBounds() {
+    if (!eggBtn || !eggBtn.isConnected || eggBtn.style.display === "none") return;
+    if (!eggBtn.style.left || eggBtn.style.left === "auto") return;
+    const vp = hmViewport(), r = eggBtn.getBoundingClientRect();
+    if (!r.width && !r.height) return;
+    const l = hmClamp(parseFloat(eggBtn.style.left) || 0, 2, Math.max(2, vp.w - r.width - 2));
+    const t = hmClamp(parseFloat(eggBtn.style.top) || 0, 2, Math.max(2, vp.h - r.height - 2));
+    eggBtn.style.left = Math.round(l) + "px";
+    eggBtn.style.top = Math.round(t) + "px";
+  }
   function hmState() {
     try { return JSON.parse(localStorage.getItem(HM_KEY) || "{}") || {}; } catch (e) { return {}; }
   }
@@ -3014,20 +3157,24 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     let eggId = hmEggBase(mon.id);
     if (eggId === 172 && (sp === 25 || sp === 26) && hroll(seed, k, 2) < 0.01) eggId = 17201;
     const shinyParent = !!mon.shiny;
-    const rate = (shinyParent ? 1 / 16 : 1 / 512) * (useBx ? 2 : 1);
-    const shiny = hroll(seed, k, 0) < rate;
-    return { k: k, slot: pick.slot, parentName: hmMonName(mon), eggName: nm(eggId), shinyParent: shinyParent, shiny: shiny, rate: rate, bx: useBx };
+    const baseRate = shinyParent ? 1 / 16 : 1 / 512;
+    const rate = baseRate * (useBx ? 2 : 1);
+    const roll = hroll(seed, k, 0);
+    const shiny = roll < rate;
+    const flip = !shiny && roll >= baseRate && roll < baseRate * 2;
+    return { k: k, slot: pick.slot, parentName: hmMonName(mon), eggName: nm(eggId), shinyParent: shinyParent, shiny: shiny, rate: rate, baseRate: baseRate, roll: roll, flip: flip, bx: useBx };
   }
 
-  function hmScanNext(seed, cands, laid, bxStart) {
-    let b = bxStart;
+  function hmScanNext(seed, cands, laid, mode, stock) {
+    let b = stock || 0;
     for (let i = 0; i < 20000; i++) {
       const k = laid + i;
       const pick = cands[Math.floor(hroll(seed, k, 1) * cands.length)] || cands[0];
       let useBx = false;
-      if (b > 0) { useBx = true; b--; }
-      const rate = (pick.mon.shiny ? 1 / 16 : 1 / 512) * (useBx ? 2 : 1);
-      if (hroll(seed, k, 0) < rate) { const r = hmMakeRow(seed, pick, k, useBx); r.idx = i + 1; return r; }
+      if (mode === "always") useBx = true;
+      else if (mode === "stock" && b > 0) { useBx = true; b--; }
+      const r = hmMakeRow(seed, pick, k, useBx);
+      if (r.shiny) { r.idx = i + 1; return r; }
     }
     return null;
   }
@@ -3036,17 +3183,28 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     const o = s.o || {}, p = o.pension || {};
     const raw = Array.isArray(p.mons) ? p.mons : [];
     const cands = [];
+    let hasDitto = false;
     raw.forEach((it, i) => {
       const mon = it && it.mon ? it.mon : it;
-      if (!mon || !hmBreedable(mon)) return;
+      if (!mon) return;
+      if (hmSpId(mon.id) === 132) { hasDitto = true; return; }
+      if (!hmBreedable(mon)) return;
       cands.push({ mon: mon, slot: i + 1 });
     });
     const statsH = +((o.stats || {}).hatched) || 0;
     const laid = Number.isFinite(+p.laid) ? Math.floor(+p.laid) : (statsH + (Array.isArray(p.eggs) ? p.eggs.length : 0));
-    const bx0 = +p.bx || 0;
-    let bx = bx0;
-    const rows = [];
-    if (cands.length) {
+    const bx0 = Math.min(4, Math.max(0, Math.floor(+p.bx || 0)));
+    const bagBx = Math.max(0, Math.floor(+(((o.items || {})["belue-berry"]) || 0)));
+    const canLay = hasDitto && cands.length > 0;
+    const eggsRaw = Array.isArray(p.eggs) ? p.eggs : [];
+    const eggs = eggsRaw.map(g => {
+      const rate = hmEggRate(g);
+      return { k: Number.isInteger(g.k) ? g.k : null, id: +g.id || 0, rate: rate, shiny: hmEggShiny(s, g, rate), bx: !!g.bx };
+    });
+    const curShiny = eggs.filter(e => e.shiny);
+    let rows = [], nextNo = null, nextStock = null, nextAlways = null, best = null, bestMode = "none", flips = [], plan = null, bagEnoughAlways = false;
+    if (canLay) {
+      let bx = bx0;
       for (let i = 0; i < 10; i++) {
         const k = laid + i;
         const pick = cands[Math.floor(hroll(s.seed, k, 1) * cands.length)] || cands[0];
@@ -3054,64 +3212,122 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
         if (bx > 0) { useBx = true; bx--; }
         rows.push(hmMakeRow(s.seed, pick, k, useBx));
       }
-    }
-    let next = null, nextNo = null;
-    const flips = [];
-    if (cands.length) {
-      nextNo = hmScanNext(s.seed, cands, laid, 0);
-      next = hmScanNext(s.seed, cands, laid, bx0);
-      for (let i = Math.max(0, bx0); i < 4; i++) {
-        const k = laid + i;
-        const pick = cands[Math.floor(hroll(s.seed, k, 1) * cands.length)] || cands[0];
-        const base = pick.mon.shiny ? 1 / 16 : 1 / 512;
-        const h = hroll(s.seed, k, 0);
-        if (h < base || h >= base * 2) continue;
-        const r = hmMakeRow(s.seed, pick, k, true);
-        r.idx = i + 1;
-        r.baseRate = base;
-        r.feedNow = i + 1 - bx0;
-        flips.push(r);
+      nextNo = hmScanNext(s.seed, cands, laid, "none", 0);
+      nextStock = hmScanNext(s.seed, cands, laid, "stock", bx0);
+      nextAlways = hmScanNext(s.seed, cands, laid, "always", 0);
+      bagEnoughAlways = !!(nextAlways && (nextAlways.idx <= bx0 || bagBx >= Math.max(0, nextAlways.idx - bx0)));
+      if (nextAlways && (!nextStock || nextAlways.k < nextStock.k) && bagBx >= 1) {
+        best = nextAlways;
+        bestMode = "feed";
+      } else if (nextStock) {
+        best = nextStock;
+        bestMode = "stock";
+      } else if (nextAlways && bagBx >= 1) {
+        best = nextAlways;
+        bestMode = "feed";
+      }
+      if (nextNo) {
+        const lim = Math.min(20000, nextNo.idx);
+        for (let i = 0; i < lim && flips.length < 4; i++) {
+          const k = laid + i;
+          const pick = cands[Math.floor(hroll(s.seed, k, 1) * cands.length)] || cands[0];
+          const covered = i < bx0;
+          const r = hmMakeRow(s.seed, pick, k, covered);
+          if (!r.shiny && r.flip) {
+            r.idx = i + 1;
+            r.needFeed = !covered;
+            r.rate = r.baseRate;
+            flips.push(r);
+          }
+        }
+      }
+      if (best && bestMode === "feed") {
+        const extra = Math.max(0, best.idx - bx0);
+        plan = { target: best, stockCovers: best.idx <= bx0, extra: extra, justOne: best.idx > bx0 && bagBx >= 1, bagEnough: bagBx >= Math.max(1, extra) };
+      } else if (best) {
+        plan = { target: best, stockCovers: true, extra: 0, justOne: false, bagEnough: true };
       }
     }
-    return { raw: raw, cands: cands, laid: laid, bx: bx0, rows: rows, next: next, nextNo: nextNo, flips: flips, hatched: statsH, stats: hmObsStats(s) };
+    return { raw: raw, cands: cands, laid: laid, bx: bx0, bagBx: bagBx, hasDitto: hasDitto, canLay: canLay, eggs: eggs, curShiny: curShiny, rows: rows, next: nextStock, nextNo: nextNo, nextStock: nextStock, nextAlways: nextAlways, best: best, bestMode: bestMode, bagEnoughAlways: bagEnoughAlways, flips: flips, plan: plan, hatched: statsH, stats: hmObsStats(s) };
   }
 
   function hmPredHtml(s, d) {
-    const bxTxt = d.bx > 0 ? '靛莓果 ' + d.bx + '/4 · 前' + d.bx + '颗×2' : '靛莓果 0/4 · 无加成';
+    const bxTxt = '靛莓槽 ' + d.bx + '/4 · 背包 ' + d.bagBx;
     const flipMap = {};
     d.flips.forEach(f => { flipMap[f.k] = 1; });
-    let html = '<div class="pcxh-tit">蛋序列预测 · 接下来 10 颗 <small>' + bxTxt + '</small></div>';
-    if (!d.cands.length) {
+    const nx = r => '第<b>' + r.idx + '</b>颗 · k=' + r.k + ' · ' + r.slot + '号位 ' + hmEsc(r.parentName) + '→' + hmEsc(r.eggName);
+    let html = '<div class="pcxh-tit">蛋序列预测 · 接下来 10 颗 <small title="靛莓槽里的 ' + d.bx + ' 层会依次被接下来的 ' + d.bx + ' 颗蛋自动消耗">' + bxTxt + '</small></div>';
+    if (d.eggs.length) {
+      const e0 = d.eggs[0], e1 = d.eggs[d.eggs.length - 1];
+      const kspan = e0.k != null && e1.k != null ? (e0.k === e1.k ? 'k=' + e0.k : 'k=' + e0.k + '~' + e1.k) : '';
+      const rates = Array.from(new Set(d.eggs.map(e => hmRateTxt(e.rate))));
+      if (d.curShiny.length) {
+        const sk = d.curShiny.map(e => 'k=' + e.k).join('、');
+        html += '<div class="pcxh-incub pcxh-incub-sh"><span>在孵 <b>' + d.eggs.length + '</b> 颗：<b>' + hmEsc(sk) + '</b> 闪光</span><span>其余不闪</span></div>';
+      } else {
+        html += '<div class="pcxh-incub"><span>在孵 <b>' + d.eggs.length + '</b> 颗：都不闪' + (kspan ? '（' + kspan + '）' : '') + '</span><span>' + rates.join('/') + '</span></div>';
+      }
+    }
+    if (!d.hasDitto) {
+      html += '<div class="pcxh-warn"><b>培育屋缺百变怪：产蛋已暂停。</b>当前在孵的蛋照常孵；把百变怪放回培育屋后，才会继续产蛋并预测后面的蛋序列。</div>';
+    } else if (!d.cands.length) {
       html += '<div class="pcxh-empty">培育屋里没有能下蛋的亲代（百变怪、传说、无蛋种都不下蛋）。</div>';
     } else {
       if (d.nextNo) {
-        html += '<div class="pcxh-nextline" title="假设完全不吃靛莓果，沿当前配队往后推算第一颗必闪蛋"><span class="pcxh-nl-txt">不吃果：第<b>' + d.nextNo.idx + '</b>颗 · k=' + d.nextNo.k + ' · ' + d.nextNo.slot + '号位 ' + hmEsc(d.nextNo.parentName) + '→' + hmEsc(d.nextNo.eggName) + '</span><span class="pcxh-nl-tag">' + hmRateTxt(d.nextNo.rate) + '</span></div>';
+        html += '<div class="pcxh-nextline pcxh-dimline" title="完全不喂靛莓果、只看普通亲代/闪光亲代的基础概率"> <span class="pcxh-nl-txt">不吃果：' + nx(d.nextNo) + '</span><span class="pcxh-nl-tag">' + hmRateTxt(d.nextNo.rate) + '</span></div>';
       } else {
-        html += '<div class="pcxh-nextline"><span class="pcxh-nl-txt">不吃果：20000 颗内没有闪光</span></div>';
+        html += '<div class="pcxh-nextline pcxh-dimline"><span class="pcxh-nl-txt">不吃果：20000 颗内没有闪光</span></div>';
       }
-      if (d.next) {
-        html += '<div class="pcxh-nextline pcxh-eatline" title="按当前存的靛莓果 ' + d.bx + '/4 自动消耗，往后推算第一颗必闪蛋"><span class="pcxh-nl-txt">吃果子(' + d.bx + '/4)：第<b>' + d.next.idx + '</b>颗 · k=' + d.next.k + ' · ' + d.next.slot + '号位 ' + hmEsc(d.next.parentName) + '→' + hmEsc(d.next.eggName) + '</span><span class="pcxh-nl-tag">' + hmRateTxt(d.next.rate) + '</span></div>';
-      } else {
-        html += '<div class="pcxh-nextline pcxh-eatline"><span class="pcxh-nl-txt">吃果子(' + d.bx + '/4)：20000 颗内没有闪光</span></div>';
+      if (d.nextStock && (d.bx > 0 || !d.nextNo || d.nextStock.k !== d.nextNo.k)) {
+        html += '<div class="pcxh-nextline pcxh-eatline" title="只消耗当前靛莓槽里的 ' + d.bx + ' 层，吃完就不再补果"> <span class="pcxh-nl-txt">只吃库存(' + d.bx + '/4)：' + (d.nextStock ? nx(d.nextStock) : '20000 颗内没有闪光') + '</span>' + (d.nextStock ? '<span class="pcxh-nl-tag">' + hmRateTxt(d.nextStock.rate) + '</span>' : '') + '</div>';
       }
-      html += '<div class="pcxh-plan"><div class="pcxh-plan-h">省果喂法 <small>只看接下来 4 颗 · 差一点再喂</small></div>';
-      if (d.flips.length) {
-        d.flips.forEach(f => {
-          html += '<div class="pcxh-plan-row"><span>第<b>' + f.idx + '</b>颗 k=' + f.k + '</span><span>' + f.slot + '号位 ' + hmEsc(f.parentName) + '→' + hmEsc(f.eggName) + '</span><span class="pcxh-plan-feed">喂' + f.feedNow + '颗</span><span class="pcxh-plan-rate">' + hmRateTxt(f.baseRate) + '→' + hmRateTxt(f.baseRate * 2) + '</span></div>';
-        });
-        html += '<div class="pcxh-plan-note">现喂对应颗数；靛莓果会被接下来每颗蛋依次消耗</div></div>';
+      if (d.nextAlways) {
+        const cls = 'pcxh-nextline ' + (d.bagEnoughAlways ? 'pcxh-bestline' : 'pcxh-dimline');
+        html += '<div class="' + cls + '" title="每颗蛋都保持至少 1 层靛莓果，概率 ×2；这是理论上最早能出的闪光蛋"><span class="pcxh-nl-txt">持续补果：' + nx(d.nextAlways) + '</span><span class="pcxh-nl-tag">' + hmRateTxt(d.nextAlways.rate) + '</span></div>';
       } else {
-        html += '<div class="pcxh-plan-empty">接下来 4 颗里没有值得喂的蛋，别浪费果子</div></div>';
+        html += '<div class="pcxh-nextline"><span class="pcxh-nl-txt">持续补果：20000 颗内没有闪光</span></div>';
+      }
+      if (d.plan) {
+        const t = d.plan.target;
+        html += '<div class="pcxh-plan pcxh-plan-smart">';
+        if (d.bestMode === "feed") {
+          html += '<div class="pcxh-plan-h">最省喂法 <small>只喂值得的蛋 · 不浪费</small></div>';
+          html += '<div class="pcxh-plan-row pcxh-plan-main"><span>第<b>' + t.idx + '</b>颗 k=' + t.k + '</span><span>' + t.slot + '号位 ' + hmEsc(t.parentName) + '→' + hmEsc(t.eggName) + '</span><span class="pcxh-plan-feed">吃果可闪</span><span class="pcxh-plan-rate">' + hmRateTxt(t.baseRate) + '→' + hmRateTxt(t.baseRate * 2) + '</span></div>';
+          if (d.plan.stockCovers) {
+            html += '<div class="pcxh-plan-note">现有库存已经覆盖这颗，不用额外补果。</div>';
+          } else {
+            const extra = d.plan.extra;
+            const pre = extra > 4 ? '分 ' + Math.ceil(extra / 4) + ' 批提前囤 ' + extra + ' 颗覆盖' : '提前囤就补 ' + extra + ' 颗覆盖';
+            const stockNote = d.bx > 0 ? '前 ' + d.bx + ' 颗会先吃掉现有 ' + d.bx + ' 层，且都不闪；' : '';
+            let bagNote;
+            if (!d.plan.justOne) bagNote = '背包不够';
+            else if (d.plan.bagEnough) bagNote = extra > 1 ? ('背包 ' + d.bagBx + ' 颗，够用（可提前囤 ' + extra + ' 颗，或临产前只补 1 颗）') : ('背包 ' + d.bagBx + ' 颗，够用');
+            else bagNote = '背包 ' + d.bagBx + ' 颗，只够临产前补 1 颗，不够提前囤';
+            html += '<div class="pcxh-plan-note">' + stockNote + '在 k=' + t.k + ' 下蛋前补 <b>1 颗</b> 最省，' + pre + '。' + bagNote + '。</div>';
+          }
+        } else if (d.bestMode === "stock") {
+          if (d.nextAlways && d.nextStock && d.nextAlways.k < d.nextStock.k) {
+            html += '<div class="pcxh-plan-h">最省喂法 <small>背包没果子</small></div>';
+            html += '<div class="pcxh-plan-row"><span>第<b>' + t.idx + '</b>颗 k=' + t.k + '</span><span>' + t.slot + '号位 ' + hmEsc(t.parentName) + '→' + hmEsc(t.eggName) + '</span><span class="pcxh-plan-feed">等自然闪</span><span class="pcxh-plan-rate">' + hmRateTxt(t.baseRate) + '</span></div>';
+            html += '<div class="pcxh-plan-note">有靛莓果的话第 ' + d.nextAlways.idx + ' 颗 k=' + d.nextAlways.k + ' 吃果就能提前闪。</div>';
+          } else {
+            html += '<div class="pcxh-plan-h">最省喂法 <small>这颗不用喂果</small></div>';
+            html += '<div class="pcxh-plan-row"><span>第<b>' + t.idx + '</b>颗 k=' + t.k + '</span><span>' + t.slot + '号位 ' + hmEsc(t.parentName) + '→' + hmEsc(t.eggName) + '</span><span class="pcxh-plan-feed">自然/库存闪</span><span class="pcxh-plan-rate">' + hmRateTxt(t.rate) + '</span></div>';
+            html += '<div class="pcxh-plan-note">前面没有更早的喂果翻盘点，果子可以省下。</div>';
+          }
+        }
+        html += '</div>';
       }
       html += '<div class="pcxh-seq">';
       d.rows.forEach(r => {
-        const isFlip = !!flipMap[r.k] && !r.shiny;
-        const nr = (d.next && d.next.k === r.k ? ' pcxh-nrow' : '') + (isFlip ? ' pcxh-frow' : '');
+        const isTarget = d.best && d.best.k === r.k;
+        const isFlip = !r.shiny && r.flip;
+        const nr = (isTarget ? ' pcxh-nrow' : '') + (isFlip ? ' pcxh-frow' : '');
         html += '<div class="pcxh-row' + nr + '"><span class="pcxh-rk">k=' + r.k + '</span><span class="pcxh-rs">' + r.slot + '号位</span><span class="pcxh-rp">' + hmEsc(r.parentName) + '→' + hmEsc(r.eggName) + '</span><span class="pcxh-tags">';
         if (r.shinyParent) html += '<span class="pcxh-tag" title="来自闪光亲代，本颗基础异色率 1/16' + (r.bx ? '；靛莓果加成中 ×2' : '') + '">闪光亲代 ' + hmRateTxt(r.rate) + '</span>';
         else html += '<span class="pcxh-tag pcxh-trate" title="来自普通亲代，本颗基础异色率 1/512' + (r.bx ? '；靛莓果加成中 ×2' : '') + '">异色 ' + hmRateTxt(r.rate) + '</span>';
         if (r.shiny) html += '<span class="pcxh-tag pcxh-tsh" title="按存档种子的固定蛋序列算出，本颗孵出即为闪光">★闪光</span>';
-        else if (isFlip) html += '<span class="pcxh-tag pcxh-tfed" title="这颗目前不闪，但在它下出来前喂 1 颗靛莓果就会翻盘变闪">★喂果</span>';
+        else if (isFlip) html += '<span class="pcxh-tag pcxh-tfed" title="当前库存没覆盖；在这颗下蛋前喂 1 颗靛莓果，就会从 ' + hmRateTxt(r.baseRate) + ' 翻到 ' + hmRateTxt(r.baseRate * 2) + ' 并必闪">★喂果</span>';
         html += '</span></div>';
       });
       html += '</div>';
@@ -3134,8 +3350,10 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     const pct = goal ? Math.max(0, Math.min(100, (eggMs / goal) * 100)) : 0;
     const capEggs = Math.max(Math.min(4, Math.max(+((p.open || {}).eggs) || 1, eggs.length, 1)), eggs.length);
     const full = goal > 0 && eggs.length >= capEggs;
-    html += '<div class="pcxh-card"><h4>产蛋进度 <span>' + d.cands.length + ' 只可下蛋亲代</span></h4>';
-    if (!d.cands.length) {
+    html += '<div class="pcxh-card"><h4>产蛋进度 <span>' + (!d.hasDitto ? '缺百变怪' : d.cands.length + ' 只可下蛋亲代') + '</span></h4>';
+    if (!d.hasDitto) {
+      html += '<div class="pcxh-empty" style="padding:2px 0">培育屋没有百变怪：产蛋暂停，放回百变怪后继续</div>';
+    } else if (!d.cands.length) {
       html += '<div class="pcxh-empty" style="padding:2px 0">没有能下蛋的亲代</div>';
     } else {
       html += '<div class="pcxh-prog"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
@@ -3191,6 +3409,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     if (eb) setTxt(eb, hmCollapsed ? "展开" : "收起");
     const tabs = eggWin.querySelectorAll(".pcxh-tab");
     for (let i = 0; i < tabs.length; i++) tabs[i].classList.toggle("pcxh-on", tabs[i].getAttribute("data-tab") === hmTab);
+    hmApplyBounds();
   }
 
   function buildHmWin() {
@@ -3199,9 +3418,11 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     const w = Math.max(230, +st.w || 322), h = Math.max(180, +st.h || 644);
     eggWin = document.createElement("div");
     eggWin.className = "pcx-eggwin";
+    eggWin.dataset.pw = w;
+    eggWin.dataset.ph = h;
     eggWin.style.width = w + "px";
     eggWin.style.height = h + "px";
-    eggWin.style.left = (st.x != null ? st.x : hmClamp(innerWidth - w - 12, 8, innerWidth - w - 8)) + "px";
+    eggWin.style.left = (st.x != null ? st.x : (innerWidth - w - 12)) + "px";
     eggWin.style.top = (st.y != null ? st.y : 88) + "px";
     eggWin.innerHTML =
       '<div class="pcxh-head"><span class="pcxh-title">🥚 培育屋监测</span>' +
@@ -3212,6 +3433,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       '<button class="pcxh-btn pcxh-btn-exp">收起</button></div>' +
       '<div class="pcxh-grip"></div>';
     document.body.appendChild(eggWin);
+    eggWin.classList.toggle("pcxh-collapsed", hmCollapsed);
 
     eggWin.addEventListener("click", ev => {
       const t = ev.target;
@@ -3226,18 +3448,23 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     const grip = eggWin.querySelector(".pcxh-grip");
     head.addEventListener("pointerdown", ev => {
       if (ev.target.closest("button")) return;
-      ev.preventDefault();
-      head.setPointerCapture(ev.pointerId);
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      ev.preventDefault(); ev.stopPropagation();
+      try { head.setPointerCapture(ev.pointerId); } catch (_) {}
       const sx = ev.clientX, sy = ev.clientY;
       const x0 = eggWin.offsetLeft, y0 = eggWin.offsetTop;
       const mv = e => {
-        eggWin.style.left = hmClamp(x0 + e.clientX - sx, 4, innerWidth - eggWin.offsetWidth - 4) + "px";
-        eggWin.style.top = hmClamp(y0 + e.clientY - sy, 4, innerHeight - 40) + "px";
+        if (e.cancelable) e.preventDefault();
+        const vp = hmViewport();
+        const w = eggWin.offsetWidth, h = eggWin.offsetHeight;
+        eggWin.style.left = Math.round(hmClamp(x0 + e.clientX - sx, HM_EDGE, Math.max(HM_EDGE, vp.w - w - HM_EDGE))) + "px";
+        eggWin.style.top = Math.round(hmClamp(y0 + e.clientY - sy, HM_EDGE, Math.max(HM_EDGE, vp.h - h - HM_EDGE))) + "px";
       };
       const up = () => {
         head.removeEventListener("pointermove", mv);
         head.removeEventListener("pointerup", up);
         head.removeEventListener("pointercancel", up);
+        hmApplyBounds();
         hmSave({ x: eggWin.offsetLeft, y: eggWin.offsetTop });
       };
       head.addEventListener("pointermove", mv);
@@ -3245,24 +3472,43 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       head.addEventListener("pointercancel", up);
     });
     grip.addEventListener("pointerdown", ev => {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
       ev.preventDefault(); ev.stopPropagation();
-      grip.setPointerCapture(ev.pointerId);
+      try { grip.setPointerCapture(ev.pointerId); } catch (_) {}
       const sx = ev.clientX, sy = ev.clientY;
       const w0 = eggWin.offsetWidth, h0 = eggWin.offsetHeight;
+      const x0 = eggWin.offsetLeft, y0 = eggWin.offsetTop;
       const mv = e => {
-        eggWin.style.width = Math.max(230, w0 + e.clientX - sx) + "px";
-        eggWin.style.height = Math.max(180, h0 + e.clientY - sy) + "px";
+        if (e.cancelable) e.preventDefault();
+        const vp = hmViewport();
+        const wantMinW = vp.w <= 560 ? 280 : 230;
+        const maxW = Math.max(140, vp.w - x0 - HM_EDGE);
+        const minW = Math.min(wantMinW, maxW);
+        const w = Math.round(hmClamp(w0 + e.clientX - sx, minW, maxW));
+        eggWin.style.width = w + "px";
+        eggWin.dataset.pw = w;
+        if (!hmCollapsed) {
+          const maxH = Math.max(120, vp.h - y0 - HM_EDGE);
+          const minH = Math.min(180, maxH);
+          const h = Math.round(hmClamp(h0 + e.clientY - sy, minH, maxH));
+          eggWin.style.height = h + "px";
+          eggWin.dataset.ph = h;
+        }
       };
       const up = () => {
         grip.removeEventListener("pointermove", mv);
         grip.removeEventListener("pointerup", up);
         grip.removeEventListener("pointercancel", up);
-        hmSave({ w: eggWin.offsetWidth, h: eggWin.offsetHeight });
+        eggWin.dataset.pw = eggWin.offsetWidth;
+        if (!hmCollapsed && eggWin.offsetHeight > 0) eggWin.dataset.ph = eggWin.offsetHeight;
+        hmApplyBounds();
+        hmSave({ w: +eggWin.dataset.pw || eggWin.offsetWidth, h: +eggWin.dataset.ph || eggWin.offsetHeight, x: eggWin.offsetLeft, y: eggWin.offsetTop });
       };
       grip.addEventListener("pointermove", mv);
       grip.addEventListener("pointerup", up);
       grip.addEventListener("pointercancel", up);
     });
+    hmApplyBounds();
   }
 
   function buildEggBtn() {
@@ -3278,10 +3524,12 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       eggBtn.style.right = "auto";
       eggBtn.style.bottom = "auto";
     }
-    let moved = false, sx = 0, sy = 0, x0 = 0, y0 = 0;
+    eggBtn.addEventListener("contextmenu", ev => ev.preventDefault());
+    let moved = false, sx = 0, sy = 0, x0 = 0, y0 = 0, pid = 0;
     eggBtn.addEventListener("pointerdown", ev => {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
       ev.preventDefault(); ev.stopPropagation();
-      moved = false; sx = ev.clientX; sy = ev.clientY;
+      moved = false; pid = ev.pointerId; sx = ev.clientX; sy = ev.clientY;
       const r = eggBtn.getBoundingClientRect();
       x0 = r.left; y0 = r.top;
       eggBtn.style.left = x0 + "px";
@@ -3291,20 +3539,26 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
       try { eggBtn.setPointerCapture(ev.pointerId); } catch (e) {}
     });
     eggBtn.addEventListener("pointermove", ev => {
-      if (!eggBtn.hasPointerCapture || !eggBtn.hasPointerCapture(ev.pointerId)) return;
+      if (ev.pointerId !== pid) return;
       const dx = ev.clientX - sx, dy = ev.clientY - sy;
-      if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
-      if (!moved) return;
-      eggBtn.style.left = hmClamp(x0 + dx, 2, innerWidth - eggBtn.offsetWidth - 2) + "px";
-      eggBtn.style.top = hmClamp(y0 + dy, 2, innerHeight - eggBtn.offsetHeight - 2) + "px";
+      if (!moved) {
+        if (Math.hypot(dx, dy) <= 5) return;
+        moved = true;
+      }
+      if (ev.cancelable) ev.preventDefault();
+      const vp = hmViewport();
+      eggBtn.style.left = Math.round(hmClamp(x0 + dx, 2, Math.max(2, vp.w - eggBtn.offsetWidth - 2))) + "px";
+      eggBtn.style.top = Math.round(hmClamp(y0 + dy, 2, Math.max(2, vp.h - eggBtn.offsetHeight - 2))) + "px";
     });
-    const done = () => {
-      if (moved) hmSave({ bx: eggBtn.offsetLeft, by: eggBtn.offsetTop });
+    eggBtn.addEventListener("pointerup", ev => {
+      if (ev.pointerId !== pid) return;
+      pid = 0;
+      if (moved) hmSave({ bx: Math.round(eggBtn.offsetLeft), by: Math.round(eggBtn.offsetTop) });
       else toggleEggWin(true);
-    };
-    eggBtn.addEventListener("pointerup", done);
-    eggBtn.addEventListener("pointercancel", done);
+    });
+    eggBtn.addEventListener("pointercancel", () => { pid = 0; moved = false; });
     document.body.appendChild(eggBtn);
+    hmApplyEggBtnBounds();
   }
 
   function toggleEggWin(on) {
@@ -3313,7 +3567,7 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     eggWin.style.display = on ? "" : "none";
     if (eggBtn) eggBtn.style.display = on ? "none" : "";
     hmSave({ open: on });
-    if (on) { ewSig = ""; renderEggWin(); }
+    if (on) { hmApplyBounds(); ewSig = ""; renderEggWin(); }
   }
 
   function eggPageOn() {
@@ -3354,9 +3608,15 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
     const s = readSave();
     if (s && s !== lastObsSave) { lastObsSave = s; hmObserve(s); }
     const on = eggPageOn();
-    if (eggBtn) eggBtn.style.display = (on && !ewOpen) ? "" : "none";
+    const showBtn = on && !ewOpen;
+    if (eggBtn) {
+      const prev = eggBtn.style.display;
+      const next = showBtn ? "" : "none";
+      if (prev !== next) eggBtn.style.display = next;
+      if (showBtn && prev === "none") hmApplyEggBtnBounds();
+    }
     if (eggWin && !on && ewOpen) eggWin.style.display = "none";
-    if (eggWin && on && ewOpen && eggWin.style.display === "none") eggWin.style.display = "";
+    if (eggWin && on && ewOpen && eggWin.style.display === "none") { eggWin.style.display = ""; hmApplyBounds(); }
     if (on && ewOpen && eggWin) {
       const now = Date.now();
       if (!ewSig || s !== lastEwSave || now - lastEwAt >= 15000) {
@@ -3371,7 +3631,19 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   if (hmInit.tab === "mon" || hmInit.tab === "pred") hmTab = hmInit.tab;
   hmCollapsed = !!hmInit.collapsed;
 
-  window.addEventListener("resize", () => { if (eggWin && ewOpen) renderEggWin(); });
+  const hmRelayout = () => {
+    if (eggWin && eggWin.style.display !== "none") hmApplyBounds();
+    if (eggBtn && eggBtn.style.display !== "none") hmApplyEggBtnBounds();
+  };
+  window.addEventListener("resize", () => {
+    hmRelayout();
+    if (eggWin && ewOpen) renderEggWin();
+  });
+  window.addEventListener("orientationchange", () => {
+    setTimeout(hmRelayout, 80);
+    setTimeout(hmRelayout, 320);
+  });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", hmRelayout);
 
 
   tick();
