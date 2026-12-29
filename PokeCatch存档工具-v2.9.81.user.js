@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PokeCatch 存档工具（本地版）
 // @namespace    local.pokecatch.tool
-// @version      2.9.83
-// @description  只改本机存档，不碰云同步；写入后有 10 秒保护期；已移除加钱、孵蛋全解、图鉴填充、传说抚平、仓库随机等级、全部道具随机、清上架冷却、备份还原、解除新获得限制；保留导出/导入；道具与宝石写入同步累计获得/消耗；段位按需求扣宝石并记消耗、胜场同步总胜场；「+1 最初形态」家族开关；百级一键禁招（按属性/攻防/命中规则自动留招）；2.9.73 修：卡洛斯 650-721 中文名 / 形态编号编辑 / 卡洛斯落点 / 重复 uid 改错 / 应用后表单回填 / 段位「留空不改」报错 / 列表只显示 80 条；2.9.74 跟随游戏 0.6.249：世界挂单 / 黑市挂单 / 交易中 / 待收的精灵现在会出现在列表里（标来源），可单只编辑；批量操作仍只动 PC、寄养、地下；2.9.75 面板标题显示版本号，单只编辑读不到精灵时直接把原因写进列表（存档键/结构诊断）；2.9.76 打开精灵页自动读取，刷新按钮改用事件委托（不再丢绑定）；2.9.77 精简提示文案，精灵页加常驻状态行（读档大小/只数/报错），打开精灵页自动轮询读取；2.9.78 修轮询里 loadMons 作用域不对（编辑器会报 no-undef，轮询其实一直没生效）；2.9.79 补上 monAll 声明（这个变量一直没声明，单只编辑从 2.9.7x 起就是坏的）；2.9.80 修：晶洞/宝石第 5 档（索引 4）校验与账本同步、碎片统一解析到 event-shard、写入和备份失败如实报错、10 秒保护期只拦游戏自身存盘不再吞其它脚本写入；2.9.81 修：blob 形式加载的游戏自身存盘仍受保护、旧四档晶洞数组静默补齐不误报、导入兼容 m 字段；2.9.82 修：尝试次数三条路径统一、10 秒保护期改为按脚本来源判定（拿不到调用栈放行外部写入）、剧情道具前置条件走统一精灵遍历、体检未知宝石/图鉴键改为保留并提示、升段宝石不足自动补足后正常扣减记账、背包列表改为安全 DOM 渲染；2.9.83 整合 2.9.82 的栈/blob 保护、全容器前置检查、未知键保留、段位补足、安全 DOM 等改进，并修：段位补退宝石改按精灵真实属性与稀有度档、只有原本已有尝试次数的精灵允许改 tries、调用栈为空时偏向拦截游戏存盘
+// @version      2.9.86
+// @description  只改本机存档，不碰云同步；写入后有 10 秒保护期；已移除加钱、孵蛋全解、图鉴填充、传说抚平、仓库随机等级、全部道具随机、清上架冷却、备份还原、解除新获得限制；保留导出/导入；道具与宝石写入同步累计获得/消耗；段位按需求扣宝石并记消耗、胜场同步总胜场；「+1 最初形态」家族开关；百级一键禁招（按属性/攻防/命中规则自动留招）；2.9.73 修：卡洛斯 650-721 中文名 / 形态编号编辑 / 卡洛斯落点 / 重复 uid 改错 / 应用后表单回填 / 段位「留空不改」报错 / 列表只显示 80 条；2.9.74 跟随游戏 0.6.249：世界挂单 / 黑市挂单 / 交易中 / 待收的精灵现在会出现在列表里（标来源），可单只编辑；批量操作仍只动 PC、寄养、地下；2.9.75 面板标题显示版本号，单只编辑读不到精灵时直接把原因写进列表（存档键/结构诊断）；2.9.76 打开精灵页自动读取，刷新按钮改用事件委托（不再丢绑定）；2.9.77 精简提示文案，精灵页加常驻状态行（读档大小/只数/报错），打开精灵页自动轮询读取；2.9.78 修轮询里 loadMons 作用域不对（编辑器会报 no-undef，轮询其实一直没生效）；2.9.79 补上 monAll 声明（这个变量一直没声明，单只编辑从 2.9.7x 起就是坏的）；2.9.80 修：晶洞/宝石第 5 档（索引 4）校验与账本同步、碎片统一解析到 event-shard、写入和备份失败如实报错、10 秒保护期只拦游戏自身存盘不再吞其它脚本写入；2.9.81 修：blob 形式加载的游戏自身存盘仍受保护、旧四档晶洞数组静默补齐不误报、导入兼容 m 字段；2.9.82 修：尝试次数三条路径统一、10 秒保护期改为按脚本来源判定（拿不到调用栈放行外部写入）、剧情道具前置条件走统一精灵遍历、体检未知宝石/图鉴键改为保留并提示、升段宝石不足自动补足后正常扣减记账、背包列表改为安全 DOM 渲染；2.9.83 整合 2.9.82 的栈/blob 保护、全容器前置检查、未知键保留、段位补足、安全 DOM 等改进，并修：段位补退宝石改按精灵真实属性与稀有度档、只有原本已有尝试次数的精灵允许改 tries、调用栈为空时偏向拦截游戏存盘；2.9.86 存档体检按游戏 v0.6.354 重做：新增只读体检（不改档不触发保护）、官方八项账本缺口同公式核查与补记来源平账、stats.spent 消费倍数与老虎机两处一致性检查、云端瘦身格式缺省基线不乱补 0、地下升段精灵 Lv5 重置不误提、口味按官方 TASTES.valid 校验、修复基线快照误改
 // @match        https://pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
 // @updateURL    https://raw.githubusercontent.com/1301242384/pcf-7h3q/main/PokeCatch%E5%AD%98%E6%A1%A3%E5%B7%A5%E5%85%B7-v2.9.81.user.js
@@ -1200,7 +1200,7 @@ const STORY_BADGES = [
   <div class="pcx-badge" id="pcxBadge" title="存档工具">PC</div>
   <div class="pcx-panel" id="pcxPanel" style="display:none">
     <div class="pcx-head" id="pcxHead">
-      <div class="pcx-title">Poke<span>Catch</span> 存档工具 <i style="font-style:normal;font-size:10px;opacity:.55">v2.9.83</i></div>
+      <div class="pcx-title">Poke<span>Catch</span> 存档工具 <i style="font-style:normal;font-size:10px;opacity:.55">v2.9.86</i></div>
       <div class="pcx-x" id="pcxClose">收起</div>
     </div>
     <div class="pcx-tabs">
@@ -1396,10 +1396,11 @@ const STORY_BADGES = [
         <div class="pcx-sec">
           <h4>存档体检</h4>
           <div class="pcx-btns">
+            <button class="pcx-btn" id="pcxScanOnly">只体检（只看不改）</button>
             <button class="pcx-btn pri" id="pcxScanFix">检测并修复不合法项</button>
           </div>
-          <div class="pcx-hint">查负数/越界/小数、等级与形态不符、招全被禁光、uid 重复、队伍对不上号、道具负数、宝石档越界、账本缺基线、孵化时间倒挂，能修的改好，不动正常数值</div>
-          <div class="pcx-own" id="pcxScanOut" style="max-height:260px;overflow:auto">还没体检</div>
+          <div class="pcx-hint">按最新游戏 v0.6.354 规则：查官方八项账本缺口、消费尾数与老虎机对账、精灵等级/段位/口味/禁招、升段重置、uid 与队伍。绿色=通过或已修好，黄色=提示说明，红色=不合法未解决。「只体检」不改存档、不触发 10 秒保护</div>
+          <div class="pcx-own" id="pcxScanOut" style="max-height:380px;overflow:auto">还没体检（建议先点「只体检（只看不改）」）</div>
         </div>
         <div class="pcx-sec">
           <h4>存档自检</h4>
@@ -1469,9 +1470,10 @@ const STORY_BADGES = [
     if (!id || !delta) return;
     s.stats = s.stats && typeof s.stats === 'object' ? s.stats : {};
     if (!s.itemSince || typeof s.itemSince !== 'object') {
-      const seen = s.stats.itemSeen && typeof s.stats.itemSeen === 'object' ? s.stats.itemSeen : {};
+      const cur = scanItemsHeld(s);
+      const seen = s.stats.itemSeen && typeof s.stats.itemSeen === 'object' ? s.stats.itemSeen : null;
       const base = {};
-      Object.keys(s.items || {}).forEach(k => { base[k] = Math.max(0, Math.round(Number(seen[k]) || 0)); });
+      Object.keys(cur).forEach(k => { base[k] = seen ? Math.min(+seen[k] || 0, cur[k]) : cur[k]; });
       s.itemSince = { at: Date.now(), items: base };
       s.stats.itemIn = {};
       s.stats.itemOut = {};
@@ -1504,8 +1506,10 @@ const STORY_BADGES = [
       };
       s.under.opened = ensure5(s.under.opened);
       s.under.opened[tier] = (Math.round(Number(s.under.opened[tier]) || 0) || 0) + d;
-      s.stats.geoIn = ensure5(s.stats.geoIn);
-      s.stats.geoIn[tier] = (Math.round(Number(s.stats.geoIn[tier]) || 0) || 0) + d;
+      if (Array.isArray(s.stats.geoIn)) {
+        s.stats.geoIn = ensure5(s.stats.geoIn);
+        s.stats.geoIn[tier] = (Math.round(Number(s.stats.geoIn[tier]) || 0) || 0) + d;
+      }
     } else {
       s.under.gemsSpent = Math.max(0, (Math.round(Number(s.under.gemsSpent) || 0) || 0) - d);
     }
@@ -1576,288 +1580,1100 @@ const STORY_BADGES = [
     return refund;
   }
 
-  function scanSave(s) {
-    loadMoveData();
-    const list = [];
-    const bad = (msg, fixed) => { list.push({ msg: msg, ok: !!fixed }); };
-    const isN = v => typeof v === 'number' && isFinite(v);
-    const put = (o, k, v, msg) => { if (o[k] !== v) { o[k] = v; bad(msg, true); } else bad(msg, false); };
-    const r0 = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
-
-    s.stats = s.stats && typeof s.stats === 'object' ? s.stats : (bad('缺少 stats 账本，已补空表', true), {});
-    if (!isN(s.money) || s.money < 0) { s.money = Math.max(0, Math.round(Number(s.money) || 0)); bad('金钱不是有效数字或为负', true); }
-
-    ['throws', 'caught', 'battles', 'trades', 'wins', 'evolutions', 'hatched'].forEach(k => {
-      if (s.stats[k] === undefined) { s.stats[k] = 0; bad('stats.' + k + ' 缺失，已补 0', true); return; }
-      const v = Number(s.stats[k]);
-      if (!isN(v) || v < 0 || Math.round(v) !== v) { s.stats[k] = Math.max(0, Math.round(v) || 0); bad('stats.' + k + ' 不合法（负数或小数）', true); }
-    });
-    ['playMs', 'awayMs'].forEach(k => {
-      const v = Number(s.stats[k]);
-      if (!isN(v) || v < 0) { s.stats[k] = Math.max(0, Math.round(v) || 0); bad('stats.' + k + ' 不合法', true); }
-    });
-    ['moneyIn', 'moneySeen', 'coinIn', 'coinOut', 'coinSeen'].forEach(k => {
-      const v = Number(s.stats[k]);
-      if (!isN(v) || v < 0) { s.stats[k] = Math.max(0, Math.round(v) || 0); bad('stats.' + k + ' 不合法', true); }
-    });
-
-    s.items = s.items && typeof s.items === 'object' ? s.items : {};
-    Object.keys(s.items).forEach(k => {
-      const v = Number(s.items[k]);
-      if (!isN(v) || v < 0) { delete s.items[k]; bad('道具 ' + k + ' 数量不合法，已删', true); }
-      else if (Math.round(v) !== v) { s.items[k] = Math.round(v); bad('道具 ' + k + ' 是小数，已取整', true); }
-    });
-
-    ['itemIn', 'itemOut', 'itemSeen'].forEach(bag => {
-      if (!s.stats[bag] || typeof s.stats[bag] !== 'object') return;
-      Object.keys(s.stats[bag]).forEach(k => {
-        const v = Number(s.stats[bag][k]);
-        if (!isN(v) || v < 0) { delete s.stats[bag][k]; bad('stats.' + bag + '.' + k + ' 不合法，已删', true); }
-        else if (Math.round(v) !== v) { s.stats[bag][k] = Math.round(v); bad('stats.' + bag + '.' + k + ' 是小数，已取整', true); }
-      });
-    });
-
-    if (!s.itemSince || typeof s.itemSince !== 'object') {
-      const seen = s.stats.itemSeen && typeof s.stats.itemSeen === 'object' ? s.stats.itemSeen : {};
-      const base = {};
-      Object.keys(s.items).forEach(k => { base[k] = Math.max(0, Math.round(Number(seen[k]) || 0)); });
-      s.itemSince = { at: Date.now(), items: base };
-      s.stats.itemIn = {};
-      s.stats.itemOut = {};
-      bad('缺少道具账本基线（itemSince），已按当前背包补', true);
+  // ===== 存档体检（适配游戏 v0.6.354 官方账本/精灵规则）=====
+  const SCAN_DEX_IDS_STR = '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,340,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406,407,408,409,410,411,412,413,414,415,416,417,418,419,420,421,422,423,424,425,426,427,428,429,430,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,471,472,473,474,475,476,477,478,479,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,495,496,497,498,499,500,501,502,503,504,505,506,507,508,509,510,511,512,513,514,515,516,517,518,519,520,521,522,523,524,525,526,527,528,529,530,531,532,533,534,535,536,537,538,539,540,541,542,543,544,545,546,547,548,549,550,551,552,553,554,555,556,557,558,559,560,561,562,563,564,565,566,567,568,569,570,571,572,573,574,575,576,577,578,579,580,581,582,583,584,585,586,587,588,589,590,591,592,593,594,595,596,597,598,599,600,601,602,603,604,605,606,607,608,609,610,611,612,613,614,615,616,617,618,619,620,621,622,623,624,625,626,627,628,629,630,631,632,633,634,635,636,637,638,639,640,641,642,643,644,645,646,647,648,649,650,651,652,653,654,655,656,657,658,659,660,661,662,663,664,665,666,667,668,669,670,671,672,673,674,675,676,677,678,679,680,681,682,683,684,685,686,687,688,689,690,691,692,693,694,695,696,697,698,699,700,701,702,703,704,705,706,707,708,709,710,711,712,713,714,715,716,717,718,719,720,721,17201,20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117,20118,20119,20120,20121,20122,20123,20124,20125,20126,20127,35101,35102,35103,38601,38602,38603,41201,41202,41301,41302,42101,42201,42301,47901,47902,47903,47904,47905,48701,49201,49301,49302,49303,49304,49305,49306,49307,49308,49309,49310,49311,49312,49313,49314,49315,49316,49317,52101,55001,55501,58501,58502,58503,58601,58602,58603,59201,59301,64101,64201,64501,64601,64602,64801,64901,64902,64903,64904,66601,66602,66603,66604,66605,66606,66607,66608,66609,66610,66611,66612,66613,66614,66615,66616,66617,66618,66619,66801,66901,66902,66903,66904,67001,67002,67003,67004,67101,67102,67103,67104,67601,67602,67603,67604,67605,67606,67607,67608,67609,67801,68101,70031,70061,70062,70091,70151,70181,70651,70801,70941,71001,71002,71003,71101,71102,71103,71151,71271,71301,71421,71501,71502,71811,72001,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191,90025,90125,90225';
+  let _scanDexSet = null;
+  function scanDexSet() {
+    if (!_scanDexSet) _scanDexSet = new Set(SCAN_DEX_IDS_STR.split(',').map(Number));
+    return _scanDexSet;
+  }
+  const SCAN_KNOWN_MOVES_STR = 'absorb,acid,acid-armor,acid-spray,acrobatics,acupressure,aerial-ace,aeroblast,after-you,agility,air-cutter,air-slash,alluring-voice,ally-switch,amnesia,ancient-power,aqua-jet,aqua-ring,aqua-tail,arm-thrust,aromatherapy,aromatic-mist,assist,assurance,astonish,attack-order,attract,aura-sphere,aurora-beam,aurora-veil,autotomize,avalanche,axe-kick,baby-doll-eyes,barrage,barrier,baton-pass,beat-up,become-god,belch,belly-drum,bestow,bide,bind,bite,blaze-kick,bleakwind-storm,blizzard,block,blue-flare,body-press,body-slam,bolt-strike,bone-club,bone-rush,bonemerang,boomburst,bounce,branch-poke,brave-bird,breaking-swipe,brick-break,brine,bubble,bubble-beam,bug-bite,bug-buzz,bulk-up,bulldoze,bullet-punch,bullet-seed,burning-jealousy,calm-mind,camouflage,captivate,charge,charge-beam,charm,chatter,chilling-water,chip-away,circle-throw,clamp,clear-smog,close-combat,coil,comet-punch,comeuppance,confide,confuse-ray,confusion,constrict,conversion,conversion-2,copycat,core-enforcer,cosmic-power,cotton-guard,cotton-spore,counter,covet,crabhammer,crafty-shield,cross-chop,cross-poison,crunch,crush-claw,crush-grip,curse,cut,dark-pulse,dark-void,darkest-lariat,dazzling-gleam,defend-order,defense-curl,defog,destiny-bond,detect,diamond-storm,dig,disable,disarming-voice,discharge,dive,dizzy-punch,doom-desire,double-edge,double-hit,double-kick,double-slap,double-team,draco-meteor,dragon-ascent,dragon-breath,dragon-claw,dragon-dance,dragon-pulse,dragon-rage,dragon-rush,dragon-tail,drain-punch,draining-kiss,dream-eater,drill-peck,drill-run,dual-chop,dual-wingbeat,dynamic-punch,earth-power,earthquake,echoed-voice,eerie-impulse,egg-bomb,electric-terrain,electrify,electro-ball,electroweb,embargo,ember,encore,endeavor,endure,energy-ball,entrainment,eruption,expanding-force,explosion,extrasensory,extreme-speed,facade,fairy-lock,fairy-wind,fake-out,fake-tears,false-swipe,feather-dance,feint,feint-attack,fell-stinger,final-gambit,fire-blast,fire-fang,fire-lash,fire-pledge,fire-punch,fire-spin,fissure,flail,flame-burst,flame-charge,flame-wheel,flamethrower,flare-blitz,flash,flash-cannon,flatter,fling,flip-turn,fly,flying-press,focus-blast,focus-energy,focus-punch,follow-me,force-palm,foresight,forests-curse,foul-play,freeze-dry,freeze-shock,frost-breath,frustration,fury-attack,fury-cutter,fury-swipes,fusion-bolt,fusion-flare,future-sight,gastro-acid,gear-grind,geomancy,giga-drain,giga-impact,glaciate,glare,grass-knot,grass-pledge,grass-whistle,grassy-glide,grassy-terrain,gravity,growl,growth,grudge,guard-split,guard-swap,guillotine,gunk-shot,gust,gyro-ball,hail,hammer-arm,harden,haze,head-charge,head-smash,headbutt,headlong-rush,heal-bell,heal-block,heal-order,heal-pulse,healing-wish,heart-stamp,heart-swap,heat-crash,heat-wave,heavy-slam,helping-hand,hex,hidden-power,high-horsepower,high-jump-kick,hone-claws,horn-attack,horn-drill,horn-leech,howl,hurricane,hydro-pump,hyper-beam,hyper-drill,hyper-fang,hyper-voice,hyperspace-fury,hyperspace-hole,hypnosis,ice-beam,ice-burn,ice-fang,ice-punch,ice-shard,ice-spinner,icicle-crash,icicle-spear,icy-wind,imprison,incinerate,inferno,infestation,ingrain,ion-deluge,iron-defense,iron-head,iron-tail,judgment,judgment-bug,judgment-dark,judgment-dragon,judgment-electric,judgment-fairy,judgment-fighting,judgment-fire,judgment-flying,judgment-ghost,judgment-grass,judgment-ground,judgment-ice,judgment-poison,judgment-psychic,judgment-rock,judgment-steel,judgment-water,jump-kick,karate-chop,kinesis,kings-shield,knock-off,lands-wrath,laser-focus,lash-out,last-resort,lava-plume,leaf-blade,leaf-storm,leaf-tornado,leafage,leech-life,leech-seed,leer,lick,life-dew,light-screen,liquidation,lock-on,lovely-kiss,low-kick,low-sweep,lucky-chant,lunar-blessing,lunar-dance,lunge,luster-purge,mach-punch,magic-coat,magic-room,magical-leaf,magma-storm,magnet-bomb,magnet-rise,magnetic-flux,magnitude,mat-block,me-first,mean-look,meditate,mega-drain,mega-kick,mega-punch,megahorn,memento,metal-burst,metal-claw,metal-sound,meteor-beam,meteor-mash,metronome,milk-drink,mimic,mind-reader,minimize,miracle-eye,mirror-coat,mirror-move,mirror-shot,mist,mist-ball,misty-terrain,moonblast,moonlight,morning-sun,mud-bomb,mud-shot,mud-slap,mud-sport,muddy-water,mystical-fire,mystical-power,nasty-plot,natural-gift,nature-power,needle-arm,night-daze,night-shade,night-slash,nightmare,noble-roar,nuzzle,oblivion-wing,octazooka,odor-sleuth,ominous-wind,origin-pulse,outrage,overheat,pain-split,parabolic-charge,parting-shot,pay-day,payback,peck,perish-song,petal-blizzard,petal-dance,phantom-force,pin-missile,play-nice,play-rough,pluck,poison-fang,poison-gas,poison-jab,poison-powder,poison-sting,poison-tail,poltergeist,pounce,pound,powder,powder-snow,power-gem,power-split,power-swap,power-trick,power-trip,power-up-punch,power-whip,precipice-blades,present,protect,psybeam,psych-up,psychic,psychic-fangs,psychic-noise,psycho-boost,psycho-cut,psycho-shift,psyshock,psystrike,psywave,punishment,pursuit,quash,quick-attack,quick-guard,quiver-dance,rage,rage-fist,rage-powder,raging-bull,raging-fury,rain-dance,rapid-spin,razor-leaf,razor-shell,razor-wind,recover,recycle,reflect,reflect-type,refresh,relic-song,rest,retaliate,return,revenge,reversal,roar,roar-of-time,rock-blast,rock-climb,rock-polish,rock-slide,rock-smash,rock-throw,rock-tomb,rock-wrecker,role-play,rollout,roost,round,sacred-fire,sacred-sword,safeguard,sand-attack,sand-tomb,sandsear-storm,sandstorm,scald,scale-shot,scary-face,scorching-sands,scratch,screech,searing-shot,secret-power,secret-sword,seed-bomb,seed-flare,seismic-toss,self-destruct,shadow-ball,shadow-claw,shadow-force,shadow-punch,shadow-sneak,sharpen,sheer-cold,shell-smash,shift-gear,shock-wave,signal-beam,silver-wind,simple-beam,sing,sketch,skill-swap,skitter-smack,skull-bash,sky-attack,sky-drop,sky-uppercut,slack-off,slam,slash,sleep-powder,sleep-talk,sludge,sludge-bomb,sludge-wave,smack-down,smart-strike,smelling-salts,smog,smokescreen,snarl,snatch,snore,snowscape,soak,soft-boiled,solar-beam,solar-blade,sonic-boom,spacial-rend,spark,spider-web,spike-cannon,spikes,spiky-shield,spit-up,spite,splash,spore,stealth-rock,steam-eruption,steamroller,steel-wing,sticky-web,stockpile,stomp,stomping-tantrum,stone-edge,stored-power,storm-throw,strength,string-shot,struggle,struggle-bug,stun-spore,submission,substitute,sucker-punch,sunny-day,super-fang,supercell-slam,superpower,supersonic,surf,swagger,swallow,sweet-kiss,sweet-scent,swift,switcheroo,swords-dance,synchronoise,synthesis,tackle,tail-glow,tail-slap,tail-whip,tailwind,take-down,take-heart,taunt,tearful-look,techno-blast,techno-blast-electric,techno-blast-fire,techno-blast-ice,techno-blast-water,teeter-dance,telekinesis,teleport,temper-flare,tera-blast,thief,thousand-arrows,thousand-waves,thrash,throat-chop,thunder,thunder-fang,thunder-punch,thunder-shock,thunder-wave,thunderbolt,tickle,topsy-turvy,torment,toxic,toxic-spikes,toxic-thread,trailblaze,transform,tri-attack,trick,trick-or-treat,trick-room,triple-axel,triple-kick,trump-card,twin-beam,twineedle,twister,u-turn,uproar,v-create,vacuum-wave,venom-drench,venoshock,vice-grip,vine-whip,vital-throw,volt-switch,wake-up-slap,water-gun,water-pulse,water-shuriken,water-sport,water-spout,waterfall,wave-crash,weather-ball,whirlpool,whirlwind,wide-guard,wild-charge,wildbolt-storm,will-o-wisp,wing-attack,wish,withdraw,wonder-room,wood-hammer,work-up,worry-seed,wrap,wring-out,x-scissor,yawn,zap-cannon,zen-headbutt';
+  let _scanKnownMoves = null;
+  function scanKnownMoveSet() {
+    if (!_scanKnownMoves) {
+      _scanKnownMoves = new Set(SCAN_KNOWN_MOVES_STR.split(','));
+      Object.keys(MVD || {}).forEach(k => { if (MVD[k] && MVD[k].key) _scanKnownMoves.add(MVD[k].key); });
     }
+    return _scanKnownMoves;
+  }
+  function validDexId(id) {
+    const n = Number(id);
+    if (!Number.isFinite(n) || n <= 0 || Math.round(n) !== n) return false;
+    return scanDexSet().has(n);
+  }
 
-    s.under = s.under && typeof s.under === 'object' ? s.under : {};
-    ['geodes', 'opened'].forEach(k => {
-      const cur = s.under[k];
-      const cn = k === 'geodes' ? '晶洞' : '已开晶洞';
-      if (cur === undefined || cur === null) { s.under[k] = [0, 0, 0, 0, 0]; return; }
-      const tgt = [0, 0, 0, 0, 0];
-      let soft = false, hard = false;
-      if (Array.isArray(cur)) {
+  const SCAN_NAMES_ARR = String(typeof NAMES !== 'undefined' ? NAMES : '').split(',');
+  function scanMonName(id) {
+    const b = baseIdOf(id);
+    return SCAN_NAMES_ARR[b - 1] || ('#' + id);
+  }
+  function scanItemName(k) {
+    try { if (typeof ITEM_CN !== 'undefined' && ITEM_CN && ITEM_CN[k]) return ITEM_CN[k] + '(' + k + ')'; } catch (e) {}
+    return String(k);
+  }
+
+  // 官方 o(v)：非有限数按 0 算
+  function scanO(v) { return Number.isFinite(+v) ? +v : 0; }
+  function scanMoneyHeld(s) {
+    const stashM = s.link && s.link.stash ? s.link.stash.money : 0;
+    return (s.money || 0) + (stashM || 0);
+  }
+  function scanCoinHeld(s) {
+    const stashC = s.link && s.link.stash && s.link.stash.items ? s.link.stash.items.coin : 0;
+    return ((s.items && s.items.coin) || 0) + (stashC || 0);
+  }
+  function scanItemsHeld(s) {
+    const out = {};
+    const srcs = [s.items, s.link && s.link.stash ? s.link.stash.items : null];
+    for (const z of srcs) {
+      if (!z || typeof z !== 'object') continue;
+      Object.entries(z).forEach(([k, v]) => {
+        if (k !== 'coin' && v > 0) out[k] = (out[k] || 0) + (+v || 0);
+      });
+    }
+    return out;
+  }
+  function scanSumSpent(st) {
+    return Object.values((st && st.spent) || {}).reduce((a, v) => a + (Number.isFinite(+v) ? +v : 0), 0);
+  }
+
+  // 与官方 ledgerGaps()（ee + pe）同公式的本地计算
+  function calcOfficialGaps(s) {
+    const o = scanO;
+    const z = (s && s.stats) || {};
+    const Pe = {};
+    const posItems = [];
+    const outItems = [];
+    const ot = ts => Object.values(ts && typeof ts === 'object' ? ts : {}).reduce((ns, ds) => ns + Math.max(0, o(ds)), 0);
+    const Qt = s.under;
+    let nsMoney = 0, dsMoney = 0;
+
+    if (Qt && typeof Qt === 'object' && !Array.isArray(Qt)) {
+      const casItems = s.casino && s.casino.n ? s.casino.n.items : null;
+      const tsCas = Object.entries(casItems || {}).reduce((hs, kv) => /^gem-[a-z]+:[0-3]$/.test(kv[0]) ? hs + o(kv[1]) : hs, 0);
+      const nGot = (Array.isArray(Qt.opened) ? Qt.opened : []).reduce((hs, kn) => hs + o(kn), 0)
+        + o(Qt.eliteGems) + o(Qt.bought) + o(Qt.given) + tsCas;
+      const dCost = ot(Qt.gems) + o(Qt.gemsSpent) + 2 * o(Qt.fused) + o(Qt.recycled);
+      if (dCost > nGot) Pe.g = Math.round(dCost - nGot);
+
+      if (Qt.geoSince && Qt.geoSince.v === 2 && Array.isArray(Qt.geoSince.n) && Array.isArray(z.geoIn)) {
+        let hs = 0;
         for (let i = 0; i < 5; i++) {
-          if (i >= cur.length) continue;
-          const v = Number(cur[i]);
-          if (isN(v) && v >= 0 && Math.round(v) === v) tgt[i] = v;
-          else hard = true;
+          hs += Math.max(0, o(Qt.geodes && Qt.geodes[i]) + o(Qt.opened && Qt.opened[i]) - o(Qt.geoSince.n[i]) - o(z.geoIn[i]));
         }
-        if (cur.length > 5) hard = true;
-        else if (cur.length < 5) soft = true;
-      } else if (typeof cur === 'object') {
-        Object.keys(cur).forEach(key => {
-          const i = Number(key);
-          const v = Number(cur[key]);
-          if (i >= 0 && i < 5 && isN(v) && v > 0) tgt[i] = Math.round(v);
-        });
-        hard = true;
+        if (hs > 0) Pe.geo = Math.round(hs);
+      }
+    }
+
+    if (s.earnSince) {
+      const ts = o(s.earnSince.money) + o(z.earned) + o(z.moneyIn);
+      const ns = scanMoneyHeld(s) - ts;
+      nsMoney = ns;
+      if (ns > 0) Pe.m = Math.round(ns);
+      if (Number.isFinite(s.earnSince.spent)) {
+        const ds = ns + scanSumSpent(z) - s.earnSince.spent;
+        dsMoney = ds;
+        if (ds > 0 && ds > (Pe.m || 0)) Pe.ms = Math.round(ds);
+      }
+    }
+
+    if (s.coinSince) {
+      const ts = scanCoinHeld(s) - o(s.coinSince.coins) - o(z.coinIn) + o(z.coinOut);
+      if (ts > 0) Pe.c = Math.round(ts);
+    }
+
+    if (s.itemSince) {
+      const base = s.itemSince.items || {};
+      const inMap = z.itemIn || {};
+      const outMap = z.itemOut || {};
+      const held = scanItemsHeld(s);
+      let hi = 0;
+      const kn = [];
+      Object.entries(held).forEach(([pr, wr]) => {
+        const zr = wr - o(base[pr]) - o(inMap[pr]) + o(outMap[pr]);
+        if (zr > 0) { hi += zr; kn.push([pr, Math.round(zr)]); posItems.push([pr, zr]); }
+      });
+      if (hi > 0) {
+        Pe.i = Math.round(hi);
+        Pe.ik = Object.fromEntries(kn.sort((a, b) => b[1] - a[1]).slice(0, 12));
+      }
+      let zo = 0;
+      const xo = [];
+      Object.entries(outMap).forEach(([pr, wr]) => {
+        if (!(pr in held)) {
+          const zr = o(wr) - o(base[pr]) - o(inMap[pr]);
+          if (zr > 0) { zo += zr; xo.push([pr, Math.round(zr)]); outItems.push([pr, zr]); }
+        }
+      });
+      if (zo > 0) {
+        Pe.is = Math.round(zo);
+        Pe.isk = Object.fromEntries(xo.sort((a, b) => b[1] - a[1]).slice(0, 12));
+      }
+    }
+
+    // 活动碎片 pe()
+    {
+      const o2 = v => Number.isFinite(+v) ? Math.max(0, +v) : 0;
+      const uz = s.under && typeof s.under === 'object' ? s.under : {};
+      const slotBuy = [150, 500, 1000], gemPrice = [100, 170, 340, 1000, 5000];
+      const cost = slotBuy.slice(0, o2(uz.extra)).reduce((a, b) => a + b, 0)
+        + o2(uz.paid) + Math.max(0, o2(uz.bought) - o2(uz.paidN)) * Math.min.apply(null, gemPrice);
+      const now = Date.now();
+      const Ia = Math.max(1, Math.ceil((now - Date.UTC(2026, 9, 26)) / 864e5) + 1);
+      const tsD = Math.max(0, Math.ceil((now - Date.UTC(2026, 11, 7)) / 864e5));
+      const cap = (Ia - Math.min(Ia, tsD)) * 12 * 400 + Math.min(Ia, tsD) * 12 * 1000 + o2(uz.recycled) * 50;
+      const sh = Math.max(0, Math.round(o2(scanItemsHeld(s)['event-shard']) + cost - cap));
+      if (sh > 0) Pe.sh = sh;
+    }
+
+    return { gaps: Object.keys(Pe).length ? Pe : null, posItems: posItems, outItems: outItems, nsMoney: nsMoney, dsMoney: dsMoney };
+  }
+
+  // 模拟官方 load() 里的基线初始化后，游戏真实会算出的账本缺口
+  function simLoadLedger(s) {
+    let l;
+    try { l = JSON.parse(JSON.stringify(s)); } catch (e) { return calcOfficialGaps(s); }
+    if (!l || typeof l !== 'object') return calcOfficialGaps(s);
+    const st = l.stats = (l.stats && typeof l.stats === 'object') ? l.stats : {};
+    const Pe = (ot, qt) => Number.isFinite(ot) ? Math.min(ot, qt) : qt;
+    for (const k of ['earned', 'moneyIn']) st[k] = Math.round(+st[k] || 0);
+    if (!l.earnSince) {
+      l.earnSince = { at: Date.now(), money: Pe(st.moneySeen, scanMoneyHeld(l)), playMs: st.playMs, awayMs: st.awayMs };
+      st.earned = st.moneyIn = 0;
+    }
+    if (!Number.isFinite(l.earnSince.spent)) l.earnSince.spent = scanSumSpent(st);
+    for (const k of ['coinIn', 'coinOut']) st[k] = Math.round(+st[k] || 0);
+    if (!l.coinSince) {
+      l.coinSince = { at: Date.now(), coins: Pe(st.coinSeen, scanCoinHeld(l)) };
+      st.coinIn = st.coinOut = 0;
+    }
+    for (const bag of ['itemIn', 'itemOut']) {
+      st[bag] = Object.fromEntries(Object.entries(st[bag] && typeof st[bag] === 'object' ? st[bag] : {})
+        .map(kv => [kv[0], Math.round(+kv[1] || 0)]).filter(kv => kv[1] > 0));
+    }
+    if (!l.itemSince) {
+      const cur = scanItemsHeld(l);
+      const seen = st.itemSeen && typeof st.itemSeen === 'object' ? st.itemSeen : null;
+      l.itemSince = {
+        at: Date.now(),
+        items: seen ? Object.fromEntries(Object.entries(cur).map(kv => [kv[0], Pe(+seen[kv[0]] || 0, kv[1])])) : cur
+      };
+      st.itemIn = {};
+      st.itemOut = {};
+    }
+    return calcOfficialGaps(l);
+  }
+
+  // 与官方 xpForNext 完全一致的离线公式（已在 v0.6.354 上 2455 只真实精灵 0 误差核对）
+  function scanXpNeed(lv, rank, s) {
+    const chMap = { k: 'kanto', j: 'johto', h: 'hoenn', s: 'sinnoh', u: 'unova', c: 'kalos' };
+    const regCode = 'kkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjhhhhhhhhhhhhhhhhhssssssssssssssssssuuuuuuuuuuuuuuuuuucccccccccccccccccc';
+    const regXp = { johto: 1.25, hoenn: 1.25, sinnoh: 1.35, unova: 1.35, kalos: 1.35 };
+    const un = Math.max(0, Math.floor(Number(s.adv && s.adv.unlocked) || 0));
+    const code = regCode.charAt(Math.min(101, un)) || 'k';
+    const rx = regXp[chMap[code]] || 1;
+    const base = Math.floor(0.8 * Math.pow(lv, 2.4) + 10);
+    const ratio = Math.pow(1.328114089336069, 1 / 8);
+    const g = lv > 10 ? Math.pow(ratio, lv - 10) : 1;
+    const r = Math.min(5, Math.max(0, Math.floor(Number(rank) || 0)));
+    return Math.floor(base * g * 3 * rx * Math.pow(1.5, r));
+  }
+
+  // 与官方 TASTES.valid 一致
+  function scanTasteValid(t) {
+    const FL = { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 };
+    if (!t || typeof t !== 'object' || Array.isArray(t) || !(t.h in FL)) return false;
+    const U = t.up || {};
+    if (!U || typeof U !== 'object' || Array.isArray(U)) return false;
+    const c = Object.keys(U);
+    for (let i = 0; i < c.length; i++) {
+      const ct = c[i];
+      if (!(ct in FL) || ct === t.h || !(U[ct] > 0) || U[ct] > 25 + 1e-6) return false;
+    }
+    return c.length <= 2 && Number.isFinite(+(t.n || 0));
+  }
+  function scanTasteFix(t) {
+    const STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
+    const src = (t && typeof t === 'object') ? t : {};
+    const h = STATS.indexOf(src.h) >= 0 ? src.h : 'atk';
+    const up = {};
+    if (src.up && typeof src.up === 'object' && !Array.isArray(src.up)) {
+      Object.keys(src.up).forEach(k => {
+        if (k !== h && STATS.indexOf(k) >= 0 && Object.keys(up).length < 2) {
+          const v = Number(src.up[k]);
+          if (Number.isFinite(v) && v > 0) up[k] = Math.min(25, Math.round(v * 1e6) / 1e6);
+        }
+      });
+    }
+    const n = Number.isFinite(+src.n) ? Math.max(0, Math.round(+src.n)) : 0;
+    const sw = (src.sw && typeof src.sw === 'object' && !Array.isArray(src.sw)) ? src.sw : {};
+    return { h: h, up: up, sw: sw, n: n };
+  }
+
+  function scanSave(s, fix) {
+    fix = fix === true;
+    const list = [];
+    let changed = false;
+    const isObj = v => !!(v && typeof v === 'object' && !Array.isArray(v));
+    const pushOk = msg => list.push({ type: 'ok', msg: msg });
+    const pushWarn = msg => list.push({ type: 'warn', msg: msg });
+    const pushBad = msg => list.push({ type: 'bad', msg: msg });
+    const reportBad = (msg, fixFn, fixMsg) => {
+      if (fix && typeof fixFn === 'function') {
+        try {
+          fixFn();
+          changed = true;
+          list.push({ type: 'fixed', msg: '已修：' + (fixMsg || msg) });
+        } catch (e) {
+          list.push({ type: 'bad', msg: '尝试自动修失败（未强改）：' + msg + '（' + ((e && e.message) || e) + '）' });
+        }
       } else {
-        hard = true;
+        pushBad(msg);
       }
-      if (hard) {
-        s.under[k] = tgt;
-        bad('under.' + k + '（' + cn + '）原本不是标准五档数组，已按能读出来的值整理成 [0,0,0,0,0] 格式', true);
-      } else if (soft) {
-        s.under[k] = tgt;
-      } else if (tgt.some((v, i) => v !== cur[i])) {
-        s.under[k] = tgt;
-      }
-    });
-    if (s.under.gems && typeof s.under.gems === 'object') {
-      const gemTypes = new Set(GEM_TYPES.map(([k]) => k));
-      const unknownGems = [];
-      Object.keys(s.under.gems).slice().forEach(k => {
-        let kk = String(k);
-        if (/^gem-/.test(kk)) {
-          const from = kk;
-          const to = kk.slice(4);
-          const rawOld = s.under.gems[from];
-          const nv = Number(rawOld);
-          if (typeof rawOld !== 'number' || !isN(nv) || nv < 0) {
-            delete s.under.gems[from];
-            bad('宝石键 ' + from + ' 数量不合法，已删', true);
-            return;
-          }
-          s.under.gems[to] = (Math.round(Number(s.under.gems[to]) || 0) || 0) + Math.round(nv);
-          delete s.under.gems[from];
-          bad('宝石键 ' + from + ' 多了 gem- 前缀（游戏读不到），已并入 ' + to, true);
-          kk = to;
-        }
-        if (!Object.prototype.hasOwnProperty.call(s.under.gems, kk)) return;
-        const raw = s.under.gems[kk];
-        let v = raw;
-        if (typeof raw !== 'number') {
-          const nv = (typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : NaN;
-          if (isN(nv) && nv >= 0) {
-            v = nv;
-            s.under.gems[kk] = v;
-            bad('宝石 ' + kk + ' 数量类型不对，已转成数字', true);
-          } else {
-            delete s.under.gems[kk];
-            bad('宝石 ' + kk + ' 数量类型不对，已删', true);
-            return;
-          }
-        }
-        if (!isN(v) || v < 0) {
-          delete s.under.gems[kk];
-          bad('宝石 ' + kk + ' 数量不合法（' + String(raw) + '），已删', true);
-          return;
-        }
-        const parts = kk.split(':');
-        const knownKey = parts.length === 2 && gemTypes.has(parts[0]) && /^[0-4]$/.test(parts[1] || '');
-        if (!knownKey) {
-          unknownGems.push(kk);
-          return;
-        }
-        if (v === 0) {
-          delete s.under.gems[kk];
-        } else if (Math.round(v) !== v) { s.under.gems[kk] = Math.round(v); bad('宝石 ' + kk + ' 是小数，已取整', true); }
-      });
-      if (unknownGems.length) {
-        bad('宝石里有 ' + unknownGems.length + ' 个不认识的键（' + unknownGems.slice(0, 6).join('、') + (unknownGems.length > 6 ? '…' : '') + '），已保留未删', false);
-      }
-    }
-    if (!Array.isArray(s.stats.geoIn)) s.stats.geoIn = [0, 0, 0, 0, 0];
-    else if (s.stats.geoIn.length !== 5) {
-      const g = s.stats.geoIn;
-      const tgt = [0, 0, 0, 0, 0];
-      let hard = g.length > 5;
-      for (let i = 0; i < 5 && i < g.length; i++) {
-        const v = Number(g[i]);
-        if (isN(v) && v >= 0 && Math.round(v) === v) tgt[i] = v;
-        else hard = true;
-      }
-      s.stats.geoIn = tgt;
-      if (hard) bad('stats.geoIn（挖到的晶洞数）不是标准五档数组，已按能读出来的值整理成 [0,0,0,0,0] 格式', true);
-    }
-    for (let i = 0; i < 5; i++) {
-      const got = Math.round(Number(s.stats.geoIn[i]) || 0);
-      const have = Math.round(Number(s.under.geodes[i]) || 0) + Math.round(Number(s.under.opened[i]) || 0);
-      if (got < have) { s.stats.geoIn[i] = have; bad('第 ' + i + ' 档挖到的晶洞数比持有+已开的还少，已补齐', true); }
-    }
-
-    s.tower = s.tower && typeof s.tower === 'object' ? s.tower : {};
-    const bpIn = Math.max(0, Math.round(Number(s.tower.bpIn) || 0));
-    const bpOut = Math.max(0, Math.round(Number(s.tower.bpOut) || 0));
-    if (bpIn < bpOut) { s.tower.bpIn = bpOut; bad('对战点数“累计获得”比“累计消耗”还少，已拉平', true); }
-    if (s.tower.bpSince && typeof s.tower.bpSince === 'object') {
-      const bal = (s.tower.bpIn || 0) - (s.tower.bpOut || 0);
-      if (Number(s.tower.bpSince.bp) !== bal) { s.tower.bpSince.bp = bal; bad('点数结算快照和余额不一致，已同步', true); }
-    }
-
-    if (s.pension && Array.isArray(s.pension.eggs)) {
-      s.pension.eggs.forEach((e, i) => {
-        if (!e || typeof e !== 'object') { bad('孵蛋箱第 ' + (i + 1) + ' 颗数据损坏，已删', true); s.pension.eggs[i] = null; return; }
-        const laid = Number(e.laidAt) || 0, hatch = Number(e.hatchAt) || 0;
-        if (hatch && laid && hatch <= laid) { e.hatchAt = laid + 240 * 60000; bad('第 ' + (i + 1) + ' 颗蛋的孵化时间早于放置时间，已修正', true); }
-      });
-      s.pension.eggs = s.pension.eggs.filter(Boolean);
-    }
-    if (Number(s.tradePostAt) > Date.now() + 86400000) { s.tradePostAt = 0; bad('上架时间在未来，已归零', true); }
-    if (Number(s.lastTick) > Date.now() + 86400000) { s.lastTick = Date.now(); bad('lastTick 在未来，已改为现在', true); }
-
-    const all = monList(s);
-    all.forEach(t => {
-      const plain = t.kind === 'p';
-      const ref = t.ref;
-      const uid = plain ? String(ref.uid || '') : String(ref[0] || '');
-
-      const getLv = () => plain ? Number(ref.level) : Number(ref[2]);
-      const setLv = v => { if (plain) ref.level = v; else ref[2] = v; };
-      const lv = getLv();
-      if (!isN(lv) || lv < 1 || lv > 100 || Math.round(lv) !== lv) {
-        setLv(r0(lv, 1, 100));
-        bad('有精灵等级不合法（0/超过 100/小数）：' + (plain ? (NAMES[(Number(ref.id) || 1) - 1] || '?') : '#' + uid.slice(-4)) + '，已改成合法值', true);
-      }
-      const id = plain ? Number(ref.id) : Number(ref[1]);
-      if (!isDexId(id)) {
-        bad('有精灵的图鉴号不合法（' + id + '），这项没法自动修，得手动改或删', false);
-      }
-      const need = needOf(formBase(id));
-      if (need && getLv() < need) {
-        setLv(need);
-        bad('有精灵等级低于该形态最低等级：' + (NAMES[id - 1] || id) + '，已提到 Lv' + need, true);
-      }
-      const xp = plain ? Number(ref.xp) : Number(ref[3]);
-      if (!isN(xp) || xp < 0) { if (plain) ref.xp = 0; else ref[3] = 0; bad('有精灵经验为负或非法，已清零', true); }
-
-      const ex = plain ? ref : (ref[7] && typeof ref[7] === 'object' ? ref[7] : null);
-      if (ex) {
-        if (ex.rank != null && (!isN(Number(ex.rank)) || Number(ex.rank) < 0 || Number(ex.rank) > 5 || Math.round(Number(ex.rank)) !== Number(ex.rank))) {
-          ex.rank = r0(ex.rank, 0, 5); bad('有精灵段位不合法（0-5 之外），已修正', true);
-        }
-        if (ex.wins != null && (!isN(Number(ex.wins)) || Number(ex.wins) < 0)) { ex.wins = 0; bad('有精灵胜场为负或非法，已清零', true); }
-        if (ex.tries != null && (!isN(Number(ex.tries)) || Number(ex.tries) < 0)) { delete ex.tries; bad('有精灵尝试次数非法，已删', true); }
-
-        if (Array.isArray(ex.ban)) {
-          const base = formBase(id) || id;
-          const d = LED[base];
-          const own = new Set();
-          if (d) d.learn.forEach(([L, mk]) => { if (L <= getLv() && MVD[mk]) own.add(MVD[mk].key); });
-          const keysAll = new Set(Object.keys(MVD).map(i => MVD[i].key));
-          const kept = [], unknownMoves = [];
-          ex.ban.forEach(k => {
-            if (typeof k !== 'string') { bad('有精灵禁招含非字符串项，已剔除', true); return; }
-            if (!own.has(k) && !keysAll.has(k)) unknownMoves.push(k);
-            kept.push(k);
-          });
-          if (unknownMoves.length) {
-            bad('有精灵禁招含 ' + unknownMoves.length + ' 个不认识的招式（' + unknownMoves.slice(0, 4).join('、') + (unknownMoves.length > 4 ? '…' : '') + '），已保留未删', false);
-          }
-          if (kept.length !== ex.ban.length) ex.ban = kept;
-          const allOwnBanned = own.size > 0 && Array.from(own).every(k => kept.indexOf(k) >= 0);
-          if (allOwnBanned) {
-            let best = '', bp = -1;
-            own.forEach(k => {
-              const mv = Object.keys(MVD).map(i => MVD[i]).find(m => m.key === k);
-              const p = mv ? mv.pow : 0;
-              if (p > bp) { bp = p; best = k; }
-            });
-            if (best) { ex.ban = kept.filter(k => k !== best); bad('有精灵把所有招都禁了，已放开威力最高的“' + best + '”', true); }
-          }
-          if (!ex.ban.length) delete ex.ban;
-        } else if (ex.ban !== undefined && !Array.isArray(ex.ban) && typeof ex.ban !== 'object') {
-          delete ex.ban; bad('有精灵禁招字段格式不对，已清空', true);
-        }
-      }
-    });
-
-    const dedupe = arr => {
-      if (!Array.isArray(arr)) return 0;
-      const seen = new Set();
-      let removed = 0;
-      for (let i = arr.length - 1; i >= 0; i--) {
-        const it = arr[i];
-        if (!it || typeof it !== 'object') continue;
-        const uid = String(Array.isArray(it) ? it[0] : it.uid || '');
-        if (!uid) continue;
-        if (seen.has(uid)) { arr.splice(i, 1); removed++; } else seen.add(uid);
-      }
-      return removed;
     };
-    const dups = dedupe(s.mons) + dedupe(s.m) + (s.mz ? dedupe(s.mz.m) : 0);
-    if (dups) bad('有 ' + dups + ' 只精灵 uid 重复，已删掉多出来的那只', true);
+    const section = (name, fn) => {
+      try { fn(); } catch (e) {
+        list.push({ type: 'bad', msg: name + ' 检查中途出错（其余项目已继续）：' + ((e && e.message) || e) });
+      }
+    };
 
-    if (Array.isArray(s.team)) {
-      const uids = new Set(all.map(t => String(t.kind === 'p' ? t.ref.uid : t.ref[0])));
-      const before = s.team.length;
-      s.team = s.team.filter(u => uids.has(String(u)));
-      if (s.team.length !== before) bad('队伍里有 ' + (before - s.team.length) + ' 个 uid 对不上任何精灵，已移除', true);
-      if (s.team.length > 6) { s.team = s.team.slice(0, 6); bad('队伍超过 6 只，已截断', true); }
+    if (!isObj(s)) {
+      return { list: [{ type: 'bad', msg: '存档内容不是有效的对象' }], changed: false, okCount: 0, fixedCount: 0, badLeft: 1, warnCount: 0 };
     }
 
-    [['dex', '图鉴'], ['seen', '遇见记录'], ['seenShiny', '闪光记录']].forEach(([k, cn]) => {
-      if (!s[k] || typeof s[k] !== 'object') return;
-      const unknown = [];
-      Object.keys(s[k]).forEach(id => {
-        if (!isDexId(Number(id))) unknown.push(id);
-      });
-      if (unknown.length) {
-        bad(cn + '里有 ' + unknown.length + ' 个不认识的编号（' + unknown.slice(0, 6).join('、') + (unknown.length > 6 ? '…' : '') + '），已保留未删', false);
+    // A. 结构与云端瘦身识别
+    section('基础结构', () => {
+      const slimTop = ['earnSince', 'coinSince', 'itemSince'].filter(k => !(k in s));
+      const slimSt = ['moneyIn', 'moneySeen', 'coinIn', 'coinOut', 'coinSeen', 'itemIn', 'itemOut', 'itemSeen', 'geoIn', 'geoSeen']
+        .filter(k => isObj(s.stats) && !(k in s.stats));
+      if (slimTop.length || slimSt.length >= 4) {
+        pushWarn('这是云端瘦身格式（官方云同步会自动删掉 ' + slimTop.concat(slimSt).slice(0, 5).join('、') +
+          ' 等账本字段），属正常现象，不是被人删账。本体检不会给它们补 0，游戏载入时会按你当前的存款/硬币/背包自动重建干净基线。');
+      }
+      if (!isObj(s.stats)) {
+        reportBad('缺少 stats 账本对象', () => { s.stats = {}; }, '已补建空的 stats 账本');
+      }
+      if (!isObj(s.items)) {
+        reportBad('缺少 items 背包对象', () => { s.items = {}; }, '已补建空的 items 背包');
       }
     });
 
-    if (!list.length) bad('没发现明显不合法的地方', false);
-    return list;
+    // B. 基础计数与金钱
+    section('基础数值', () => {
+      const st = isObj(s.stats) ? s.stats : {};
+      const now = Date.now();
+      if (!Number.isFinite(s.money) || s.money < 0 || Math.round(s.money) !== s.money) {
+        reportBad('身上金钱不合法：当前为 ' + String(s.money) + '（正常是非负整数）',
+          () => { s.money = Math.max(0, Math.round(Number(s.money) || 0)); },
+          '身上金钱已改为非负整数 ' + Math.max(0, Math.round(Number(s.money) || 0)) + ' P');
+      }
+      const cntBad = [];
+      ['throws', 'caught', 'battles', 'trades', 'wins', 'evolutions', 'hatched'].forEach(k => {
+        if (!(k in st)) return;
+        const v = Number(st[k]);
+        if (!Number.isFinite(v) || v < 0 || Math.round(v) !== v) cntBad.push(k + '=' + String(st[k]));
+      });
+      if (cntBad.length) {
+        reportBad('有 ' + cntBad.length + ' 项统计计数不是非负整数（' + cntBad.slice(0, 4).join('、') + '）',
+          () => { cntBad.forEach(t => { const k = t.split('=')[0]; st[k] = Math.max(0, Math.round(Number(st[k]) || 0)); }); },
+          '已把 ' + cntBad.length + ' 项非法统计计数改为非负整数');
+      }
+      ['playMs', 'awayMs'].forEach(k => {
+        if (!(k in st)) return;
+        const v = Number(st[k]);
+        if (!Number.isFinite(v) || v < 0) {
+          reportBad('stats.' + k + ' 时间累计不合法（' + String(st[k]) + '）', () => { st[k] = Math.max(0, Math.round(Number(st[k]) || 0)); });
+        }
+      });
+      if (Number.isFinite(+s.tradePostAt) && Number(s.tradePostAt) > now + 86400000) {
+        reportBad('交易上架时间 tradePostAt 在未来（' + new Date(Number(s.tradePostAt)).toLocaleString() + '）', () => { s.tradePostAt = 0; });
+      }
+      if (Number.isFinite(+s.lastTick) && Number(s.lastTick) > now + 86400000) {
+        reportBad('游戏心跳时间 lastTick 在未来（' + new Date(Number(s.lastTick)).toLocaleString() + '）', () => { s.lastTick = now; });
+      }
+    });
+
+    // C. 消费明细 stats.spent 与老虎机一致性
+    section('消费账本', () => {
+      const st = isObj(s.stats) ? s.stats : {};
+      const SPENT_CN = { candy: '糖果', shop: '商店', pension: '寄养设施', casino: '老虎机', mktbuy: '黑市买入', mkttax: '黑市手续费', trade: '交换', under: '地下刷新' };
+      const SPENT_MOD = { candy: 200, shop: 200, pension: 50000, casino: 2500, under: 5000 };
+      const origCasSt = st.spent && typeof st.spent === 'object' ? st.spent.casino : undefined;
+
+      if ('spent' in st && !isObj(st.spent)) {
+        reportBad('stats.spent 消费账本不是对象', () => { st.spent = {}; });
+      }
+      if (isObj(st.spent)) {
+        const unknownSpent = Object.keys(st.spent).filter(k => !(k in SPENT_CN) && Number(st.spent[k]) !== 0);
+        if (unknownSpent.length) {
+          pushWarn('stats.spent 里有官方不认识的项目：' + unknownSpent.slice(0, 5).map(k => k + '=' + st.spent[k]).join('、') +
+            '（官方统计总消费会把它们一起加进去；已保留未删）。');
+        }
+
+        const badItems = [];
+        Object.keys(SPENT_CN).forEach(k => {
+          if (!(k in st.spent)) return;
+          const raw = st.spent[k], v = Number(raw);
+          if (!Number.isFinite(v) || v < 0 || Math.round(v) !== v) {
+            const nv = Math.max(0, Math.round(Number.isFinite(v) ? v : 0));
+            badItems.push({ k: k, nv: nv, desc: SPENT_CN[k] + '消费=' + String(raw) + '（不是合法非负整数）' });
+          } else if (SPENT_MOD[k] && Math.round(v) % SPENT_MOD[k] !== 0) {
+            const nv = Math.floor(v / SPENT_MOD[k]) * SPENT_MOD[k];
+            badItems.push({ k: k, nv: nv, desc: SPENT_CN[k] + '消费=' + v + ' P（余 ' + (v % SPENT_MOD[k]) + '，正常必须是 ' + SPENT_MOD[k] + ' 的整数倍）' });
+          }
+        });
+        if (badItems.length) {
+          const tailNote = badItems.length >= 2 ? '。多项同时带零散尾数，是外部“平账脚本”硬摊总消费的特征' : '';
+          reportBad('发现 ' + badItems.length + ' 项消费金额不符合官方规律：' + badItems.map(b => b.desc).join('；') + tailNote,
+            () => { badItems.forEach(b => { st.spent[b.k] = b.nv; }); },
+            '已把 ' + badItems.length + ' 项消费向下对齐到合法倍数（' + badItems.map(b => SPENT_CN[b.k] + '→' + b.nv).join('，') + '），不多报消费');
+        }
+
+        // 老虎机专项：casino.n.spent 与 stats.spent.casino 必须一致
+        const cN = s.casino && isObj(s.casino.n) ? s.casino.n : null;
+        if (cN) {
+          const slotIssues = [];
+          let needCasFix = false;
+          const cnVal = Number(cN.spent);
+          const stCas = isObj(st.spent) ? Number(st.spent.casino) : NaN;
+          if (cN.spent === undefined || !Number.isFinite(cnVal) || cnVal < 0 || Math.round(cnVal) !== cnVal || Math.round(cnVal) % 2500 !== 0) {
+            slotIssues.push('casino.n.spent=' + String(cN.spent) + ' 不符合 2500 整数倍');
+            needCasFix = true;
+          }
+          if (Number.isFinite(stCas) && cN.spent !== undefined && cnVal !== stCas) {
+            slotIssues.push('老虎机两处记录不一致（casino.n.spent=' + String(cN.spent) + '，stats.spent.casino=' + String(isObj(st.spent) ? st.spent.casino : undefined) + '）');
+            needCasFix = true;
+          } else if (Number.isFinite(stCas) && origCasSt !== (isObj(st.spent) ? st.spent.casino : undefined) && cN.spent !== undefined && cnVal !== stCas) {
+            slotIssues.push('老虎机两处记录不一致');
+            needCasFix = true;
+          }
+          if (needCasFix) {
+            reportBad('老虎机消费账异常：' + slotIssues.join('；') + '（官方每转一次同时加这两处，必须相等且都是 2500 的倍数）',
+              () => {
+                if (!isObj(st.spent)) st.spent = {};
+                const a = Number.isFinite(cnVal) ? cnVal : 0;
+                const b = Number.isFinite(Number(st.spent.casino)) ? Number(st.spent.casino) : a;
+                const u = Math.floor(Math.max(0, Math.min(a, b)) / 2500) * 2500;
+                cN.spent = u;
+                st.spent.casino = u;
+              },
+              '已把两处老虎机消费统一对齐为合法的 2500 整数倍');
+          }
+          if (cN.spins !== undefined) {
+            const sp = Number(cN.spins);
+            if (!Number.isFinite(sp) || sp < 0 || Math.round(sp) !== sp) {
+              reportBad('老虎机转数 spins 不合法（' + String(cN.spins) + '）', () => { cN.spins = Math.max(0, Math.round(Number(cN.spins) || 0)); });
+            } else if (sp > 0) {
+              const finalSpent = isObj(st.spent) ? Number(st.spent.casino) : NaN;
+              if (Number.isFinite(finalSpent) && (finalSpent < 2500 * sp || finalSpent > 625000 * sp)) {
+                pushWarn('老虎机转数 spins=' + sp + ' 与消费总额 ' + finalSpent + ' P 对不上：正常每转消费在 2,500~625,000 P 之间（说明转数或消费被单独改过；为避免编造赌博记录，不自动改转数，仅提示）。');
+              }
+            }
+          }
+          if (cN.bets !== undefined) {
+            const bt = Number(cN.bets);
+            if (!Number.isFinite(bt) || bt < 0 || Math.round(bt) !== bt) {
+              reportBad('老虎机倍数累计 bets 不合法（' + String(cN.bets) + '）', () => { cN.bets = Math.max(0, Math.round(Number(cN.bets) || 0)); });
+            }
+          }
+        }
+      }
+    });
+
+    // D. 背包道具与账本累计项（只清已存在的键，不碰云端瘦身缺省字段）
+    section('背包与累计项', () => {
+      const st = isObj(s.stats) ? s.stats : {};
+      if (isObj(s.items)) {
+        const badIt = [];
+        Object.keys(s.items).forEach(k => {
+          const v = Number(s.items[k]);
+          if (!Number.isFinite(v) || v < 0) {
+            badIt.push({ k: k, mode: k === 'coin' ? 'zero' : 'del', msg: scanItemName(k) + '=' + String(s.items[k]) });
+          } else if (Math.round(v) !== v) {
+            badIt.push({ k: k, mode: 'round', msg: scanItemName(k) + '是小数 ' + v });
+          }
+        });
+        if (badIt.length) {
+          reportBad('背包里有 ' + badIt.length + ' 项道具数量不合法：' + badIt.slice(0, 5).map(b => b.msg).join('、') + (badIt.length > 5 ? ' 等' : ''),
+            () => {
+              badIt.forEach(b => {
+                if (b.mode === 'del') delete s.items[b.k];
+                else s.items[b.k] = Math.max(0, Math.round(Number(s.items[b.k]) || 0));
+              });
+            },
+            '已清理 ' + badIt.length + ' 项非法背包数量（负数项删除、小数取整；coin 负数归零）');
+        }
+      }
+
+      ['itemIn', 'itemOut', 'itemSeen'].forEach(bag => {
+        if (!isObj(st[bag])) return;
+        const badK = [];
+        Object.keys(st[bag]).forEach(k => {
+          const v = Number(st[bag][k]);
+          if (!Number.isFinite(v) || v < 0 || (bag !== 'itemSeen' && v === 0) || Math.round(v) !== v) badK.push(k);
+        });
+        if (badK.length) {
+          reportBad('stats.' + bag + ' 里有 ' + badK.length + ' 个非法道具累计项（如 ' + badK.slice(0, 3).join('、') + '）',
+            () => { badK.forEach(k => { delete st[bag][k]; }); },
+            '已清理 stats.' + bag + ' 里的 ' + badK.length + ' 个非法累计项');
+        }
+      });
+
+      const bagStatBad = [];
+      ['moneyIn', 'coinIn', 'coinOut'].forEach(k => {
+        if (!(k in st)) return;
+        const v = Number(st[k]);
+        if (!Number.isFinite(v) || v < 0 || Math.round(v) !== v) bagStatBad.push(k);
+      });
+      if (bagStatBad.length) {
+        reportBad('stats.' + bagStatBad.join('、stats.') + ' 不是非负整数',
+          () => { bagStatBad.forEach(k => { st[k] = Math.max(0, Math.round(Number(st[k]) || 0)); }); });
+      }
+      // moneySeen / coinSeen 非法时不能填 0（填 0 会让官方 load 把基线算成 0，爆出巨额 m/c 缺口）
+      if ('moneySeen' in st && (!Number.isFinite(+st.moneySeen) || Number(st.moneySeen) < 0)) {
+        const target = Math.max(0, Math.round(scanMoneyHeld(s)));
+        reportBad('stats.moneySeen（上次存钱快照）非法（' + String(st.moneySeen) + '），填 0 会导致巨额金钱缺口', () => { st.moneySeen = target; },
+          '已把 moneySeen 对齐为当前存款 ' + target + '（未填 0）');
+      }
+      if ('coinSeen' in st && (!Number.isFinite(+st.coinSeen) || Number(st.coinSeen) < 0)) {
+        const target = Math.max(0, Math.round(scanCoinHeld(s)));
+        reportBad('stats.coinSeen（上次硬币快照）非法（' + String(st.coinSeen) + '），填 0 会导致巨额硬币缺口', () => { st.coinSeen = target; },
+          '已把 coinSeen 对齐为当前硬币 ' + target + '（未填 0）');
+      }
+
+      if ('itemSince' in s && s.itemSince !== undefined) {
+        if (!isObj(s.itemSince) || !isObj(s.itemSince.items)) {
+          reportBad('道具基线 itemSince 已损坏（游戏读档会按它核对背包来源）', () => {
+            const cur = scanItemsHeld(s);
+            const seen = isObj(st.itemSeen) ? st.itemSeen : null;
+            s.itemSince = {
+              at: Date.now(),
+              items: seen ? Object.fromEntries(Object.entries(cur).map(kv => [kv[0], Math.min(Number.isFinite(+seen[kv[0]]) ? +seen[kv[0]] : cur[kv[0]], kv[1])])) : cur
+            };
+            st.itemIn = {};
+            st.itemOut = {};
+          }, '已按官方 load() 规则重建损坏的 itemSince（用当前背包/itemSeen 对齐，未补 0）');
+        } else {
+          const badB = [];
+          Object.keys(s.itemSince.items).forEach(k => {
+            const v = Number(s.itemSince.items[k]);
+            if (!Number.isFinite(v) || v < 0 || Math.round(v) !== v) badB.push(k);
+          });
+          if (badB.length) {
+            reportBad('itemSince 基线里有 ' + badB.length + ' 个负数/非整数项',
+              () => { badB.forEach(k => { s.itemSince.items[k] = Math.max(0, Math.round(Number(s.itemSince.items[k]) || 0)); }); });
+          }
+        }
+      }
+    });
+
+    // E. 晶洞与宝石
+    section('晶洞与宝石', () => {
+      const st = isObj(s.stats) ? s.stats : {};
+      if (!isObj(s.under)) {
+        reportBad('缺少 under 地下数据对象', () => { s.under = {}; });
+        return;
+      }
+      ['geodes', 'opened'].forEach(k => {
+        const cur = s.under[k];
+        const cn = k === 'geodes' ? '持有晶洞' : '已开晶洞';
+        if (cur === undefined || cur === null) {
+          if (fix) { s.under[k] = [0, 0, 0, 0, 0]; changed = true; }
+          return;
+        }
+        const tgt = [0, 0, 0, 0, 0];
+        let hard = false, soft = false;
+        if (Array.isArray(cur)) {
+          for (let i = 0; i < 5; i++) {
+            if (i >= cur.length) continue;
+            const v = Number(cur[i]);
+            if (Number.isFinite(v) && v >= 0 && Math.round(v) === v) tgt[i] = v;
+            else hard = true;
+          }
+          if (cur.length > 5) hard = true;
+          else if (cur.length < 5) soft = true;
+        } else if (isObj(cur)) {
+          Object.keys(cur).forEach(key => {
+            const i = Number(key), v = Number(cur[key]);
+            if (i >= 0 && i < 5 && Number.isFinite(v) && v > 0) tgt[i] = Math.round(v);
+          });
+          hard = true;
+        } else hard = true;
+
+        if (hard) {
+          reportBad('under.' + k + '（' + cn + '）不是标准五档数组', () => { s.under[k] = tgt; }, '已把 under.' + k + ' 整理为标准五档数组');
+        } else if (soft && fix) {
+          s.under[k] = tgt; changed = true;
+        }
+      });
+
+      if (isObj(s.under.gems)) {
+        const gemCopy = Object.assign({}, s.under.gems);
+        const gemTypes = new Set(GEM_TYPES.map(row => row[0]));
+        const unknownGems = [];
+        const msgsFixed = [], msgsBad = [];
+        let dirty = false;
+        Object.keys(gemCopy).slice().forEach(k => {
+          let kk = String(k);
+          if (/^gem-/.test(kk)) {
+            const from = kk, to = kk.slice(4);
+            const rawOld = gemCopy[from];
+            const nv = Number(rawOld);
+            if (typeof rawOld !== 'number' || !Number.isFinite(nv) || nv < 0) {
+              delete gemCopy[from]; dirty = true;
+              msgsBad.push('宝石键 ' + from + ' 数量不合法（已删）');
+              return;
+            }
+            gemCopy[to] = (Math.round(Number(gemCopy[to]) || 0) || 0) + Math.round(nv);
+            delete gemCopy[from]; dirty = true;
+            msgsFixed.push('宝石键 ' + from + ' 多了 gem- 前缀（游戏读不到），已并入 ' + to);
+            kk = to;
+          }
+          if (!(kk in gemCopy)) return;
+          const raw = gemCopy[kk];
+          let v = raw;
+          if (typeof raw !== 'number') {
+            const nv = (typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : NaN;
+            if (Number.isFinite(nv) && nv >= 0) { v = nv; gemCopy[kk] = v; dirty = true; msgsFixed.push('宝石 ' + kk + ' 数量已从字符串转成数字'); }
+            else { delete gemCopy[kk]; dirty = true; msgsBad.push('宝石 ' + kk + ' 数量类型不对，已删'); return; }
+          }
+          if (!Number.isFinite(v) || v < 0) {
+            delete gemCopy[kk]; dirty = true; msgsBad.push('宝石 ' + kk + ' 数量为负/非法（' + String(raw) + '），已删'); return;
+          }
+          const parts = kk.split(':');
+          const knownKey = parts.length === 2 && gemTypes.has(parts[0]) && /^[0-4]$/.test(parts[1] || '');
+          if (!knownKey) { unknownGems.push(kk); return; }
+          if (v === 0) { delete gemCopy[kk]; dirty = true; }
+          else if (Math.round(v) !== v) { gemCopy[kk] = Math.round(v); dirty = true; msgsFixed.push('宝石 ' + kk + ' 是小数，已取整'); }
+        });
+        if (dirty) {
+          if (fix) { s.under.gems = gemCopy; changed = true; }
+          msgsBad.forEach(m => list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + m }));
+          msgsFixed.forEach(m => list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + m }));
+        }
+        if (unknownGems.length) {
+          pushWarn('宝石栏有 ' + unknownGems.length + ' 个不认识的键（' + unknownGems.slice(0, 6).join('、') + (unknownGems.length > 6 ? '…' : '') + '），已保留未删。');
+        }
+      }
+
+      // geoIn 只在原本存在时清理非法元素；绝不强拉平、不在瘦身档新建
+      if (Array.isArray(st.geoIn)) {
+        const g = st.geoIn;
+        const badIdx = [];
+        for (let i = 0; i < g.length; i++) {
+          const v = Number(g[i]);
+          if (!Number.isFinite(v) || v < 0 || Math.round(v) !== v) badIdx.push(i);
+        }
+        if (badIdx.length || g.length > 5) {
+          reportBad('stats.geoIn（晶洞累计获得）数组元素不合法或长度超过 5', () => {
+            const tgt = [0, 0, 0, 0, 0];
+            for (let i = 0; i < 5 && i < g.length; i++) {
+              const v = Number(g[i]);
+              tgt[i] = Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+            }
+            st.geoIn = tgt;
+          });
+        } else if (g.length < 5 && fix) {
+          const tgt = g.slice();
+          while (tgt.length < 5) tgt.push(0);
+          st.geoIn = tgt; changed = true;
+        }
+      }
+      if ('gemsSpent' in s.under) {
+        const v = Number(s.under.gemsSpent);
+        if (!Number.isFinite(v) || v < 0 || Math.round(v) !== v) {
+          reportBad('under.gemsSpent（宝石消耗累计）不合法（' + String(s.under.gemsSpent) + '）',
+            () => { s.under.gemsSpent = Math.max(0, Math.round(Number(s.under.gemsSpent) || 0)); });
+        }
+      }
+    });
+
+    // F. 对战塔点数（不再乱改 bpSince 基线）
+    section('对战塔点数', () => {
+      if (!isObj(s.tower)) return;
+      const t = s.tower;
+      const badT = [];
+      ['bp', 'bpIn', 'bpOut'].forEach(k => {
+        if (!(k in t)) return;
+        const v = Number(t[k]);
+        if (!Number.isFinite(v) || v < 0 || Math.round(v) !== v) badT.push(k + '=' + String(t[k]));
+      });
+      if (badT.length) {
+        reportBad('对战塔点数 ' + badT.join('、') + ' 不是非负整数',
+          () => { badT.forEach(s0 => { const k = s0.split('=')[0]; t[k] = Math.max(0, Math.round(Number(t[k]) || 0)); }); });
+      }
+      if (Number.isFinite(+t.bp) && Number.isFinite(+t.bpIn) && Number.isFinite(+t.bpOut)) {
+        const bal = Math.round(t.bpIn) - Math.round(t.bpOut);
+        if (Math.round(t.bp) !== bal) {
+          pushWarn('对战点数余额 bp=' + Math.round(t.bp) + ' 与「bpIn-bpOut」（' + bal + '）不一致（官方 bpSince 是独立快照，本体检只提示，不乱改 bpSince）。');
+        }
+      }
+    });
+
+    // G. 寄养蛋与结构去重
+    section('寄养与UID', () => {
+      if (isObj(s.pension) && Array.isArray(s.pension.eggs)) {
+        const eggs = s.pension.eggs;
+        const badIdx = [], badTime = [];
+        eggs.forEach((e, i) => {
+          if (!isObj(e)) { badIdx.push(i); return; }
+          const laid = Number(e.laidAt) || 0, hatch = Number(e.hatchAt) || 0;
+          if (laid && hatch && hatch <= laid) badTime.push(i);
+        });
+        if (badIdx.length || badTime.length) {
+          reportBad('孵蛋箱有 ' + (badIdx.length + badTime.length) + ' 颗蛋数据异常（损坏或孵化时间早于放置时间）',
+            () => {
+              badTime.forEach(i => { eggs[i].hatchAt = (Number(eggs[i].laidAt) || Date.now()) + 240 * 60000; });
+              for (let i = badIdx.length - 1; i >= 0; i--) eggs.splice(badIdx[i], 1);
+            },
+            '已修好孵化时间倒挂的蛋（+240 分钟）并清理损坏蛋数据');
+        }
+      }
+
+      // 先去重主列表和压缩数组里的重复 uid，再算队伍
+      const dedupeArr = arr => {
+        if (!Array.isArray(arr)) return 0;
+        const seen = new Set();
+        let removed = 0, invalid = 0;
+        for (let i = arr.length - 1; i >= 0; i--) {
+          const it = arr[i];
+          if (!it || typeof it !== 'object') { if (fix) arr.splice(i, 1); invalid++; continue; }
+          const uid = String(Array.isArray(it) ? (it[0] || '') : (it.uid || ''));
+          if (!uid) continue;
+          if (seen.has(uid)) { if (fix) arr.splice(i, 1); removed++; }
+          else seen.add(uid);
+        }
+        return removed + invalid;
+      };
+      const dupCnt = dedupeArr(s.mons) + dedupeArr(s.m) + (isObj(s.mz) ? dedupeArr(s.mz.m) : 0);
+      if (dupCnt > 0) {
+        if (fix) changed = true;
+        list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + '主背包/压缩列表里有 ' + dupCnt + ' 条重复 uid 或无效占位精灵' + (fix ? '，已删掉重复的那条（保留最后一条）' : '') });
+      }
+
+      // 跨容器重复 uid 检测（只报告不跨栏删，防止丢挂单/寄养宠）
+      const uidLocs = new Map();
+      const noteUid = (u, label) => {
+        u = String(u || '');
+        if (!u) return;
+        if (!uidLocs.has(u)) uidLocs.set(u, new Set());
+        uidLocs.get(u).add(label);
+      };
+      if (Array.isArray(s.mons)) s.mons.forEach(m => { if (isObj(m)) noteUid(m.uid, '主背包'); });
+      ['m'].forEach(k => { if (Array.isArray(s[k])) s[k].forEach(a => { if (Array.isArray(a)) noteUid(a[0], '主背包'); }); });
+      if (isObj(s.mz) && Array.isArray(s.mz.m)) s.mz.m.forEach(a => { if (Array.isArray(a)) noteUid(a[0], '主背包'); });
+      if (isObj(s.pension) && Array.isArray(s.pension.mons)) s.pension.mons.forEach(e => { if (isObj(e) && isObj(e.mon)) noteUid(e.mon.uid, '寄养栏'); });
+      if (isObj(s.under) && Array.isArray(s.under.slots)) {
+        s.under.slots.forEach(sl => {
+          if (isObj(sl) && Array.isArray(sl.mons)) sl.mons.forEach(m => { if (isObj(m)) noteUid(m.uid, '地下槽位'); });
+        });
+      }
+      if (Array.isArray(s.worldOuts)) s.worldOuts.forEach(o => { if (isObj(o) && isObj(o.mon)) noteUid(o.mon.uid, '世界挂单'); });
+      if (isObj(s.tradeOut) && isObj(s.tradeOut.mon)) noteUid(s.tradeOut.mon.uid, '交易挂出');
+      if (isObj(s.tradeIn) && isObj(s.tradeIn.mon)) noteUid(s.tradeIn.mon.uid, '交易待收');
+      if (Array.isArray(s.mktOut)) s.mktOut.forEach(o => { if (isObj(o) && isObj(o.mon)) noteUid(o.mon.uid, '黑市挂单'); });
+      if (isObj(s.pension) && Array.isArray(s.pension.eggs)) s.pension.eggs.forEach(e => { if (isObj(e) && e.uid) noteUid(e.uid, '孵化中的蛋'); });
+
+      const crossDup = [];
+      uidLocs.forEach((set, uid) => { if (set.size > 1) crossDup.push('uid …' + uid.slice(-6) + ' 同时出现在【' + Array.from(set).join(' + ') + '】'); });
+      if (crossDup.length) {
+        pushBad('有 ' + crossDup.length + ' 只精灵的 uid 同时出现在多个位置（正常一只精灵同一时间只待在一个地方）：' +
+          crossDup.slice(0, 4).join('；') + '。为避免误删挂单或丢宠，本工具不跨栏自动删，请手动核对。');
+      }
+      if (dupCnt === 0 && crossDup.length === 0) pushOk('精灵 uid 唯一性检查通过（主背包无重复，跨容器无串号）。');
+
+      // 队伍与伙伴必须指向主背包
+      const mainUids = new Set();
+      if (Array.isArray(s.mons)) s.mons.forEach(m => { if (isObj(m) && m.uid) mainUids.add(String(m.uid)); });
+      if (Array.isArray(s.m)) s.m.forEach(a => { if (Array.isArray(a) && a[0]) mainUids.add(String(a[0])); });
+      if (isObj(s.mz) && Array.isArray(s.mz.m)) s.mz.m.forEach(a => { if (Array.isArray(a) && a[0]) mainUids.add(String(a[0])); });
+
+      if (Array.isArray(s.team)) {
+        const seenT = new Set();
+        const nextT = [];
+        let removedBad = 0, removedDup = 0, removedOver = 0;
+        s.team.forEach(u => {
+          const su = typeof u === 'string' ? u : String(u || '');
+          if (!su || !mainUids.has(su)) { removedBad++; return; }
+          if (seenT.has(su)) { removedDup++; return; }
+          if (nextT.length >= 6) { removedOver++; return; }
+          seenT.add(su); nextT.push(u);
+        });
+        if (removedBad || removedDup || removedOver) {
+          const parts = [];
+          if (removedBad) parts.push(removedBad + ' 个不在主背包的 uid');
+          if (removedDup) parts.push(removedDup + ' 个重复 uid');
+          if (removedOver) parts.push(removedOver + ' 个超出 6 只上限');
+          reportBad('队伍 team 里有 ' + parts.join('、'), () => { s.team = nextT; }, '已把队伍清理干净（剩 ' + nextT.length + ' 只，全部对应主背包精灵）');
+        }
+      } else if ('team' in s) {
+        reportBad('队伍字段 team 不是数组', () => { s.team = []; });
+      }
+      if (isObj(s.buddy) && s.buddy.uid) {
+        const bu = String(s.buddy.uid);
+        if (!mainUids.has(bu)) {
+          pushWarn('伙伴 buddy.uid 指向的精灵当前不在主背包（可能在寄养/地下或已放生），未自动清空。');
+        }
+      }
+    });
+
+    // H. 逐只精灵检查
+    section('精灵逐项检查', () => {
+      try { loadMoveData(); } catch (e) {}
+      const all = monList(s);
+      const moveOk = !!(MVD && Object.keys(MVD).length);
+
+      let cBadLv = 0, cBadId = 0, cBadXp = 0, cOverXp = 0, cBadRank = 0, cBadWins = 0, cBadTries = 0, cBadHp = 0, cBadTaste = 0, cBadBanType = 0;
+      const lvEx = [], idEx = [], xpEx = [], overXpEx = [], rankSkipLv = [];
+      let lowFormCnt = 0;
+      const lowFormEx = [];
+      const tasteFixPairs = [];
+      const banUnknown = new Set();
+      const banUnknownByMon = [];
+      const banAllBan = [];
+
+      all.forEach(t => {
+        const plain = t.kind === 'p';
+        const ref = t.ref;
+        const uid = plain ? String(ref.uid || '') : String(ref[0] || '');
+        const id = Number(plain ? ref.id : ref[1]);
+        let lv = Number(plain ? ref.level : ref[2]);
+        const getXp = () => Number(plain ? ref.xp : ref[3]);
+        const setXp = v => { if (plain) ref.xp = v; else ref[3] = v; };
+        const label = scanMonName(id) + (uid ? '(…' + uid.slice(-4) + ')' : '');
+
+        if (!validDexId(id)) { cBadId++; if (idEx.length < 5) idEx.push(label + ' id=' + id); }
+        if (!Number.isFinite(lv) || lv < 1 || lv > 100 || Math.round(lv) !== lv) {
+          cBadLv++;
+          if (lvEx.length < 5) lvEx.push(label + ' Lv=' + String(plain ? ref.level : ref[2]));
+          if (fix) { if (plain) ref.level = Math.max(1, Math.min(100, Math.round(lv) || 1)); else ref[2] = Math.max(1, Math.min(100, Math.round(lv) || 1)); setXp(0); changed = true; }
+          lv = Math.max(1, Math.min(100, Math.round(lv) || 1));
+        }
+
+        const ex = plain ? ref : (isObj(ref[7]) ? ref[7] : null);
+        const rk = ex && ex.rank != null ? Number(ex.rank) : 0;
+        const rankValidNum = Number.isFinite(rk) && rk >= 0 && rk <= 5 && Math.round(rk) === rk;
+        if (ex && ex.rank != null && !rankValidNum) {
+          cBadRank++;
+          if (fix) {
+            const nr = Math.max(0, Math.min(5, Math.round(Number(ex.rank) || 0)));
+            if (plain) ref.rank = nr; else { if (!isObj(ref[7])) ref[7] = {}; ref[7].rank = nr; }
+            changed = true;
+          }
+        }
+        const effRank = rankValidNum ? rk : Math.max(0, Math.min(5, Math.round(rk) || 0));
+
+        // 升段精灵（rank>0）官方升段会把等级重置为 5，绝不按形态最低等级强提
+        if (isDexId(id) && validDexId(id)) {
+          const need = needOf(formBase(id));
+          if (need && lv < need) {
+            if (effRank > 0) rankSkipLv.push(label + '(rank' + effRank + ' Lv' + lv + ')');
+            else { lowFormCnt++; if (lowFormEx.length < 5) lowFormEx.push(label + '(Lv' + lv + '/通常需' + need + ')'); }
+          }
+        }
+
+        const xp = getXp();
+        if (!Number.isFinite(xp) || xp < 0 || Math.round(xp) !== xp) {
+          cBadXp++;
+          if (xpEx.length < 4) xpEx.push(label + ' xp=' + String(xp));
+          if (fix) { setXp(Math.max(0, Math.round(Number.isFinite(xp) ? xp : 0))); changed = true; }
+        } else if (lv < 100 && lv >= 1) {
+          const needXp = scanXpNeed(lv, effRank, s);
+          if (xp >= needXp) { cOverXp++; if (overXpEx.length < 4) overXpEx.push(label + '(' + xp + '/' + needXp + ')'); }
+        }
+
+        if (ex) {
+          if (ex.wins != null && (!Number.isFinite(Number(ex.wins)) || Number(ex.wins) < 0 || Math.round(Number(ex.wins)) !== Number(ex.wins))) {
+            cBadWins++;
+            if (fix) { if (plain) ref.wins = Math.max(0, Math.round(Number(ex.wins) || 0)); else { if (!isObj(ref[7])) ref[7] = {}; ref[7].wins = Math.max(0, Math.round(Number(ex.wins) || 0)); } changed = true; }
+          }
+          if (ex.tries != null && (!Number.isFinite(Number(ex.tries)) || Number(ex.tries) < 0 || Math.round(Number(ex.tries)) !== Number(ex.tries))) {
+            cBadTries++;
+            if (fix) {
+              if (plain) { if ('tries' in ref) delete ref.tries; } else if (isObj(ref[7]) && 'tries' in ref[7]) delete ref[7].tries;
+              changed = true;
+            }
+          }
+          if (ex.hp != null && (!Number.isFinite(Number(ex.hp)) || Number(ex.hp) < 0 || Math.round(Number(ex.hp)) !== Number(ex.hp))) {
+            cBadHp++;
+            if (fix) {
+              const nh = Math.max(0, Math.round(Number(ex.hp) || 0));
+              if (plain) ref.hp = nh; else { if (!isObj(ref[7])) ref[7] = {}; ref[7].hp = nh; }
+              changed = true;
+            }
+          }
+          if (ex.taste != null && !scanTasteValid(ex.taste)) {
+            cBadTaste++;
+            if (fix) {
+              const nt = scanTasteFix(ex.taste);
+              if (plain) ref.taste = nt; else { if (!isObj(ref[7])) ref[7] = {}; ref[7].taste = nt; }
+              changed = true;
+            }
+          }
+
+          if (Array.isArray(ex.ban) && moveOk) {
+            const base = formBase(id) || id;
+            const d = LED[base];
+            const own = new Set();
+            try {
+              if (d && Array.isArray(d.learn)) d.learn.forEach(row => { if (row[0] <= lv && MVD[row[1]]) own.add(MVD[row[1]].key); });
+            } catch (e) {}
+            const keysAll = scanKnownMoveSet();
+            const kept = [];
+            let nonStr = 0;
+            ex.ban.forEach(k => {
+              if (typeof k !== 'string') { nonStr++; return; }
+              if (!own.has(k) && !keysAll.has(k) && banUnknown.size < 20) banUnknown.add(k);
+              kept.push(k);
+            });
+            if (nonStr > 0) {
+              cBadBanType += nonStr;
+              if (fix) { ex.ban = kept; changed = true; }
+            }
+            const allOwnBanned = own.size > 0 && Array.from(own).every(k => kept.indexOf(k) >= 0);
+            if (allOwnBanned) {
+              let best = '', bp = -1;
+              const allMoves = Object.keys(MVD).map(i => MVD[i]);
+              own.forEach(k => {
+                const mv = allMoves.find(m => m.key === k);
+                const p = mv ? mv.pow : 0;
+                if (p > bp) { bp = p; best = k; }
+              });
+              if (best) {
+                banAllBan.push(label);
+                if (fix) {
+                  ex.ban = kept.filter(k => k !== best);
+                  if (!ex.ban.length) delete ex.ban;
+                  changed = true;
+                }
+              }
+            }
+            if (fix && Array.isArray(ex.ban) && !ex.ban.length) { delete ex.ban; }
+          } else if (ex.ban !== undefined && !Array.isArray(ex.ban)) {
+            cBadBanType++;
+            if (fix) { if (plain) delete ref.ban; else if (isObj(ref[7])) delete ref[7].ban; changed = true; }
+          }
+        }
+      });
+
+      if (cBadLv) list.push({ type: 'fixed', msg: '已修：' + cBadLv + ' 只精灵等级越界/非整数（' + lvEx.join('、') + (cBadLv > 5 ? '…' : '') + '），已改到 1~100 合法等级并清经验' });
+      if (cBadId) pushBad(cBadId + ' 只精灵的图鉴编号在最新版 v0.6.354 图鉴里不存在（' + idEx.join('、') + '），已保留未删，需手动改编号。');
+      if (cBadXp) list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + cBadXp + ' 只精灵经验值为负/非整数（' + xpEx.join('、') + '）' + (fix ? '，已归零/取整' : '') });
+      if (cBadRank) list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + cBadRank + ' 只精灵段位 rank 超出 0~5 或非法' });
+      if (cBadWins) list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + cBadWins + ' 只精灵胜场 wins 非法（负数/小数）' + (fix ? '，已改为非负整数' : '') });
+      if (cBadTries) list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + cBadTries + ' 只精灵尝试次数 tries 非法' + (fix ? '，已清理该字段（官方空值即 0）' : '') });
+      if (cBadHp) list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + cBadHp + ' 只精灵当前血量 hp 为负/非整数' + (fix ? '，已改为非负整数（未按满血上限强压，避免误伤加成血量）' : '') });
+      if (cBadTaste) list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + cBadTaste + ' 只精灵口味 taste 不符合官方 TASTES.valid 规则' + (fix ? '，已按原口味尽量保留修好' : '') });
+      if (cBadBanType) list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + '禁招列表有 ' + cBadBanType + ' 个非字符串项或格式错误' + (fix ? '，已剔除/清空' : '') });
+      if (banAllBan.length) list.push({ type: fix ? 'fixed' : 'bad', msg: (fix ? '已修：' : '') + banAllBan.length + ' 只精灵把本级所有可学招式都禁光了（如 ' + banAllBan.slice(0, 4).join('、') + '）' + (fix ? '，已放开其中威力最高的一招' : '，会导致无招可用，需放开至少一招') });
+      if (banUnknown.size) pushWarn('部分精灵禁招里有 ' + banUnknown.size + ' 个不认识的招式名（' + Array.from(banUnknown).slice(0, 4).join('、') + '），已保留未删。');
+      if (cOverXp) pushWarn(cOverXp + ' 只精灵当前经验已达到本级升级所需（如 ' + overXpEx.join('、') + '）。正常战斗吃经验升级时会自动结转，不影响使用，本体检不扣经验。');
+      if (lowFormCnt) pushOk('有 ' + lowFormCnt + ' 只精灵（如 ' + lowFormEx.join('、') + '）等级低于常规进化等级——游戏特殊捕捉/地下洞穴正常会出现低等级进化形态，已按合法情况处理，未改等级。');
+      if (rankSkipLv.length) pushOk('有 ' + rankSkipLv.length + ' 只地下升段精灵（rank>0）等级低于普通进化等级（升段后官方会把等级重置为 Lv5），已按官方规则判为正常，未强提等级。');
+
+      const scopeCount = all.length;
+      const scopeLine = '本次已逐项核查：金钱与统计计数、消费明细倍数与老虎机对账、背包道具与晶洞宝石、精灵 ' + scopeCount + ' 只（图鉴编号/等级/经验/段位/血量/胜场/口味/禁招/低等级形态与升段重置）、队伍与 uid 唯一性、寄养蛋时间、对战点数' + (s.under && s.under.geoSince ? '、晶洞账' : '');
+      if (!list.some(v => v.type === 'bad' || v.type === 'fixed')) pushOk(scopeLine);
+      else list.push({ type: 'ok', msg: scopeLine });
+
+      // 图鉴未知编号
+      [['dex', '图鉴'], ['seen', '遇见记录'], ['seenShiny', '闪光记录']].forEach(([k, cn]) => {
+        if (!isObj(s[k])) return;
+        const unknown = Object.keys(s[k]).filter(id => !validDexId(Number(id)));
+        if (unknown.length) {
+          pushWarn(cn + '里有 ' + unknown.length + ' 个不认识的编号（' + unknown.slice(0, 6).join('、') + (unknown.length > 6 ? '…' : '') + '），已保留未删（非数字键游戏读档时会自行清理）。');
+        }
+      });
+    });
+
+    // I. 官方账本八项缺口精确验算与修复（放在所有数值修复之后）
+    section('官方账本缺口', () => {
+      const st = isObj(s.stats) ? s.stats : {};
+      const GAP_KEYS = ['g', 'geo', 'm', 'ms', 'c', 'i', 'is', 'sh'];
+      const GAP_CN = {
+        g: '宝石账 g', geo: '晶洞账 geo', m: '存款来源 m', ms: '消费总额 ms',
+        c: '硬币账 c', i: '道具来源 i', is: '道具消耗 is', sh: '活动碎片 sh'
+      };
+      const presentGapKeys = gaps => {
+        if (!gaps || typeof gaps !== 'object') return [];
+        return GAP_KEYS.filter(k => Number(gaps[k]) > 0);
+      };
+      const describeGap = (gaps, sim) => GAP_KEYS.filter(k => Number(gaps[k]) > 0).map(gk => {
+        let extra = '';
+        if (gk === 'i' && sim && sim.posItems && sim.posItems.length) {
+          extra = '（如 ' + sim.posItems.slice(0, 3).map(kv => scanItemName(kv[0]) + ' 多 ' + Math.round(kv[1]) + ' 件').join('、') + '）';
+        } else if (gk === 'is' && sim && sim.outItems && sim.outItems.length) {
+          extra = '（涉及 ' + sim.outItems.slice(0, 3).map(kv => scanItemName(kv[0])).join('、') + '）';
+        }
+        return GAP_CN[gk] + ' 缺口 ' + Math.round(gaps[gk]) + extra;
+      });
+
+      const simBeforeObj = simLoadLedger(s);
+      const beforeKeys = presentGapKeys(simBeforeObj.gaps);
+
+      if (!fix) {
+        if (beforeKeys.length === 0) {
+          pushOk('官方账本八项缺口自检（宝石/晶洞/存款/消费/硬币/道具来源/道具消耗/活动碎片）：全部为 0，游戏读档后不会报账本异常。');
+        } else {
+          describeGap(simBeforeObj.gaps, simBeforeObj).forEach(line => {
+            pushBad('官方账本不平：' + line + '。点「检测并修复不合法项」可自动平账（补记来源，不扣你的钱、硬币和普通道具；只有超出官方活动上限的碎片会扣超出部分）。');
+          });
+        }
+        return;
+      }
+
+      // 修复模式
+      const applyShardTrim = (amount) => {
+        let need = Math.max(0, Math.round(Number(amount) || 0));
+        const startNeed = need;
+        if (need > 0 && isObj(s.items) && Number(s.items['event-shard']) > 0) {
+          const take = Math.min(need, Math.round(Number(s.items['event-shard'])));
+          const nv = Number(s.items['event-shard']) - take;
+          if (nv > 0) s.items['event-shard'] = nv; else delete s.items['event-shard'];
+          need -= take;
+        }
+        if (need > 0 && s.link && s.link.stash && isObj(s.link.stash.items) && Number(s.link.stash.items['event-shard']) > 0) {
+          const take = Math.min(need, Math.round(Number(s.link.stash.items['event-shard'])));
+          const nv = Number(s.link.stash.items['event-shard']) - take;
+          if (nv > 0) s.link.stash.items['event-shard'] = nv; else delete s.link.stash.items['event-shard'];
+          need -= take;
+        }
+        return startNeed - need;
+      };
+      let repaired = false;
+      let shardTrimTotal = 0;
+      for (let pass = 0; pass < 4; pass++) {
+        const cur = calcOfficialGaps(s);
+        const g = cur.gaps || {};
+        const simCurObj = simLoadLedger(s);
+        const simCur = simCurObj.gaps || {};
+        if (presentGapKeys(g).length === 0 && presentGapKeys(simCur).length === 0) break;
+
+        // 宝石 g：补记 under.given，不动手里的石头、不动 opened
+        const gv = Math.max(g.g || 0, simCur.g || 0);
+        if (gv > 0 && s.under) {
+          s.under.given = Math.round(scanO(s.under.given) + gv);
+          repaired = true;
+        }
+        // 晶洞 geo：补记 stats.geoIn 对应档位
+        if ((g.geo || 0) > 0 || (simCur.geo || 0) > 0) {
+          if (!Array.isArray(st.geoIn)) st.geoIn = [0, 0, 0, 0, 0];
+          const u = s.under || {};
+          const gs = u.geoSince || {};
+          for (let i = 0; i < 5; i++) {
+            const deficit = Math.max(0, scanO(u.geodes && u.geodes[i]) + scanO(u.opened && u.opened[i]) - scanO(gs.n && gs.n[i]) - scanO(st.geoIn[i]));
+            st.geoIn[i] = Math.round(scanO(st.geoIn[i]) + deficit);
+          }
+          repaired = true;
+        }
+        // 存款 m：补记 stats.moneyIn（不扣钱）；若缺基线则对齐 moneySeen
+        const mNeed = Math.max(g.m || 0, simCur.m || 0, cur.nsMoney > 0 ? cur.nsMoney : 0);
+        if (s.earnSince && mNeed > 0) {
+          st.moneyIn = Math.round(scanO(st.moneyIn) + mNeed);
+          repaired = true;
+        } else if (!s.earnSince && (simCur.m || 0) > 0) {
+          st.moneySeen = scanMoneyHeld(s);
+          repaired = true;
+        }
+        // 硬币 c：补记 stats.coinIn
+        if (s.coinSince) {
+          const cNeed = Math.max(g.c || 0, simCur.c || 0);
+          if (cNeed > 0) { st.coinIn = Math.round(scanO(st.coinIn) + cNeed); repaired = true; }
+        } else if ((simCur.c || 0) > 0) {
+          st.coinSeen = scanCoinHeld(s);
+          repaired = true;
+        }
+        // 道具 i：补记 itemIn；is：减记 itemOut
+        if (s.itemSince) {
+          if (!isObj(st.itemIn)) st.itemIn = {};
+          if (!isObj(st.itemOut)) st.itemOut = {};
+          if (cur.posItems.length) {
+            cur.posItems.forEach(kv => { st.itemIn[kv[0]] = Math.round(scanO(st.itemIn[kv[0]]) + kv[1]); repaired = true; });
+          }
+          const afterI = calcOfficialGaps(s);
+          if (afterI.outItems.length) {
+            afterI.outItems.forEach(kv => { st.itemOut[kv[0]] = Math.max(0, Math.round(scanO(st.itemOut[kv[0]]) - kv[1])); repaired = true; });
+          }
+        } else if ((simCur.i || 0) > 0 || (simCur.is || 0) > 0) {
+          st.itemSeen = scanItemsHeld(s);
+          repaired = true;
+        }
+        // 活动碎片 sh：只扣超出官方产出上限的部分（上限内的保留）
+        const curAfterI = calcOfficialGaps(s);
+        if (curAfterI.gaps && curAfterI.gaps.sh > 0) {
+          const shNeed = curAfterI.gaps.sh;
+          const r = applyShardTrim(shNeed);
+          if (r > 0) { repaired = true; shardTrimTotal += r; }
+        }
+        // ms：在 m 归零后，对齐 earnSince.spent 基线差额使 ds=0
+        const curMs = calcOfficialGaps(s);
+        if (s.earnSince && Number.isFinite(s.earnSince.spent) && curMs.dsMoney > 0) {
+          s.earnSince.spent = s.earnSince.spent + Math.round(curMs.dsMoney);
+          repaired = true;
+        } else if (s.earnSince && !Number.isFinite(s.earnSince.spent)) {
+          s.earnSince.spent = scanSumSpent(st);
+          repaired = true;
+        }
+        // 同步官方 stampMoney（只刷新已有基线对应的 Seen，让瘦身部分字段也一致）
+        if (s.earnSince) st.moneySeen = scanMoneyHeld(s);
+        if (s.coinSince) st.coinSeen = scanCoinHeld(s);
+        if (s.itemSince) st.itemSeen = scanItemsHeld(s);
+        if (s.under && s.under.geoSince) {
+          st.geoSeen = [0, 1, 2, 3, 4].map(i => scanO(s.under.geodes && s.under.geodes[i]) + scanO(s.under.opened && s.under.opened[i]));
+        }
+      }
+
+      const trimTotal = shardTrimTotal;
+
+      const simAfterObj = simLoadLedger(s);
+      const afterKeys = presentGapKeys(simAfterObj.gaps);
+
+      // 更新 stats.lg 为真实模拟结果（官方 d() stampLedger 的规则：有缺口写 lg，无缺口删 lg）
+      if (afterKeys.length > 0) {
+        st.lg = Object.assign({}, simAfterObj.gaps);
+        changed = true;
+        pushBad('自动修完后，模拟游戏读档仍有以下账本缺口未归零（已如实写入 stats.lg，未强行隐瞒）：' +
+          describeGap(simAfterObj.gaps, simAfterObj).join('；') + '。请把存档导出给我看看。');
+      } else {
+        if ('lg' in st) { delete st.lg; changed = true; }
+        if (beforeKeys.length > 0 || repaired || trimTotal > 0) {
+          changed = true;
+          let msg = '官方账本缺口已全部平账修好（修好了：' + (beforeKeys.length ? beforeKeys.map(k => GAP_CN[k]).join('、') : '账本基线同步') + '）。';
+          if (trimTotal > 0) msg += '其中活动碎片超出官方历史总上限，只扣掉了超出的 ' + trimTotal + ' 个碎片，上限内和其他道具/存款都没动。';
+          msg += '已模拟游戏读档复验，八项缺口全部为 0。';
+          list.push({ type: 'fixed', msg: '已修：' + msg });
+        } else {
+          pushOk('官方账本八项缺口自检（宝石/晶洞/存款/消费/硬币/道具来源/道具消耗/活动碎片）：全部为 0，游戏读档后不会报账本异常。');
+        }
+      }
+    });
+
+    // 汇总：加一个总评在最前面，方便一眼看懂
+    let okCount = 0, fixedCount = 0, badLeft = 0, warnCount = 0;
+    list.forEach(v => {
+      if (v.type === 'ok') okCount++;
+      else if (v.type === 'fixed') fixedCount++;
+      else if (v.type === 'warn') warnCount++;
+      else badLeft++;
+    });
+
+    if (!fix && badLeft === 0) {
+      list.unshift({ type: 'ok', msg: '结论：存档体检全部通过！没有发现不合法项' + (warnCount ? '（下方有 ' + warnCount + ' 条黄色提示，属于说明或建议，不是错误）' : '') + '。本次是只读体检，未改存档。' });
+      okCount++;
+    } else if (!fix && badLeft > 0) {
+      list.unshift({ type: 'bad', msg: '结论：发现 ' + badLeft + ' 项不合法/异常（下方标 ✗ 的条目）。本次是只读体检，未改存档；确认后可点「检测并修复不合法项」。' });
+    } else if (fix) {
+      if (badLeft === 0) {
+        list.unshift({ type: 'ok', msg: changed
+          ? '结论：修复完成！共修好 ' + fixedCount + ' 项，没有遗留未解决的问题。'
+          : '结论：存档本来就是干净的，所有检查全部通过，没有任何改动（不触发 10 秒保护期）。' });
+        okCount++;
+      } else {
+        list.unshift({ type: 'bad', msg: '结论：本次修好 ' + fixedCount + ' 项，但仍有 ' + badLeft + ' 项没法自动修（下方标 ✗ 的条目，需手动核对）。' });
+      }
+    }
+
+    return { list: list, changed: !!changed, okCount: okCount, fixedCount: fixedCount, badLeft: badLeft, warnCount: warnCount };
   }
 
   function applyAll() {
@@ -2459,21 +3275,55 @@ const STORY_BADGES = [
       }
     };
 
-    q('#pcxScanFix').onclick = () => {
-      if (!askMon('确认体检并自动修复吗？\n只改明显不合法的值（负数、越界、重复、全禁、时间倒挂等），不动正常数值。')) return;
-      let list = [];
-      const ok = withSave(x => { list = scanSave(x); return true; });
-      if (!ok) return;
+    const renderScanResult = res => {
       const box = q('#pcxScanOut');
-      const fixed = list.filter(v => v.ok).length;
+      if (!box) return;
       box.textContent = '';
-      list.forEach(v => {
+      (res.list || []).forEach(v => {
         const li = document.createElement('div');
-        li.textContent = (v.ok ? '✓ ' : '· ') + v.msg;
-        li.style.cssText = 'padding:2px 0;color:' + (v.ok ? '#7ee0a6' : 'rgba(220,230,255,.7)');
+        const tp = v.type || (v.ok ? 'fixed' : 'bad');
+        const icon = tp === 'ok' ? '✓ ' : (tp === 'fixed' ? '✔ ' : (tp === 'warn' ? '! ' : '✗ '));
+        li.textContent = icon + v.msg;
+        const color = (tp === 'ok' || tp === 'fixed') ? '#7ee0a6' : (tp === 'warn' ? '#ffd97a' : '#ff8f8f');
+        li.style.cssText = 'padding:3px 0;line-height:1.45;word-break:break-word;color:' + color +
+          ((tp === 'bad' || tp === 'fixed') ? ';font-weight:600' : '');
         box.appendChild(li);
       });
-      log('体检完成：' + list.length + ' 条，修好 ' + fixed + ' 条');
+    };
+
+    q('#pcxScanOnly').onclick = () => {
+      const s = readSave();
+      if (!s) { log('没读到存档，先进游戏建个档'); return; }
+      const res = scanSave(s, false);
+      renderScanResult(res);
+      log('只读体检完成（未改存档）：未解决问题 ' + res.badLeft + ' 项，通过项 ' + res.okCount + ' 项，提示 ' + res.warnCount + ' 条');
+    };
+
+    q('#pcxScanFix').onclick = () => {
+      if (!askMon('确认检测并自动修复吗？\n\n会自动修：消费尾数不合法、老虎机两处对不上、八项账本缺口（补记来源平账，不扣你的钱和道具；超上限活动碎片只扣超出部分）、负数/越界、主背包重复 uid、队伍错号、非法口味/禁招等。\n\n不会动：云端瘦身格式缺省的基线字段、正常数值、地下升段精灵的重置等级。\n有改动才会写入存档。')) return;
+      const s = readSave();
+      if (!s) { log('没读到存档，先进游戏建个档'); return; }
+      if (!Array.isArray(s.mons) && !Array.isArray(s.m)) { log('存档结构不认识，已停止写入'); return; }
+      const res = scanSave(s, true);
+      let wrote = false;
+      if (res.changed) {
+        let okWrite = false;
+        try { okWrite = writeSave(s); } catch (e) { lastWriteErr = (e && (e.message || e.name)) || '未知错误'; }
+        if (!okWrite) {
+          log('写入失败：' + (lastWriteErr || '浏览器拒绝写入（可能是存储空间满或隐私模式）'));
+          renderScanResult(res);
+          return;
+        }
+        refreshStat();
+        wrote = true;
+      }
+      renderScanResult(res);
+      if (wrote) {
+        log('体检修复已写入：修好 ' + res.fixedCount + ' 处，剩余未解决 ' + res.badLeft + ' 项。写入后约 ' + Math.round(HOLD_MS / 1000) +
+          ' 秒保护期内（还剩 ' + holdLeft() + ' 秒）游戏自己的存盘会被这份覆盖，请尽快刷新页面');
+      } else {
+        log('体检完成：存档无需改动，未写入存档、未触发保护期（剩余未解决 ' + res.badLeft + ' 项）');
+      }
     };
 
     let bkErr = '';
