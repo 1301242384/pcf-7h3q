@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         抽卡预测
 // @namespace    pcx.luck.forecast
-// @version      2.2.2
-// @description  异色交换、培育屋生蛋解锁与挂单提示、我的交换盲盒/普通成交预测、培育屋蛋闪适配v0.6.41专属百变怪/双黄
+// @version      2.3.0
+// @description  异色交换、培育屋生蛋解锁与挂单提示、我的交换盲盒/普通成交预测、培育屋蛋闪适配v0.6.41专属百变怪/双黄、传说区Boss球序捕捉预测
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.app/*
 // @match        https://pokecatch-online.pages.dev/*
@@ -581,6 +581,7 @@ function pcxDelayMin(F, wantId) {
     return data;
   }
 
+  let rsLastRaw = null, rsLastKey = null, rsLastSave = null;
   function readSave() {
     let raw = null, key = null;
     try {
@@ -603,12 +604,16 @@ function pcxDelayMin(F, wantId) {
       } catch (e) {}
     }
     if (!raw) return null;
+    if (raw === rsLastRaw && key === rsLastKey && rsLastSave) return rsLastSave;
     const data = parseSaveData(raw);
-    if (!data) return null;
+    if (!data) { rsLastRaw = raw; rsLastKey = key; rsLastSave = null; return null; }
     const t = data.trainer || {};
     const id = t.id != null ? t.id : t.tag;
-    if (t.since == null || id == null) return null;
-    return { o: data, key, seed: String(t.since) + ':' + String(id), id: String(id), since: +t.since };
+    if (t.since == null || id == null) { rsLastRaw = raw; rsLastKey = key; rsLastSave = null; return null; }
+    rsLastRaw = raw;
+    rsLastKey = key;
+    rsLastSave = { o: data, key, seed: String(t.since) + ':' + String(id), id: String(id), since: +t.since };
+    return rsLastSave;
   }
 
   function F(seed, label, n, salt) {
@@ -1442,43 +1447,44 @@ function pcxDelayMin(F, wantId) {
     xpPaceLoop();
   }
 
-  let xpPaceRaw = null, xpPaceRuns = null, xpPaceT = 0, xpPaceReg = null, xpPaceSig = '', xpPaceEdge = false, xpRetryWait = false, xpPaceTimer = 0;
+  let xpPaceRaw = null, xpPaceRuns = null, xpPaceT = 0, xpPaceReg = null, xpPaceSig = '', xpPaceEdge = false, xpRetryWait = false, xpPaceTimer = 0, xpPaceCacheObj = null;
 
   function xpPaceTick() {
     let raw = null;
-    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return; }
-    if (!raw || raw === xpPaceRaw) return;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+    if (!raw) { xpPaceCacheObj = null; return null; }
+    if (raw === xpPaceRaw) return xpPaceCacheObj;
     let o = null;
-    try { o = JSON.parse(raw); } catch (e) { return; }
+    try { o = JSON.parse(raw); } catch (e) { return null; }
     xpPaceRaw = raw;
+    xpPaceCacheObj = o;
     const adv = o && o.adv;
-    if (!adv) return;
+    if (!adv) return o;
     const ch = +adv.chapter, runs = +adv.runs;
     const reg = Number.isFinite(ch) ? xpLeagueReg(ch) : null;
     const sig = xpTeamSig(o);
     const active = !!reg && xpLeagueLoop(o, reg) && Number.isFinite(runs);
     if (!active) {
       xpPaceRuns = null; xpPaceT = 0; xpPaceReg = null; xpPaceSig = ''; xpPaceEdge = false;
-      return;
+      return o;
     }
     const now = Date.now();
     if (reg !== xpPaceReg || sig !== xpPaceSig || runs < xpPaceRuns) {
       xpPaceReg = reg; xpPaceSig = sig; xpPaceRuns = runs; xpPaceT = now; xpPaceEdge = false;
-      return;
+      return o;
     }
     if (runs > xpPaceRuns) {
       const d = runs - xpPaceRuns, sec = (now - xpPaceT) / 1000 / d;
       if (xpPaceEdge && sec >= 10 && sec <= 900) xpPaceStore(reg, sig, sec);
       xpPaceRuns = runs; xpPaceT = now; xpPaceEdge = true;
     }
+    return o;
   }
 
-  function xpPaceWait() {
+  function xpPaceWait(o) {
     let wait = 15000;
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return wait;
-      const o = JSON.parse(raw), adv = o && o.adv;
+      const adv = o && o.adv;
       if (!adv) return wait;
       const reg = xpLeagueReg(+adv.chapter);
       if (!reg || !xpLeagueLoop(o, reg) || !Number.isFinite(+adv.runs)) return wait;
@@ -1495,8 +1501,8 @@ function pcxDelayMin(F, wantId) {
   }
 
   function xpPaceLoop() {
-    xpPaceTick();
-    xpPaceTimer = setTimeout(xpPaceLoop, xpPaceWait());
+    const o = xpPaceTick();
+    xpPaceTimer = setTimeout(xpPaceLoop, xpPaceWait(o));
   }
 
   function xpFullSec(r, sec) {
@@ -4489,15 +4495,32 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   setInterval(tick, 1000);
 
   let moTimer = null;
-  const mo = new MutationObserver(() => {
-    if (moTimer) return;
+  function isOwnPcxUiNode(n) {
+    if (!n) return false;
+    if (n.nodeType === 3 && n.parentElement) return isOwnPcxUiNode(n.parentElement);
+    if (n.nodeType !== 1 || !n.classList) return false;
+    if (n.classList.contains("pcx-shiny") || n.classList.contains("lf-tp-pred") || n.classList.contains("pcx-boss-pill") || n.classList.contains("pcx-boss-pop") || n.id === "pcxlf-card" || n.id === "pcx-boss-style") return true;
+    if (n.closest && n.closest("#pcxlf-card, .pcx-boss-pop")) return true;
+    return false;
+  }
+  function moBatchIsOwn(records) {
+    let sawNode = false;
+    for (const r of records) {
+      if (r.type !== "childList") continue;
+      for (const n of r.addedNodes) { sawNode = true; if (!isOwnPcxUiNode(n)) return false; }
+      for (const n of r.removedNodes) { sawNode = true; if (!isOwnPcxUiNode(n)) return false; }
+    }
+    return sawNode;
+  }
+  const mo = new MutationObserver((records) => {
+    if (moTimer || moBatchIsOwn(records)) return;
     moTimer = setTimeout(() => {
       moTimer = null;
-      if (!document.querySelector(".pcx-shiny")) chip = null;
+      if (chip && !chip.isConnected) chip = null;
       paintDirty = true;
       attach();
       paint();
-      markMap();
+      if (document.getElementById("timeline")) markMap();
     }, 200);
   });
   mo.observe(document.documentElement, { childList: true, subtree: true });
@@ -5153,4 +5176,789 @@ const EVO={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"
   } else {
     start();
   }
+})();
+
+/* === v2.3.0 新增：传说区 Boss / 神兽球序捕捉预测 === */
+(function () {
+  'use strict';
+
+  /* === 神兽 / Boss 捕捉球序预测（按账号固定哈希序列 + 实时球序与保底推算） === */
+
+  var SAVE_KEY = 'gachamon-save-v1';
+  var CLOCK_KEY = 'pokecatch.clock';
+  var PILLL_CLASS = 'pcx-boss-pill';
+  var POP_CLASS = 'pcx-boss-pop';
+  var STYLE_ID = 'pcx-boss-style';
+
+  var CAP_MAX = 0.6;
+  var CAP_BONUS = 0.6;
+  var LEG_RATE = 3; // 255 制下的传说基础捕捉率
+  var LEG_FROM = 250, LEG_STEP = 0.001;
+  var MEGA_FROM = 250, MEGA_STEP = 0.001;
+  var CHROMA_FLAT = 0.01;
+  var WB_FLAT = 0.01;
+
+  // 官方 v0.6.41 Mega 团本区（MegaRaid.BOSSES 与 LegendZones.MEGA_ZONES 一致）
+  var MEGA_IDS = { 71501: 1, 71502: 1, 73801: 1, 73811: 1, 73821: 1, 73831: 1, 73841: 1, 77191: 1 };
+  // 世界 Boss 区（LegendZones 中 wb:true 的区 id 493）
+  var WB_IDS = { 493: 1 };
+  // 带 forms 数组的传说区，异色计数存在 elite[zid].cxf[co]，其余在 elite[zid].cx
+  var FORMS_ZONES = { 386: 1 };
+  var CAP_BERRIES = { 'razz-berry': 1.25, 'golden-razz-berry': 1.5 };
+
+  var origImul = Math.imul;
+  function ziHash(s) {
+    var y = (1779033703 ^ (24348 << 16 | 41597)) | 0;
+    var I = (3144134277 ^ (15337 << 16 | 49222)) | 0;
+    for (var H = 0; H < s.length; H++) {
+      var ce = s.charCodeAt(H);
+      y = origImul(y ^ ce, 2654435761);
+      I = origImul(I ^ ce, 1597334677);
+    }
+    y = (origImul(y ^ (y >>> 16), 2246822507) ^ origImul(I ^ (I >>> 13), 3266489909)) | 0;
+    I = (origImul(I ^ (I >>> 16), 2246822507) ^ origImul(y ^ (y >>> 13), 3266489909)) | 0;
+    return (4294967296 * (2097151 & I) + (y >>> 0)) / 9007199254740992;
+  }
+
+  /**
+   * 离线推算接下来第几次命中。
+   * mode: 'normal' | 'chroma' | 'megaChroma' | 'mcap' | 'wb'
+   */
+  function predictHits(cfg) {
+    var seed = String(cfg.seed || '');
+    if (!seed) return { ok: false, nextProb: 0, hits: [] };
+    var bossN = Math.floor(+cfg.bossN || 0);
+    var want = cfg.hitCount || 3;
+    var maxScan = cfg.maxScan || 20000;
+    var mode = cfg.mode || 'normal';
+    var baseAttempt = Math.max(1, Math.floor(+cfg.attempt || 1));
+    var capMax = CAP_MAX;
+    var buffMult = cfg.buffMult > 0 ? cfg.buffMult : 1;
+    var battleRate = cfg.battleRate != null ? +cfg.battleRate : null;
+    var noPity = !!cfg.noPity;
+    var flatProb = cfg.flatProb != null ? +cfg.flatProb : CHROMA_FLAT;
+    var seedPrefix = seed + '|bosscatch|';
+
+    function probFor(k) {
+      var attempt = baseAttempt + k;
+      if (mode === 'chroma' || mode === 'wb') return flatProb;
+      if (mode === 'mcap' || mode === 'megaChroma') {
+        var bonusM = Math.max(0, (attempt - 1) - MEGA_FROM + 1) * MEGA_STEP;
+        return Math.min(1, flatProb + bonusM);
+      }
+      var base = battleRate != null ? (battleRate / 255) : (LEG_RATE / 255);
+      var bonus = noPity ? 0 : Math.max(0, (attempt - 1) - LEG_FROM + 1) * LEG_STEP;
+      return Math.min(capMax * buffMult, (base + bonus) * buffMult);
+    }
+
+    var hits = [];
+    var threshCacheP = -1, threshCacheT = 0;
+    for (var k = 0; k < maxScan && hits.length < want; k++) {
+      var p = probFor(k);
+      if (p !== threshCacheP) {
+        threshCacheP = p;
+        threshCacheT = Math.pow(p, 0.25);
+      }
+      var t = threshCacheT;
+      var ns = seedPrefix + (bossN + 1 + k) + '|';
+      var ok = ziHash(ns + '0') < t && ziHash(ns + '1') < t && ziHash(ns + '2') < t && ziHash(ns + '3') < t;
+      if (ok) {
+        hits.push({
+          throwsFromNow: k + 1,
+          attemptNo: baseAttempt + k,
+          prob: p
+        });
+      }
+    }
+    return { ok: hits.length > 0, nextProb: probFor(0), hits: hits };
+  }
+
+  /* === 捕获游戏内存里的实时存档根对象引用（只读透传，不修改任何数值） === */
+  var liveS = null;
+  var liveCapturedAt = 0;
+  var lastSnapSave = null, lastSnapRaw = null, lastSnapCheckAt = 0;
+  var lastRawLen = -1;
+
+  (function installCaptureHook() {
+    try {
+      var origStringify = JSON.stringify;
+      var lastObj = null, lastRes = null;
+      JSON.stringify = new Proxy(origStringify, {
+        apply: function (target, thisArg, args) {
+          var res = Reflect.apply(target, thisArg, args);
+          try {
+            if (typeof res === 'string') {
+              lastObj = args[0];
+              lastRes = res;
+            }
+          } catch (_) {}
+          return res;
+        }
+      });
+      var lsProto = Object.getPrototypeOf(localStorage);
+      var origSetItem = lsProto.setItem;
+      lsProto.setItem = new Proxy(origSetItem, {
+        apply: function (target, thisArg, args) {
+          try {
+            if (thisArg === localStorage && args[0] === SAVE_KEY && typeof args[1] === 'string' && args[1] === lastRes) {
+              var cand = lastObj;
+              if (cand && typeof cand === 'object' && cand.trainer && Array.isArray(cand.mons) && !cand.fmt) {
+                liveS = cand;
+                liveCapturedAt = Date.now();
+              }
+            }
+          } catch (_) {}
+          return Reflect.apply(target, thisArg, args);
+        }
+      });
+    } catch (_) {}
+  })();
+
+  function trainerSeed(o) {
+    if (!o || !o.trainer) return '';
+    var t = o.trainer;
+    var id = t.id != null ? t.id : t.tag;
+    if (t.since == null || id == null) return '';
+    return String(t.since) + ':' + String(id);
+  }
+
+  // 取当前可用的存档对象：优先游戏内存实时根对象，其次本地已落盘存档快照
+  function getSaveSource() {
+    var now = Date.now();
+    var raw = null;
+    // 有实时引用时每 10 秒核对一次是否被 load() 换成别的账号；无实时引用时每次 tick 检查字符串是否变化
+    if (!liveS || now - (getSaveSource.lastLsCheckAt || 0) > 10000) {
+      try { raw = localStorage.getItem(SAVE_KEY); } catch (_) { raw = null; }
+      if (liveS && raw != null) {
+        getSaveSource.lastLsCheckAt = now;
+        var len = raw.length;
+        if (len !== lastRawLen) {
+          // 用 JSON.parse 拿到最新落盘信息校验种子是否一致（只在长度变化时解析）
+          lastRawLen = len;
+          try { lastSnapRaw = raw; lastSnapSave = JSON.parse(raw); } catch (_) {}
+        }
+        var lsSeed = trainerSeed(lastSnapSave);
+        var liveSeed = trainerSeed(liveS);
+        if (liveSeed && lsSeed && liveSeed !== lsSeed) {
+          liveS = null; // load() 刚切换存档但还没写盘，先退回快照直到下一次 save
+        }
+      } else if (!liveS) {
+        if (raw !== lastSnapRaw) {
+          lastSnapRaw = raw;
+          lastSnapSave = null;
+          if (raw) {
+            try { lastSnapSave = JSON.parse(raw); } catch (_) {}
+          }
+          lastRawLen = raw ? raw.length : -1;
+        }
+      }
+    }
+    if (liveS) return { o: liveS, live: true };
+    if (lastSnapSave) return { o: lastSnapSave, live: false };
+    return null;
+  }
+
+  function gameNow() {
+    try {
+      var c = Number(localStorage.getItem(CLOCK_KEY)) || 0;
+      var d = Date.now();
+      // Clock.now() 在偏差大于 30s 时偏移到服务器时间，这里用本地时间与最近同步时间中较新者作近似，并用官方 .zone-pct 校准兜底
+      if (c > d - 120000 && c < d + 120000 && c > d) return c;
+    } catch (_) {}
+    return Date.now();
+  }
+
+  function captureBuffMult(S, nowMs) {
+    var b = S && S.buffs && S.buffs.capture;
+    if (b && typeof b.until === 'number' && b.until > nowMs && !(b.side === 'from' && S.link && S.link.side === 'to')) {
+      var m = CAP_BERRIES[b.key];
+      if (m) return m;
+    }
+    return 1;
+  }
+
+  function berryLeftMs(S, nowMs) {
+    var b = S && S.buffs && S.buffs.capture;
+    if (b && CAP_BERRIES[b.key] && typeof b.until === 'number') {
+      var left = b.until - nowMs;
+      return left > 0 ? left : 0;
+    }
+    return 0;
+  }
+
+  function fmtPct(p) {
+    var v = p * 100;
+    if (v >= 10 || Math.abs(v - Math.round(v)) < 0.005) return (Math.round(v * 10) / 10) + '%';
+    if (v >= 1) return (Math.round(v * 100) / 100) + '%';
+    return v.toFixed(2) + '%';
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function parseDomAttempt(head) {
+    var m = head.querySelector('.muted');
+    if (!m) return 0;
+    var txt = m.textContent || '';
+    // 「第 13 次尝试」或法文 Essai 13 里只有一个数字；若已抓显示的是精灵名则匹配不到合理次数时返回 0
+    var mm = txt.match(/\d+/);
+    return mm ? Math.max(0, parseInt(mm[0], 10) || 0) : 0;
+  }
+
+  function parseDomZonePct(panel) {
+    var el = panel.querySelector('.zone-cell[data-id] .zone-pct');
+    if (!el) return null;
+    var txt = (el.textContent || '').replace(/\s/g, '').replace(',', '.');
+    var m = txt.match(/([\d.]+)%/);
+    if (!m) return null;
+    var v = parseFloat(m[1]);
+    if (!isFinite(v)) return null;
+    return v / 100;
+  }
+
+  // 解析当前面板是否处于丢球捕捉阶段，并组装精确预测入参
+  function buildPlan(panel, head, S) {
+    var adv = S && S.adv;
+    var z = adv && adv.zone;
+    if (!z || typeof z !== 'object') return null;
+    if (z.riddle || z.mch || z.league || z.tower || z.event) return null;
+
+    var cell = panel.querySelector('.zone-cell[data-id]');
+    if (!cell || cell.classList.contains('mch-gem')) return null;
+    if (head.querySelector('.zone-count')) return null; // 野外多宠草丛池
+
+    var seed = trainerSeed(S);
+    if (!seed) return null;
+    var bossN = Math.max(0, Math.floor(+S.bossN || 0));
+    var domAttempt = parseDomAttempt(head);
+    var zid = z.id;
+    var co = z.foe != null ? z.foe : zid;
+
+    // 1) Mega 团本普通捕捉阶段 mcap
+    if (z.mcap) {
+      var mcTries = (S.elite && S.elite[zid] && S.elite[zid].mc && +S.elite[zid].mc.tries) || 0;
+      return {
+        mode: 'mcap',
+        modeLabel: 'Mega团本·普通捕捉',
+        seed: seed, bossN: bossN,
+        attempt: mcTries + 1,
+        domAttempt: domAttempt || (mcTries + 1),
+        triesNow: mcTries,
+        flatProb: CHROMA_FLAT,
+        noteProb: '基础 1%，第 251 球起每球 +0.1%（1240 球起 100% 必中），不吃树果，计数跨周二保留。'
+      };
+    }
+
+    // 2) 异色领域捕捉阶段 chroma（1 或 2）
+    if (z.chroma) {
+      var isMega = !!MEGA_IDS[zid];
+      if (isMega) {
+        var cxTries = (S.elite && S.elite[zid] && S.elite[zid].cx && +S.elite[zid].cx.tries) || 0;
+        return {
+          mode: 'megaChroma',
+          modeLabel: 'Mega团本·异色捕捉',
+          seed: seed, bossN: bossN,
+          attempt: cxTries + 1,
+          domAttempt: domAttempt || (cxTries + 1),
+          triesNow: cxTries,
+          flatProb: CHROMA_FLAT,
+          noteProb: 'Mega 异色：基础 1%，第 251 球起每球 +0.1%，不吃树果，与普通捕捉分开计数、跨周二保留。'
+        };
+      }
+      var elEntry = S.elite && S.elite[zid];
+      var cObj = FORMS_ZONES[zid] ? (elEntry && elEntry.cxf && elEntry.cxf[co]) : (elEntry && elEntry.cx);
+      var ct = (cObj && +cObj.tries) || 0;
+      return {
+        mode: 'chroma',
+        modeLabel: isMega ? '异色捕捉' : '异色领域捕捉',
+        seed: seed, bossN: bossN,
+        attempt: domAttempt || (ct + 1),
+        domAttempt: domAttempt || (ct + 1),
+        triesNow: domAttempt ? domAttempt - 1 : ct,
+        flatProb: CHROMA_FLAT,
+        noteProb: '异色领域：固定 1%/球，无递增保底、不吃树果（旁边次数只是尝试计数）。直接按你账号球序看哪几球的 4 个随机数能全过 1% 及格线。'
+      };
+    }
+
+    // 3) 普通精英 I–V 阶段不丢球，直接排除（对应 DOM 也没有 zone-pct）
+    if (z.elite) return null;
+
+    // 4) 普通传说 / 世界 Boss 分支（DOM 带 .zone-pct 且未显示已抓）
+    if (cell.classList.contains('caught')) return null;
+    var domPct = parseDomZonePct(panel);
+    if (domPct == null) return null; // 非普通捕捉角标分支
+
+    var isWb = !!WB_IDS[zid];
+    if (isWb) {
+      return {
+        mode: 'wb',
+        modeLabel: '世界 Boss 捕捉',
+        seed: seed, bossN: bossN,
+        attempt: domAttempt || 1,
+        domAttempt: domAttempt || 1,
+        triesNow: Math.max(0, (domAttempt || 1) - 1),
+        flatProb: WB_FLAT,
+        noteProb: '世界 Boss 固定 1%/球，无递增保底，不吃树果。'
+      };
+    }
+
+    var legTries = (S.legTries && +S.legTries[co]) || 0;
+    var nowMs = gameNow();
+    var Lt = captureBuffMult(S, nowMs);
+    var battle = adv && adv.battle;
+    var battleRate = battle && battle.rate != null ? +battle.rate : null;
+    var foeShiny = false;
+    if (battle && Array.isArray(battle.enemies)) {
+      for (var bi = 0; bi < battle.enemies.length; bi++) {
+        var be = battle.enemies[bi];
+        if (be && (be.id === co || battle.enemies.length === 1)) { foeShiny = !!be.shiny; break; }
+      }
+    }
+    var noPity = foeShiny || !!MEGA_IDS[zid];
+    var plan = {
+      mode: 'normal',
+      modeLabel: '普通传说捕捉',
+      seed: seed, bossN: bossN,
+      attempt: legTries + 1,
+      domAttempt: domAttempt || (legTries + 1),
+      triesNow: legTries,
+      buffMult: Lt,
+      battleRate: battleRate,
+      noPity: noPity,
+      capMax: CAP_MAX,
+      noteProb: ''
+    };
+
+    var capMax = CAP_MAX;
+    var baseP = battleRate != null ? battleRate / 255 : LEG_RATE / 255;
+    var bonus0 = Math.max(0, legTries - LEG_FROM + 1) * LEG_STEP;
+    var rawP0 = (baseP + bonus0) * Lt;
+    var capped0 = rawP0 > capMax * Lt;
+    var p0 = Math.min(capMax * Lt, rawP0);
+
+    // 用官方 .zone-pct 自校准（官方角标按非闪光目标计算）：若差异超出四舍五入误差，反推实际树果倍率
+    if (domPct != null) {
+      var tol = Math.max(0.0006, domPct * 0.02);
+      if (Math.abs(domPct - p0) > tol && baseP + bonus0 > 0) {
+        var impliedLt = domPct / (baseP + bonus0);
+        if (impliedLt > 0.05 && impliedLt < 10) {
+          plan.buffMult = impliedLt;
+          Lt = impliedLt;
+          rawP0 = (baseP + bonus0) * Lt;
+          capped0 = rawP0 > capMax * Lt;
+          p0 = Math.min(capMax * Lt, rawP0);
+        }
+      }
+    }
+
+    plan.baseP = baseP;
+    plan.bonusPct = noPity ? 0 : bonus0 * 100;
+    plan.capped = rawP0 > capMax * Lt;
+    plan.berryLeft = berryLeftMs(S, nowMs);
+    var pityTxt = noPity
+      ? '无递增保底（当前目标为闪光神兽或特殊区，按官方规则不加保底）'
+      : (' + 保底 +' + plan.bonusPct.toFixed(2) + '%（第 251 球起每球 +0.1%）');
+    plan.noteProb = (battleRate != null ? '战斗基础捕捉率 ' + fmtPct(baseP) : '基础 ' + fmtPct(baseP) + '（3/255）')
+      + pityTxt
+      + ' × 树果 ×' + (Math.round(Lt * 100) / 100)
+      + '，上限 ' + fmtPct(capMax * Lt) + (plan.capped ? '（当前已达上限）' : '') + '。';
+    return plan;
+  }
+
+  function computePlan(plan) {
+    if (!plan) return null;
+    var res = predictHits({
+      seed: plan.seed,
+      bossN: plan.bossN,
+      mode: plan.mode,
+      attempt: plan.attempt,
+      buffMult: plan.buffMult || 1,
+      battleRate: plan.battleRate,
+      noPity: !!plan.noPity,
+      flatProb: plan.flatProb != null ? plan.flatProb : CHROMA_FLAT,
+      baseProbOverride: plan.flatProb != null ? plan.flatProb : CHROMA_FLAT,
+      hitCount: 3,
+      maxScan: 20000
+    });
+    return res;
+  }
+
+  /* === UI：紧凑胶囊嵌入「此处出没」标题行右侧红框位置，点击弹出明细 === */
+  var pillEl = null;
+  var popEl = null;
+  var popOpen = false;
+  var lastSig = '';
+  var lastTextSig = '';
+  var lastPopSig = '';
+  var curPlan = null, curPred = null, curSrcLive = false;
+  var refreshPending = false;
+
+  function addStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    var st = document.createElement('style');
+    st.id = STYLE_ID;
+    st.textContent = [
+      '#zone-panel .zone-head.pcx-boss-on{align-items:center;gap:4px}',
+      '#zone-panel .zone-head.pcx-boss-on>b{flex:none;white-space:nowrap}',
+      '#zone-panel .zone-head.pcx-boss-on>.muted{flex:0 1 auto;min-width:40px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '#zone-panel .zone-head.pcx-boss-on>.fold{flex:none;margin-left:auto;align-self:center}',
+      '.pcx-boss-pill{box-sizing:border-box;align-self:center;height:20px;flex:0 0 auto;min-width:0;display:inline-flex;align-items:center;gap:2px;margin:0;padding:0 6px;border-radius:999px;',
+      'background:linear-gradient(180deg,rgba(46,58,92,.96),rgba(30,39,64,.96));border:1px solid rgba(232,193,90,.5);color:#f5d57a;font-size:11px;line-height:17px;font-weight:600;',
+      'font-family:inherit;white-space:nowrap;overflow:visible;cursor:pointer;user-select:none;-webkit-user-select:none;vertical-align:middle;box-shadow:0 1px 3px rgba(0,0,0,.28)}',
+      '.pcx-boss-pill:hover{border-color:rgba(245,213,122,.9);filter:brightness(1.12)}',
+      '.pcx-boss-pill.is-now{background:linear-gradient(180deg,rgba(28,86,56,.96),rgba(19,62,40,.96));border-color:rgba(74,222,128,.75);color:#86efac}',
+      '.pcx-boss-pill .pb-txt{white-space:nowrap;overflow:visible}',
+      '.pcx-boss-pop{position:fixed;z-index:2147483000;width:340px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow-y:auto;',
+      'background:#161d2e;color:#e7ecf7;border:1px solid rgba(232,193,90,.45);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.55);padding:12px 13px;font-size:12.5px;line-height:1.5;',
+      'font-family:inherit;box-sizing:border-box;-webkit-text-size-adjust:100%}',
+      '.pcx-boss-pop *{box-sizing:border-box}',
+      '.pcx-boss-pop .pb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}',
+      '.pcx-boss-pop .pb-title{font-weight:700;font-size:14px;color:#f5d57a}',
+      '.pcx-boss-pop .pb-mode{font-size:11px;color:#b8c6e8;background:rgba(255,255,255,.07);border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:500}',
+      '.pcx-boss-pop .pb-x{cursor:pointer;color:#9aa7c7;font-size:18px;line-height:1;padding:2px 6px;border-radius:6px;user-select:none}',
+      '.pcx-boss-pop .pb-x:hover{color:#fff;background:rgba(255,255,255,.08)}',
+      '.pcx-boss-pop .pb-hero{padding:8px 10px;border-radius:9px;background:rgba(255,255,255,.045);margin-bottom:9px}',
+      '.pcx-boss-pop .pb-hero-main{font-size:15px;font-weight:700;color:#f5d57a}',
+      '.pcx-boss-pop .pb-hero-main.now{color:#4ade80}',
+      '.pcx-boss-pop .pb-hero-sub{font-size:12px;color:#b9c5e2;margin-top:2px}',
+      '.pcx-boss-pop .pb-sec{font-size:11.5px;color:#9fb0d6;margin:8px 0 4px;font-weight:600}',
+      '.pcx-boss-pop .pb-hit{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:7px;background:rgba(255,255,255,.03);margin-bottom:4px}',
+      '.pcx-boss-pop .pb-hit b{color:#f5d57a;font-weight:600}',
+      '.pcx-boss-pop .pb-hit.first b{color:#86efac}',
+      '.pcx-boss-pop .pb-hit .pb-p{color:#b9c5e2;font-size:11.5px;white-space:nowrap}',
+      '.pcx-boss-pop .pb-note{color:#c4cfe8;font-size:12px;background:rgba(255,255,255,.035);border-radius:7px;padding:6px 8px;margin-top:4px}',
+      '.pcx-boss-pop .pb-meta{color:#8fa0c4;font-size:11px;margin-top:7px;word-break:break-all}',
+      '.pcx-boss-pop .pb-warn{color:#fbbf24;font-size:11.5px;margin-top:5px}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function ensurePill(head) {
+    if (pillEl && pillEl.isConnected && pillEl.parentElement === head) return pillEl;
+    var p = pillEl && pillEl.isConnected ? pillEl : document.createElement('span');
+    p.className = PILLL_CLASS;
+    if (!p.firstChild) {
+      var inner = document.createElement('span');
+      inner.className = 'pb-txt';
+      p.appendChild(inner);
+    }
+    p.title = '神兽球序捕捉预测 · 点击查看明细';
+    p.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, false);
+    p.addEventListener('pointerup', function (e) { e.stopPropagation(); }, false);
+    p.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      togglePop();
+    }, false);
+    var prevHeads = document.querySelectorAll('#zone-panel .zone-head.pcx-boss-on');
+    for (var hi = 0; hi < prevHeads.length; hi++) {
+      if (prevHeads[hi] !== head) prevHeads[hi].classList.remove('pcx-boss-on');
+    }
+    if (!head.classList.contains('pcx-boss-on')) head.classList.add('pcx-boss-on');
+    var fold = head.querySelector('.fold');
+    if (p.nextSibling !== fold) head.insertBefore(p, fold || null);
+    pillEl = p;
+    lastTextSig = ''; // 强制刷新文本
+    return p;
+  }
+
+  function removePill() {
+    var marked = document.querySelectorAll('#zone-panel .zone-head.pcx-boss-on');
+    for (var mi = 0; mi < marked.length; mi++) marked[mi].classList.remove('pcx-boss-on');
+    if (pillEl) {
+      var cur = document.querySelector('#zone-panel .' + PILLL_CLASS);
+      if (cur) cur.remove();
+      pillEl = null;
+    }
+    lastTextSig = '';
+    if (popOpen) closePop();
+    lastSig = '';
+  }
+
+  function renderPillText(plan, pred) {
+    if (!pillEl || !pillEl.isConnected) return;
+    var txt = '', isNow = false, tip = '';
+    if (!pred || !pred.hits || !pred.hits.length) {
+      txt = '🎯 球序暂缺';
+      tip = '暂时没有推算到命中球，点此查看详情';
+    } else {
+      var h0 = pred.hits[0];
+      if (h0.throwsFromNow === 1) {
+        isNow = true;
+        txt = '🎯 下一球就中';
+        tip = '下一球就中（第 ' + h0.attemptNo + ' 次尝试，当前概率 ' + fmtPct(h0.prob) + '）\n点击查看接下来 3 次命中明细';
+      } else {
+        txt = '🎯 再投' + h0.throwsFromNow + '球中';
+        tip = '按当前球序与保底/树果推算：再投 ' + h0.throwsFromNow + ' 球命中（对应第 ' + h0.attemptNo + ' 次尝试，该球概率 ' + fmtPct(h0.prob) + '）\n点击查看接下来 3 次命中明细';
+      }
+    }
+    var sig = txt + '|' + isNow + '|' + tip;
+    if (sig === lastTextSig) return;
+    lastTextSig = sig;
+    var tEl = pillEl.querySelector('.pb-txt');
+    if (tEl && tEl.textContent !== txt) tEl.textContent = txt;
+    if (pillEl.classList.contains('is-now') !== isNow) pillEl.classList.toggle('is-now', isNow);
+    if (pillEl.getAttribute('title') !== tip) pillEl.setAttribute('title', tip);
+  }
+
+  function buildPopHtml(plan, pred, srcLive) {
+    var h0 = pred && pred.hits && pred.hits[0];
+    var heroMain, heroSub, nowCls = '';
+    if (h0) {
+      if (h0.throwsFromNow === 1) {
+        nowCls = ' now';
+        heroMain = '下一球就中！';
+        heroSub = '第 ' + h0.attemptNo + ' 次尝试 · 当前单球概率 ' + fmtPct(h0.prob);
+      } else {
+        heroMain = '预计再投 ' + h0.throwsFromNow + ' 球命中';
+        heroSub = '命中时对应第 ' + h0.attemptNo + ' 次尝试 · 该球单球概率 ' + fmtPct(h0.prob) + '（下一球概率 ' + fmtPct(pred.nextProb) + '）';
+      }
+    } else {
+      heroMain = '扫描范围内未找到命中';
+      heroSub = '已向后扫描 20,000 球仍未集齐命中，概率偏低';
+    }
+    var parts = [];
+    parts.push('<div class="pb-head"><div><span class="pb-title">神兽球序预测</span><span class="pb-mode">' + esc(plan.modeLabel) + '</span></div><span class="pb-x" data-pb-close="1">×</span></div>');
+    parts.push('<div class="pb-hero"><div class="pb-hero-main' + nowCls + '">' + esc(heroMain) + '</div><div class="pb-hero-sub">' + esc(heroSub) + '</div></div>');
+    parts.push('<div class="pb-sec">接下来 3 次命中机会（按当前状态往后推）</div>');
+    if (pred && pred.hits && pred.hits.length) {
+      for (var i = 0; i < pred.hits.length; i++) {
+        var h = pred.hits[i];
+        parts.push('<div class="pb-hit' + (i === 0 ? ' first' : '') + '"><b>' + (h.throwsFromNow === 1 ? '下一球命中' : '再投 ' + h.throwsFromNow + ' 球') + '</b><span>第 ' + h.attemptNo + ' 次尝试</span><span class="pb-p">概率 ' + fmtPct(h.prob) + '</span></div>');
+      }
+    }
+    parts.push('<div class="pb-sec">概率与保底规则</div>');
+    parts.push('<div class="pb-note">' + esc(plan.noteProb) + '</div>');
+    if (plan.berryLeft != null && plan.buffMult > 1) {
+      var sec = Math.ceil(plan.berryLeft / 1000);
+      var hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60);
+      parts.push('<div class="pb-meta" style="color:#b9c5e2;margin-top:4px">当前捕获树果剩余约 ' + (hh ? hh + ' 小时 ' : '') + mm + ' 分钟；若推算要很多球、期间树果过期，命中球序会随概率回落而重新计算。</div>');
+    }
+    parts.push('<div class="pb-meta">当前 Boss 球序编号：' + plan.bossN + '（' + (srcLive ? '实时内存' : '本地存档快照') + '）· 下一球球序：' + (plan.bossN + 1) + '</div>');
+    parts.push('<div class="pb-note" style="margin-top:7px;color:#aebadb">怎么看：跟你账号种子绑定的球序是固定牌序，树果和保底只决定「及格线」。上面是按你现在这手牌往后翻的结果——前提是接下来<strong>只投这一只</strong>；中途挂机或去投别的 Boss 也会消耗球序，届时数字会按最新球序自动重算。仓库已满导致跳过捕捉的球不占球序。</div>');
+    return parts.join('');
+  }
+
+    var lastPopPos = '';
+  function currentPill() {
+    if (pillEl && pillEl.isConnected) return pillEl;
+    var p = document.querySelector('#zone-panel .' + PILLL_CLASS);
+    return (p && p.isConnected) ? p : null;
+  }
+
+  function positionPop(anchor) {
+    if (!popEl) return;
+    anchor = (anchor && anchor.isConnected) ? anchor : currentPill();
+    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+    var maxH = Math.max(120, vh - 16);
+    var maxHStr = maxH + 'px';
+    if (popEl.style.maxHeight !== maxHStr) popEl.style.maxHeight = maxHStr;
+    var r = anchor ? anchor.getBoundingClientRect() : { left: vw / 2 - 170, top: 60, bottom: 80 };
+    var pw = popEl.offsetWidth || 340;
+    var ph = Math.min(popEl.offsetHeight || 320, maxH);
+    var left = r.left;
+    if (left + pw > vw - 8) left = vw - pw - 8;
+    if (left < 8) left = 8;
+    var top = r.bottom + 8;
+    if (top + ph > vh - 8) {
+      var above = r.top - ph - 8;
+      if (above >= 8) top = above;
+      else top = Math.max(8, vh - ph - 8);
+    }
+    if (top + ph > vh - 8) top = Math.max(8, vh - ph - 8);
+    if (top < 8) top = 8;
+    var posStr = Math.round(left) + ',' + Math.round(top);
+    if (posStr === lastPopPos) return;
+    lastPopPos = posStr;
+    popEl.style.left = Math.round(left) + 'px';
+    popEl.style.top = Math.round(top) + 'px';
+  }
+
+function openPop() {
+    if (!pillEl || !pillEl.isConnected) return;
+    addStyle();
+    if (!popEl) {
+      popEl = document.createElement('div');
+      popEl.className = POP_CLASS;
+      popEl.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, false);
+      popEl.addEventListener('click', function (e) {
+        var t = e.target && e.target.closest ? e.target.closest('[data-pb-close]') : null;
+        if (t) {
+          e.preventDefault();
+          e.stopPropagation();
+          closePop();
+        }
+      }, false);
+      document.body.appendChild(popEl);
+    }
+    popOpen = true;
+    lastPopPos = '';
+    lastPopSig = '';
+    updatePop();
+    positionPop(pillEl);
+  }
+
+  function closePop() {
+    popOpen = false;
+    if (popEl) popEl.remove();
+    popEl = null;
+  }
+
+  function togglePop() {
+    if (popOpen) closePop();
+    else openPop();
+  }
+
+  function updatePop() {
+    if (!popOpen || !popEl) return;
+    if (!curPlan || !curPred) { closePop(); return; }
+    var h = curPred.hits && curPred.hits[0];
+    var sig = planSig(curPlan, curSrcLive) + '|' + (h ? h.throwsFromNow + ':' + h.attemptNo : 'none') + '|' + curPred.hits.length + '|' + (curPred.hits.map(function (x) { return Math.round(x.prob * 1e6); }).join(','));
+    if (sig !== lastPopSig) {
+      lastPopSig = sig;
+      popEl.innerHTML = buildPopHtml(curPlan, curPred, curSrcLive);
+    }
+    var cp = currentPill();
+    if (cp) positionPop(cp);
+    else positionPop(null);
+  }
+
+  function planSig(plan, srcLive) {
+    if (!plan) return '';
+    return [
+      plan.seed, plan.mode, plan.bossN, plan.attempt, plan.triesNow,
+      plan.buffMult || 1, plan.battleRate != null ? plan.battleRate : '',
+      plan.noPity ? 1 : 0,
+      plan.flatProb != null ? plan.flatProb : '', srcLive ? 1 : 0,
+      plan.buffMult > 1 ? Math.floor((plan.berryLeft || 0) / 60000) : 0
+    ].join('|');
+  }
+
+  function refresh(force) {
+    try {
+      var panel = document.getElementById('zone-panel');
+      if (!panel || !document.body.contains(panel)) { removePill(); return; }
+      var head = panel.querySelector('.zone-box > .zone-head') || panel.querySelector('.zone-head');
+      if (!head) { removePill(); return; }
+      var src = getSaveSource();
+      if (!src || !src.o) { removePill(); return; }
+      var plan = buildPlan(panel, head, src.o);
+      if (!plan) { removePill(); return; }
+
+      var sig = planSig(plan, src.live);
+      var p = ensurePill(head);
+      if (!force && sig === lastSig && p.isConnected && lastTextSig) {
+        if (popOpen) positionPop(p);
+        return;
+      }
+      lastSig = sig;
+      curSrcLive = src.live;
+      curPlan = plan;
+      curPred = computePlan(plan);
+      renderPillText(plan, curPred);
+      if (popOpen) updatePop();
+    } catch (e) {
+      // 静默兜底，绝不影响游戏主流程
+    }
+  }
+
+  function scheduleRefresh() {
+    if (refreshPending) return;
+    refreshPending = true;
+    var done = false;
+    function go() {
+      if (done) return;
+      done = true;
+      refreshPending = false;
+      refresh(false);
+    }
+    if (window.requestAnimationFrame) requestAnimationFrame(go);
+    setTimeout(go, 80);
+  }
+
+  function startObserver(panel) {
+    if (!window.MutationObserver) return;
+    var mo = new MutationObserver(function (records) {
+      var relevant = false;
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i];
+        if (r.type !== 'childList') continue;
+        var onlyOwn = true;
+        for (var j = 0; j < r.addedNodes.length; j++) {
+          var n = r.addedNodes[j];
+          if (!(n.nodeType === 1 && n.classList && n.classList.contains(PILLL_CLASS))) { onlyOwn = false; break; }
+        }
+        if (onlyOwn) {
+          for (var k = 0; k < r.removedNodes.length; k++) {
+            var rn = r.removedNodes[k];
+            if (!(rn.nodeType === 1 && rn.classList && rn.classList.contains(PILLL_CLASS))) { onlyOwn = false; break; }
+          }
+        }
+        if (onlyOwn && (r.addedNodes.length || r.removedNodes.length)) continue;
+        relevant = true;
+        break;
+      }
+      if (relevant) scheduleRefresh();
+    });
+    mo.observe(panel, { childList: true, subtree: true });
+  }
+
+  function start() {
+    if (!document.body) return;
+    addStyle();
+    var panel = document.getElementById('zone-panel');
+    if (panel) startObserver(panel);
+
+    refresh(true);
+
+    // 1 秒轻量心跳：只在数据签名变化时重算/改 DOM，内容不变零写入；后台标签页暂停
+    setInterval(function () {
+      if (document.hidden) return;
+      refresh(false);
+    }, 1000);
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) refresh(false);
+    });
+
+    window.addEventListener('resize', function () {
+      refresh(false);
+      if (popOpen) positionPop(currentPill());
+      setTimeout(function () {
+        if (!document.hidden) refresh(false);
+        if (popOpen) positionPop(currentPill());
+      }, 60);
+    }, { passive: true });
+
+    if (window.ResizeObserver) {
+      var roView = new ResizeObserver(function () {
+        if (popOpen) positionPop(currentPill());
+      });
+      roView.observe(document.documentElement);
+    }
+
+    window.addEventListener('scroll', function () {
+      if (popOpen) positionPop(currentPill());
+    }, { passive: true, capture: true });
+
+    // 点击浮层外部关闭（不拦截不阻止外部事件，游戏正常点击不受影响）
+    document.addEventListener('pointerdown', function (e) {
+      if (!popOpen) return;
+      var t = e.target;
+      if (popEl && popEl.contains(t)) return;
+      if (pillEl && pillEl.contains(t)) return;
+      closePop();
+    }, true);
+
+    document.addEventListener('keydown', function (e) {
+      if (popOpen && e.key === 'Escape') closePop();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();
